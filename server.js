@@ -20,12 +20,12 @@ const view = ({ files, ...p }) => ({ ...p, files: files.map(f => {
 const IMG = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp' };
 const upload = multer({
   storage: multer.diskStorage({
-    destination: (req, f, cb) => cb(null, data(f.fieldname === 'covers' ? 'uploads' : 'files')),
-    filename: (req, f, cb) => cb(null, crypto.randomUUID() + (f.fieldname === 'covers' ? IMG[f.mimetype] : ''))
+    destination: (req, f, cb) => cb(null, data(['covers', 'before', 'after'].includes(f.fieldname) ? 'uploads' : 'files')),
+    filename: (req, f, cb) => cb(null, crypto.randomUUID() + (['covers', 'before', 'after'].includes(f.fieldname) ? IMG[f.mimetype] : ''))
   }),
-  fileFilter: (req, f, cb) => cb(null, f.fieldname !== 'covers' || f.mimetype in IMG),
+  fileFilter: (req, f, cb) => cb(null, !['covers', 'before', 'after'].includes(f.fieldname) || f.mimetype in IMG),
   limits: { fileSize: 5 * 1024 ** 3 }
-}).fields([{ name: 'files', maxCount: 20 }, { name: 'covers', maxCount: 9 }]);
+}).fields([{ name: 'files', maxCount: 20 }, { name: 'covers', maxCount: 9 }, { name: 'before', maxCount: 1 }, { name: 'after', maxCount: 1 }]);
 
 const app = express();
 const hash = s => crypto.createHash('sha256').update(s).digest();
@@ -51,6 +51,32 @@ app.post('/admin/api/products', upload, (req, res) => {
   });
   save(); res.json({ ok: true });
 });
+app.put('/admin/api/products/:id', upload, (req, res) => {
+  const p = find(req.params.id), { title, price, was, desc = '', video = '', vis } = req.body;
+  if (!p) return res.status(404).json({ error: 'Product not found.' });
+  if (!title || !(Number(price) >= 0.5)) return res.status(400).json({ error: 'Title and a price of at least $0.50 are required.' });
+  Object.assign(p, { title, price: Number(price).toFixed(2), was: Number(was) > Number(price) ? Number(was).toFixed(2) : '', desc, video });
+  if (['Visible', 'Invisible', 'Unlisted'].includes(vis)) p.vis = vis;
+  // new uploads replace the old ones; nothing uploaded keeps them
+  if (req.files?.covers) p.covers = req.files.covers.map(f => '/uploads/' + f.filename);
+  if (req.files?.files) p.files = req.files.files.map(f => ({ stored: f.filename, name: Buffer.from(f.originalname, 'latin1').toString() }));
+  save(); res.json({ ok: true });
+});
+
+const SET = data('settings.json');
+let settings = { brand: 'Michaelfilms', headline: 'Presets for editors', sub: 'For After Effects and DaVinci Resolve.', heading: 'All presets', before: '', after: '' };
+if (fs.existsSync(SET)) settings = { ...settings, ...JSON.parse(fs.readFileSync(SET)) };
+app.get('/api/settings', (req, res) => res.json(settings));
+app.put('/admin/api/settings', upload, (req, res) => {
+  for (const k of ['brand', 'headline', 'sub', 'heading']) if (typeof req.body[k] === 'string') settings[k] = req.body[k];
+  for (const k of ['before', 'after']) {
+    if (req.files?.[k]) settings[k] = '/uploads/' + req.files[k][0].filename;
+    else if (req.body['remove_' + k]) settings[k] = '';
+  }
+  fs.writeFileSync(SET, JSON.stringify(settings, null, 2));
+  res.json(settings);
+});
+
 // soft delete, so past buyers keep their downloads
 app.delete('/admin/api/products/:id', (req, res) => { const p = find(req.params.id); if (p) { p.deleted = true; save(); } res.json({ ok: true }); });
 

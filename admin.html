@@ -1,108 +1,95 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Michaelfilms admin</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Admin</title>
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#000;--panel:#0c0c0e;--line:#222226;--text:#f2f2f3;--mute:#8e8e96;color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+:root{color-scheme:dark;--panel:#0c0c0e;--line:#222226;--mute:#8e8e96}
 *{box-sizing:border-box}[hidden]{display:none!important}
-body{margin:0;background:var(--bg);color:var(--text);font:15px/1.55 Geist,system-ui,sans-serif}
-input,textarea,button{font:inherit;color:inherit}
-header,main{max-width:1080px;margin:auto;padding:18px 24px}
-header{display:flex;gap:24px;align-items:center;flex-wrap:wrap}
-header b{margin-right:auto;font-size:17px;font-weight:600;letter-spacing:-.02em}
-a{color:var(--mute);text-decoration:none}a:hover,a[aria-current]{color:var(--text)}
-h1{font-size:clamp(32px,6vw,56px);line-height:1.05;letter-spacing:-.045em;font-weight:600;margin:32px 0 10px}
-h2{font-size:17px;margin:56px 0 16px;font-weight:500}
-.sub{color:var(--mute);margin:0 0 28px}
-.wipe{position:relative;aspect-ratio:21/9;min-height:220px;border-radius:16px;overflow:hidden;--x:50%}
-.scene{position:absolute;inset:0;background:radial-gradient(circle at 68% 52%,#ffd9a0 0 5%,#ff8a4c66 12%,transparent 30%),linear-gradient(#0b2a45,#2f6172 45%,#e9905a 68%,#3a2420)}
-.scene::before,.scene::after{content:"";position:absolute;inset:45% 0 0;background:#10262d;clip-path:polygon(0 55%,18% 15%,34% 48%,52% 8%,71% 52%,86% 28%,100% 45%,100% 100%,0 100%)}
-.scene::after{inset:68% 0 0;background:#05090b}
-.flat{filter:saturate(.25) contrast(.7) brightness(1.25);clip-path:inset(0 calc(100% - var(--x)) 0 0)}
-.wipe i{position:absolute;top:0;bottom:0;left:var(--x);width:1px;background:#fff}
-.wipe span{position:absolute;bottom:12px;font-size:13px;background:#000a;padding:3px 10px;border-radius:99px}
-.wipe input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:ew-resize;margin:0}
-.wipe:focus-within{outline:2px solid #fff}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:28px 20px}
-.thumb{width:100%;aspect-ratio:16/10;border-radius:12px;object-fit:cover;background:linear-gradient(135deg,#1d4a5c,#d97f4e);display:block}
-article:nth-child(2) .thumb:not(img){background:linear-gradient(135deg,#241a3d,#4f8f8a)}
-article:nth-child(3) .thumb:not(img){background:linear-gradient(135deg,#2b2b2e,#a7a29a)}
-.row{display:flex;justify-content:space-between;gap:12px;margin-top:12px;font-weight:500}
-small{color:var(--mute);font-size:13px;font-weight:400}
-form{max-width:640px;margin:auto}form h1{font-size:34px}
-.box{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px;margin-top:16px}
-label{display:block;font-weight:500;margin-bottom:16px}label:last-child{margin:0}
-.box input:not([type=radio]):not([type=file]),textarea{display:block;width:100%;margin-top:8px;background:#000;border:1px solid var(--line);border-radius:9px;padding:11px 12px}
-.drop{display:block;position:relative;margin-top:8px;border:1px dashed #3a3a41;border-radius:10px;padding:30px 16px;text-align:center;font-weight:400;color:var(--mute)}
-.drop:hover,.drop:focus-within{border-color:#fff;color:var(--text)}
-.drop input{position:absolute;inset:0;width:100%;opacity:0;cursor:pointer}
-.vis label{display:flex;gap:10px;font-weight:400}
-button{border:0;border-radius:9px;background:var(--text);color:#000;font-weight:500;padding:12px 20px;cursor:pointer}
-form>button{width:100%;margin-top:20px}
-.del{background:none;color:var(--mute);border:1px solid var(--line);padding:5px 12px;margin-top:8px}
-#msg{color:#ff8a80}
-#coverView{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin:12px 0;align-items:start}
-#coverView figure{margin:0;border:1px solid var(--line);border-radius:10px;padding:8px;background:#000}
-#coverView figure:first-child{grid-column:1/-1}
-#coverView img{display:block;width:100%;height:auto;max-height:520px;object-fit:contain}
-#fileView{margin:12px 0 0}
-.item{display:flex;gap:12px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:10px;margin-top:8px;background:#000}
-.item b{font-size:11px;background:#1c1c20;border-radius:6px;padding:8px;min-width:46px;text-align:center}
-.item span{flex:1;min-width:0;overflow-wrap:anywhere;font-weight:400}
-.acts{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px;font-weight:400}
-.mini{background:none;color:var(--mute);border:1px solid var(--line);padding:4px 10px;font-size:13px}
+body{margin:0;background:#000;color:#f2f2f3;font:14px/1.5 Geist,system-ui,sans-serif;display:grid;grid-template-columns:220px minmax(0,1fr);min-height:100vh}
+input,textarea,select,button{font:inherit;color:inherit}
+nav{border-right:1px solid var(--line);padding:24px 14px;display:flex;flex-direction:column;gap:4px}
+nav b{font-size:16px;padding:0 10px 18px}
+a{color:var(--mute);text-decoration:none;padding:9px 10px;border-radius:8px}
+a[aria-current],a:hover{color:#fff;background:#151518}
+main{padding:32px;max-width:1040px;width:100%}
+h1{margin:0;font-size:28px;letter-spacing:-.03em;font-weight:600}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:24px}
+button,.primary{background:#f2f2f3;color:#000;border:0;border-radius:8px;padding:10px 16px;font-weight:500;cursor:pointer}
+a.primary:hover{background:#fff;color:#000}
+.ghost{background:none;color:var(--mute);border:1px solid var(--line)}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:16px}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;align-items:start}
+label{display:block;font-weight:500;margin-bottom:14px}
+label small,.mute{color:var(--mute);font-weight:400}
+input:not([type=file]):not([type=checkbox]),textarea,select{display:block;width:100%;margin-top:6px;background:#000;border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+input[type=file]{display:block;width:100%;margin-top:6px;border:1px dashed #3a3a41;border-radius:10px;padding:22px 12px;color:var(--mute)}
+.thumbs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}.thumbs img{max-width:100%;max-height:220px;border-radius:8px}
+.row{display:flex;gap:14px;align-items:center;padding:12px;border-bottom:1px solid var(--line)}.row:last-child{border:0}
+.row img{width:88px;height:auto;border-radius:6px}.row .grow{flex:1;min-width:0;overflow-wrap:anywhere}
+#msg{min-height:20px}
+@media(max-width:760px){body{display:block}nav{flex-direction:row;flex-wrap:wrap;border:0;padding:12px}nav b{display:none}main{padding:16px}.cols{grid-template-columns:1fr}}
 </style></head><body>
-</head><body>
-<header><b>Michaelfilms admin</b><a href="/">View store</a></header><main>
-<form id="form">
-<h1>Add new digital product</h1>
-<div class="box"><label>Product files<span class="drop"><span data-for="files">Drop files or click to upload, max 5 GB</span><input type="file" name="files" id="files" multiple></span></label><div id="fileView"></div></div>
-<div class="box"><label>Title<input name="title" id="title" required></label><label>Price (USD)<input name="price" id="price" type="number" min="0.5" step="0.01" required></label><label>Original price, to show a sale (optional)<input name="was" type="number" min="0" step="0.01"></label></div>
-<div class="box"><label>Cover<span class="drop"><span data-for="covers">Up to 9 images, at least 1000 px wide</span><input type="file" name="covers" id="covers" accept="image/*" multiple></span></label><div id="coverView"></div><label>Preview video link<input name="video" id="video" type="url"></label></div>
-<div class="box"><label>Description<textarea name="desc" id="desc" rows="6"></textarea></label></div>
-<div class="box vis"><label><input type="radio" name="vis" value="Visible" checked>Visible to everyone</label><label><input type="radio" name="vis" value="Invisible">Invisible to all but you</label><label><input type="radio" name="vis" value="Unlisted">Unlisted, direct link only</label></div>
-<button>Add product</button><p id="msg" role="alert"></p>
-</form>
-<form as="div" onsubmit="return false"><h2>Your products</h2><div id="mine"></div></form>
+<nav><b>Michaelfilms</b><a href="#products">Products</a><a href="#home">Home page</a><a href="/" target="_blank">View store</a></nav>
+<main>
+<section id="products"><div class="top"><h1>Products</h1><a class="primary" href="#new">Add product</a></div><div class="box" id="list"></div></section>
+
+<form id="product" hidden><div class="top"><h1 id="title">Add product</h1><a href="#products">Back</a></div>
+<div class="cols"><div>
+<div class="box"><label>Title<input name="title" required></label><label>Description <small>wrap words in **stars** to bold them</small><textarea name="desc" rows="10"></textarea></label></div>
+<div class="box"><label>Cover images <small>up to 9, first one is the main cover</small><input type="file" name="covers" accept="image/jpeg,image/png,image/webp" multiple></label><div class="thumbs" id="p-covers"></div>
+<label>Product files <small id="filehint"></small><input type="file" name="files" multiple></label><div class="mute" id="p-files"></div></div>
+</div><div>
+<div class="box"><label>Price (USD)<input name="price" type="number" min="0.5" step="0.01" required></label><label>Original price <small>shows a sale</small><input name="was" type="number" min="0" step="0.01"></label></div>
+<div class="box"><label>Visibility<select name="vis"><option>Visible</option><option>Unlisted</option><option>Invisible</option></select></label><label>Preview video link<input name="video" type="url"></label></div>
+<button>Save product</button></div></div></form>
+
+<form id="home" hidden><div class="top"><h1>Home page</h1><button>Save changes</button></div>
+<div class="box"><label>Store name<input name="brand"></label><label>Headline<input name="headline"></label><label>Subheading<input name="sub"></label><label>Products title<input name="heading"></label></div>
+<div class="box"><p class="mute">The before and after slider shows once both images are set. Use two shots the same size.</p>
+<label>Before image<input type="file" name="before" accept="image/jpeg,image/png,image/webp"></label><div class="thumbs" id="p-before"></div><label><input type="checkbox" name="remove_before"> Remove before image</label>
+<label>After image<input type="file" name="after" accept="image/jpeg,image/png,image/webp"></label><div class="thumbs" id="p-after"></div><label><input type="checkbox" name="remove_after"> Remove after image</label></div></form>
+<p id="msg" role="status"></p>
 </main>
 <script>
 const $=id=>document.getElementById(id);
-const picked={files:[],covers:[]};
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x)e.textContent=x;return e};
-const size=n=>n<1e6?Math.ceil(n/1e3)+' KB':n<1e9?(n/1e6).toFixed(1)+' MB':(n/1e9).toFixed(2)+' GB';
-const btn=(text,fn)=>{const b=el('button','mini',text);b.type='button';b.onclick=fn;return b};
-const drop=(k,i)=>btn('Remove',()=>{picked[k].splice(i,1);draw()});
-let urls=[];
-function draw(){
- urls.forEach(URL.revokeObjectURL);urls=[];
- $('fileView').replaceChildren(...picked.files.map((f,i)=>{const r=el('div','item');
-  r.append(el('b','',(f.name.includes('.')?f.name.split('.').pop():'file').toUpperCase().slice(0,6)),el('span','',`${f.name} (${size(f.size)})`),drop('files',i));return r}));
- $('coverView').replaceChildren(...picked.covers.map((f,i)=>{const fig=el('figure'),img=el('img'),acts=el('div','acts');
-  img.src=URL.createObjectURL(f);urls.push(img.src);img.alt=f.name;
-  img.onload=()=>acts.prepend(el('small','',`${img.naturalWidth} × ${img.naturalHeight}`));
-  if(i)acts.append(btn('Make main',()=>{picked.covers.unshift(...picked.covers.splice(i,1));draw()}));else acts.append(el('small','','Main cover'));
-  acts.append(drop('covers',i));fig.append(img,acts);return fig}));
-}
-for(const k of ['files','covers']){const input=$(k),zone=input.parentElement;
- const add=list=>{let f=[...list];if(k==='covers')f=f.filter(x=>/^image\/(jpeg|png|webp)$/.test(x.type));picked[k]=picked[k].concat(f).slice(0,k==='covers'?9:20);input.value='';draw()};
- input.onchange=()=>add(input.files);
- zone.ondragover=e=>e.preventDefault();zone.ondrop=e=>{e.preventDefault();add(e.dataTransfer.files)}}
-async function load(){
- const list=await (await fetch('/admin/api/products')).json();
- $('mine').replaceChildren(...list.map(p=>{const d=document.createElement('div'),a=document.createElement('a'),b=document.createElement('button');
-  d.className='row';a.href='/?p='+p.id;a.textContent=`${p.title}, $${p.price}, ${p.vis}`;b.className='del';b.textContent='Delete';
-  b.onclick=async()=>{if(b.textContent==='Delete'){b.textContent='Confirm delete';return}await fetch('/admin/api/products/'+p.id,{method:'DELETE'});load()};
-  d.append(a,b);return d}))}
-$('form').onsubmit=e=>{e.preventDefault();
- const form=e.target,go=form.querySelector(':scope>button'),msg=$('msg');
- if(!picked.files.length){msg.textContent='Add at least one product file.';return}
- const data=new FormData(form);data.delete('files');data.delete('covers');
- for(const k in picked)picked[k].forEach(f=>data.append(k,f));
- go.disabled=true;
- const x=new XMLHttpRequest();x.open('POST','/admin/api/products');
- x.upload.onprogress=p=>msg.textContent=`Uploading ${Math.round(p.loaded/p.total*100)}%`;
- x.onloadend=()=>{go.disabled=false;
-  if(x.status!==200){let m='Upload failed. Try again.';try{m=JSON.parse(x.responseText).error||m}catch{}msg.textContent=m;return}
-  form.reset();picked.files=[];picked.covers=[];draw();msg.textContent='Product added.';load()};
- x.send(data)};
-load();
+const say=t=>$('msg').textContent=t;
+let list=[],editing=null;
+const pics=(box,srcs)=>$(box).replaceChildren(...srcs.filter(Boolean).map(src=>{const i=el('img');i.src=src;i.alt='';return i}));
+for(const [name,box] of [['covers','p-covers'],['before','p-before'],['after','p-after']])
+ document.querySelector(`[name=${name}]`).onchange=e=>pics(box,[...e.target.files].map(f=>URL.createObjectURL(f)));
+document.querySelector('[name=files]').onchange=e=>$('p-files').textContent=[...e.target.files].map(f=>f.name).join(', ');
+
+async function route(){
+ const [view,id]=(location.hash.slice(1)||'products').split('/');say('');
+ $('products').hidden=view!=='products';$('product').hidden=view!=='new'&&view!=='edit';$('home').hidden=view!=='home';
+ document.querySelectorAll('nav a').forEach(a=>a.hash==='#'+(view==='home'?'home':'products')?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
+ if(view==='home'){const s=await (await fetch('/api/settings')).json(),f=$('home');f.reset();
+  for(const k of ['brand','headline','sub','heading'])f.elements[k].value=s[k];
+  pics('p-before',[s.before]);pics('p-after',[s.after]);return}
+ list=await (await fetch('/admin/api/products')).json();
+ if(view==='new'||view==='edit'){const f=$('product');f.reset();editing=list.find(p=>p.id===id)||null;
+  $('title').textContent=editing?'Edit product':'Add product';
+  $('filehint').textContent=editing?'choosing new files or covers replaces the old ones':'';
+  if(editing)for(const k of ['title','desc','price','was','vis','video'])f.elements[k].value=editing[k]||'';
+  pics('p-covers',editing?editing.covers:[]);$('p-files').textContent=editing?`${editing.files.length} file(s) uploaded`:'';return}
+ $('list').replaceChildren(...list.map(p=>{
+  const r=el('div','row'),info=el('div','grow'),edit=el('a','','Edit'),del=el('button','ghost','Delete');
+  if(p.covers[0]){const i=el('img');i.src=p.covers[0];i.alt='';r.append(i)}
+  info.append(el('div','',p.title),el('div','mute',`$${p.price}, ${p.vis}`));edit.href='#edit/'+p.id;
+  del.onclick=async()=>{if(del.textContent==='Delete'){del.textContent='Confirm delete';return}await fetch('/admin/api/products/'+p.id,{method:'DELETE'});route()};
+  r.append(info,edit,del);return r}));
+ if(!list.length)$('list').append(el('p','mute','No products yet.'))}
+
+function send(form,method,url,done){
+ const b=form.querySelector('button'),x=new XMLHttpRequest(),data=new FormData(form);
+ b.disabled=true;x.open(method,url);
+ x.upload.onprogress=e=>say(`Uploading ${Math.round(e.loaded/e.total*100)}%`);
+ x.onloadend=()=>{b.disabled=false;if(x.status===200)return done();
+  let m='Save failed. Try again.';try{m=JSON.parse(x.responseText).error||m}catch{}say(m)};
+ x.send(data)}
+$('product').onsubmit=e=>{e.preventDefault();
+ if(!editing&&!e.target.elements.files.files.length)return say('Add at least one product file.');
+ send(e.target,editing?'PUT':'POST','/admin/api/products'+(editing?'/'+editing.id:''),()=>location.hash='products')};
+$('home').onsubmit=e=>{e.preventDefault();send(e.target,'PUT','/admin/api/settings',async()=>{await route();say('Saved.')})};
+onhashchange=route;route();
 </script></body></html>
