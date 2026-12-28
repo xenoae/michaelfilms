@@ -39,7 +39,7 @@ h1{font-weight:600;letter-spacing:-.05em;line-height:1}
 #grid:has(.muted)::before,#grid:has(.muted)::after{display:none}
 #grid .muted{width:100%}
 .card{flex:none;scroll-snap-align:center;perspective:1200px}
-.card{animation:float 7s ease-in-out infinite alternate}.card:nth-child(2n){animation-delay:-3.5s;animation-duration:8.5s}.card:nth-child(3n){animation-delay:-5s}
+.card{animation:float 4.5s ease-in-out infinite alternate}
 #grid:hover .card{animation-play-state:paused}
 @keyframes float{from{transform:translateY(-7px)}to{transform:translateY(7px)}}
 .pose{display:flex;flex-direction:column;align-items:center;opacity:0;translate:0 36px;transition:opacity 1.3s ease,translate 1.5s var(--slow)}
@@ -183,7 +183,7 @@ for(const [id,n] of [['open','bag'],['bag','bag'],['close','x'],['prev','left'],
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const money=n=>'$'+Number(n).toFixed(2);
-let all=[],cart=[],focus=0,want=0,touched=false,timer,turn=0,last='',glowing='',raf=0;
+let all=[],cart=[],focus=0,want=0,hover=false,touched=false,timer,turn=0,last='',glowing='',raf=0;
 try{cart=JSON.parse(localStorage.getItem('cart'))||[]}catch{}
 
 function toast(text){$('toast').textContent=text;clearTimeout(timer);timer=setTimeout(()=>$('toast').textContent='',3500)}
@@ -215,7 +215,7 @@ function glow(src=''){if(src===glowing)return;glowing=src;
 
 /* things fade in one after another as they come on screen */
 const seen=new IntersectionObserver(list=>{let n=0;for(const e of list)if(e.isIntersecting){
- const t=e.target;seen.unobserve(t);if(t.id==='grid'){cards().forEach((c,n)=>setTimeout(()=>c.classList.add('in'),Math.abs(n-focus)*(document.body.classList.contains('quick')?70:220)));continue}
+ const t=e.target;seen.unobserve(t);if(t.id==='grid'){cards().forEach((c,n)=>setTimeout(()=>c.classList.add('in'),Math.min(4,Math.abs(n-focus))*(document.body.classList.contains('quick')?70:220)));continue}
  if(t.id==='wipe')sweep();
  t.style.transitionDelay=n++*(document.body.classList.contains('quick')?60:130)+'ms';t.classList.add('in');setTimeout(()=>t.style.transitionDelay='',2200)}},{rootMargin:'0px 0px -6% 0px'});
 function reveal(){
@@ -247,7 +247,7 @@ function reel(){
   const s=c.firstChild.style;s.transform=calm?'':`rotateY(${-40*k}deg) scale(${1-.2*Math.abs(k)})`;s.filter=`brightness(${1-.6*Math.abs(k)})`;
   if(Math.abs(d)<min){min=Math.abs(d);best=c;focus=n}});
  cards().forEach(c=>c.classList.toggle('mid',c===best));
- $('grid').parentElement.style.setProperty('--roll',-g.scrollLeft*.6);
+ $('grid').parentElement.style.setProperty('--roll',-(g.scrollLeft+skipped)*.6);
  glow(homeGlow(best?.querySelector('img')?.getAttribute('src')))}
 function center(n,smooth,ms=1100){const g=$('grid'),c=cards()[n];if(!c)return;
  const to=c.offsetLeft-g.offsetLeft-(g.clientWidth-c.offsetWidth)/2,from=g.scrollLeft;cancelAnimationFrame(raf);
@@ -258,25 +258,31 @@ function center(n,smooth,ms=1100){const g=$('grid'),c=cards()[n];if(!c)return;
  raf=requestAnimationFrame(tick)}
 const grab=()=>{touched=true;rest();cancelAnimationFrame(raf);$('grid').style.scrollSnapType=''};
 const settle=()=>{if(!touched)center(want);reel()};
-const step=n=>{touched=true;rest();center(Math.max(0,Math.min(cards().length-1,focus+n)),true)};
-$('grid').onscroll=()=>requestAnimationFrame(reel);
+/* endless reel: the products repeat to both sides, and once it rests it quietly hops back to the middle copy */
+let sets=1,skipped=0,idle;
+function home(){const n=all.length,c=cards(),mid=(sets-1)/2;if(sets<2||c.length<2*n)return;
+ const off=Math.floor(focus/n)-mid;if(!off||(hover&&Math.abs(off)<mid))return;
+ const g=$('grid'),w=(c[n].getBoundingClientRect().left-c[0].getBoundingClientRect().left)*off,snap=g.style.scrollSnapType;
+ g.style.scrollSnapType='none';skipped+=w;g.scrollTo({left:g.scrollLeft-w,behavior:'instant'});reel();g.style.scrollSnapType=snap}
+const step=n=>{touched=true;rest();cancelAnimationFrame(raf);home();center(focus+n,true)};
+$('grid').onscroll=()=>{requestAnimationFrame(reel);clearTimeout(idle);idle=setTimeout(()=>holding||home(),180)};
+let holding=false;$('grid').addEventListener('touchstart',()=>holding=true,{passive:true});for(const k of ['touchend','touchcancel'])$('grid').addEventListener(k,()=>{holding=false;clearTimeout(idle);idle=setTimeout(home,220)},{passive:true});
 $('grid').onpointerdown=$('grid').onwheel=grab;
 $('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);
-/* left alone, the posters move on by themselves, back and forth. Any touch, scroll, hover or open cart holds them */
-let nextAt=0,way=1,hover=false;
+/* left alone, the posters move on by themselves. Any touch, scroll, hover or open cart holds them */
+let nextAt=0;
 function rest(ms=5000){nextAt=performance.now()+ms}
 $('grid').onpointerenter=e=>hover=e.pointerType==='mouse';$('grid').onpointerleave=()=>{hover=false;rest(2500)};
 $('grid').addEventListener('touchmove',()=>rest(),{passive:true});
 setInterval(()=>{const g=$('grid').getBoundingClientRect(),n=cards().length,mid=g.top+g.height/2;
- if(calm||n<2||document.hidden||hover||$('home').hidden||document.body.classList.contains('open')||$('grid').querySelector(':focus-visible')||mid<0||mid>innerHeight){rest(3000);return}
+ if(calm||n<2||document.hidden||hover||$('home').hidden||document.body.classList.contains('open')||$('grid').querySelector(':focus-visible')||mid<0||mid>innerHeight){rest(2000);return}
  if(performance.now()<nextAt)return;
- if(focus+way<0||focus+way>=n)way=-way;
- touched=true;center(focus+way,true,1900);rest(5600)},400);
+ touched=true;home();center(focus+1,true,1200);rest(3400)},200);
 
 onresize=()=>{center(focus);reel();fit()};
 
 function card(p,n){
- const a=el('a','card'),pose=el('span','pose');a.href='/?p='+p.id;a.title=p.title;a.setAttribute('aria-label',`${p.title}, ${money(p.price)}`);
+ const a=el('a','card'),pose=el('span','pose'),k=n%all.length;a.style.animationDelay=-k*1.9+'s';a.style.animationDuration=4.5+k%3*.6+'s';if(Math.floor(n/all.length)!==(sets-1)/2){a.tabIndex=-1;a.setAttribute('aria-hidden','true')}a.href='/?p='+p.id;a.title=p.title;a.setAttribute('aria-label',`${p.title}, ${money(p.price)}`);
  if(p.covers[0]){const i=el('img');i.onload=settle;i.src=p.covers[0];i.alt=p.title;pose.append(i)}else pose.append(el('span','noimg',p.title));
  if(p.covers[0])pose.append(el('span','title',p.title));
  const tag=el('span','tag',money(p.price));if(p.was)tag.prepend(el('s','',money(p.was)));pose.append(tag);a.append(pose);
@@ -326,8 +332,8 @@ async function render(first){
  let main;
  if(id){last=id;$('page').append(p?product(p):el('p','muted','That product is not available.'));glow(look.product_glow==='home'?homeGlow(p?.covers[0]):pic(p?.covers[0]));main=$('page').querySelector('.cover')}
  else{
-  const n=all.findIndex(p=>p.id===last);touched=false;want=focus=Math.max(0,n);
-  $('grid').replaceChildren(...(all.length?all.map(card):[el('p','muted','New presets are on the way.')]));
+  const n=all.findIndex(p=>p.id===last);touched=false;skipped=0;sets=all.length<2?1:all.length<5?7:3;want=focus=(sets-1)/2*all.length+Math.max(0,n);
+  $('grid').replaceChildren(...(all.length?Array(sets).fill(all).flat().map(card):[el('p','muted','New presets are on the way.')]));
   $('arrows').hidden=all.length<2;$('grid').parentElement.classList.toggle('solo',all.length<2);settle();main=cards()[want]?.querySelector('img')}
  if(main)await Promise.race([main.decode().catch(()=>{}),wait(2500)]);
  if(now!==turn)return;
