@@ -56,13 +56,14 @@ app.post('/admin/api/products', upload, (req, res) => {
 app.put('/admin/api/products/:id', upload, (req, res) => {
   const p = find(req.params.id), { title, price, was, desc = '', video = '', vis } = req.body;
   if (!p) return res.status(404).json({ error: 'Product not found.' });
+  const before = inUse();
   if (!title || !(Number(price) >= 0.5)) return res.status(400).json({ error: 'Title and a price of at least $0.50 are required.' });
   Object.assign(p, { title, price: Number(price).toFixed(2), was: Number(was) > Number(price) ? Number(was).toFixed(2) : '', desc, video });
   if (['Visible', 'Invisible', 'Unlisted'].includes(vis)) p.vis = vis;
   // new uploads replace the old ones; nothing uploaded keeps them
   if (req.files?.covers) p.covers = req.files.covers.map(f => '/uploads/' + f.filename);
   if (req.files?.files) p.files = req.files.files.map(f => ({ stored: f.filename, name: Buffer.from(f.originalname, 'latin1').toString() }));
-  save(); res.json({ ok: true });
+  save(); tidy(before); res.json({ ok: true });
 });
 
 const SET = data('settings.json');
@@ -85,8 +86,23 @@ if (fs.existsSync(SET)) {
   if (/^I'm Michael, and I live in Pennsylvania\.\s+I edited on TikTok for four years before photography\.[^]*Editing has always been my thing\.\s*$/.test(saved.about || '')) delete saved.about;
   settings = { ...settings, ...saved };
 }
+// every uploaded file the site still needs. Deleted products keep their preset files so past buyers can download, but not their covers
+const inUse = () => new Set([
+  ...['before', 'after', 'hero', 'photo', 'glow_image', 'name_image'].map(k => settings[k]), ...settings.stills,
+  ...products.flatMap(p => [...(p.deleted ? [] : p.covers), ...p.files.map(f => '/files/' + f.stored)])
+].filter(x => /^\/(uploads|files)\/[\w.-]+$/.test(x || '')));
+const drop = x => fs.unlink(data(x.slice(1)), e => e && e.code !== 'ENOENT' && console.error(e.message));
+// delete what was in use before a change and is not any more
+const tidy = before => { const now = inUse(); for (const x of before) if (!now.has(x)) drop(x); };
+// once at startup, clear leftovers from before. Skipped if either list is missing, and never touches anything under an hour old
+if (fs.existsSync(DB) && fs.existsSync(SET)) {
+  const now = inUse();
+  for (const d of ['uploads', 'files']) for (const n of fs.readdirSync(data(d)))
+    if (/^[0-9a-f]{8}-[0-9a-f-]{27}(\.\w+)?$/.test(n) && !now.has(`/${d}/${n}`) && Date.now() - fs.statSync(data(`${d}/${n}`)).mtimeMs > 36e5) drop(`/${d}/${n}`);
+}
 app.get('/api/settings', (req, res) => res.json(settings));
 app.put('/admin/api/settings', upload, (req, res) => {
+  const before = inUse();
   for (const k of ['brand', 'headline', 'sub', 'heading', 'wipe_text', 'about', 'instagram', 'tiktok', 'youtube', 'spotify', 'gear']) if (typeof req.body[k] === 'string') settings[k] = req.body[k];
   for (const k of ['before', 'after', 'hero', 'photo', 'glow_image', 'name_image']) {
     if (req.files?.[k]) settings[k] = '/uploads/' + req.files[k][0].filename;
@@ -101,11 +117,12 @@ app.put('/admin/api/settings', upload, (req, res) => {
   }
   settings.stills = [...settings.stills, ...(req.files?.stills || []).map(f => '/uploads/' + f.filename)].slice(0, 20);
   fs.writeFileSync(SET, JSON.stringify(settings, null, 2));
+  tidy(before);
   res.json(settings);
 });
 
 // soft delete, so past buyers keep their downloads
-app.delete('/admin/api/products/:id', (req, res) => { const p = find(req.params.id); if (p) { p.deleted = true; save(); } res.json({ ok: true }); });
+app.delete('/admin/api/products/:id', (req, res) => { const p = find(req.params.id); if (p) { const before = inUse(); p.deleted = true; save(); tidy(before); } res.json({ ok: true }); });
 
 app.get('/api/products', (req, res) => res.json(products.filter(p => !p.deleted && p.vis === 'Visible').map(view)));
 app.get('/api/products/:id', (req, res) => { const p = find(req.params.id); p && p.vis !== 'Invisible' ? res.json(view(p)) : res.status(404).json({}); });
