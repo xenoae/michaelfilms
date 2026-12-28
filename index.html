@@ -1,94 +1,117 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Michaelfilms</title>
-<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#000;--panel:#0c0c0e;--line:#222226;--text:#f2f2f3;--mute:#8e8e96;color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+:root{color-scheme:dark;--mute:#94949c;--line:#ffffff1c;--ease:cubic-bezier(.2,.8,.2,1)}
 *{box-sizing:border-box}[hidden]{display:none!important}
-body{margin:0;background:var(--bg);color:var(--text);font:15px/1.55 Geist,system-ui,sans-serif}
-input,textarea,button{font:inherit;color:inherit}
-header,main{max-width:1080px;margin:auto;padding:18px 24px}
-header{display:flex;gap:24px;align-items:center;flex-wrap:wrap}
-header b{margin-right:auto;font-size:17px;font-weight:600;letter-spacing:-.02em}
-a{color:var(--mute);text-decoration:none}a:hover,a[aria-current]{color:var(--text)}
-h1{font-size:clamp(32px,6vw,56px);line-height:1.05;letter-spacing:-.045em;font-weight:600;margin:32px 0 10px}
-h2{font-size:17px;margin:56px 0 16px;font-weight:500}
-.sub{color:var(--mute);margin:0 0 28px}
-.wipe{position:relative;aspect-ratio:21/9;min-height:220px;border-radius:16px;overflow:hidden;--x:50%}
-.scene{position:absolute;inset:0;background:radial-gradient(circle at 68% 52%,#ffd9a0 0 5%,#ff8a4c66 12%,transparent 30%),linear-gradient(#0b2a45,#2f6172 45%,#e9905a 68%,#3a2420)}
-.scene::before,.scene::after{content:"";position:absolute;inset:45% 0 0;background:#10262d;clip-path:polygon(0 55%,18% 15%,34% 48%,52% 8%,71% 52%,86% 28%,100% 45%,100% 100%,0 100%)}
-.scene::after{inset:68% 0 0;background:#05090b}
-.flat{filter:saturate(.25) contrast(.7) brightness(1.25);clip-path:inset(0 calc(100% - var(--x)) 0 0)}
+body{margin:0;background:#000;color:#f4f4f5;font:15px/1.6 Geist,system-ui,sans-serif;overflow-x:hidden}
+button{font:inherit;color:inherit;cursor:pointer;background:none;border:0;padding:0}a{color:inherit;text-decoration:none}
+header{position:sticky;top:0;z-index:5;display:flex;justify-content:space-between;padding:18px 5vw;background:#000a;backdrop-filter:blur(18px)}
+header a{font-weight:600;font-size:17px;letter-spacing:-.02em}
+main{position:relative;max-width:1180px;margin:auto;padding:0 5vw 100px}
+#glow{position:fixed;inset:-10%;background:center/cover;filter:blur(90px) saturate(1.5);opacity:0;transition:opacity .9s var(--ease);pointer-events:none}
+h1{font-size:clamp(44px,9vw,112px);font-weight:600;letter-spacing:-.06em;line-height:.95;margin:9vh 0 20px;max-width:11ch}
+.sub{color:var(--mute);font-size:18px;font-weight:300;margin:0 0 40px}
+h2{font-weight:500;font-size:18px;margin:80px 0 24px}
+.wipe{position:relative;--x:50%;border-radius:18px;overflow:hidden}
+.wipe img{display:block;width:100%;height:auto}
+.wipe #before{position:absolute;inset:0;height:100%;object-fit:contain;clip-path:inset(0 calc(100% - var(--x)) 0 0)}
 .wipe i{position:absolute;top:0;bottom:0;left:var(--x);width:1px;background:#fff}
-.wipe span{position:absolute;bottom:12px;font-size:13px;background:#000a;padding:3px 10px;border-radius:99px}
-.wipe input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:ew-resize;margin:0}
-.wipe:focus-within{outline:2px solid #fff}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:28px 20px}
-.thumb{width:100%;aspect-ratio:16/10;border-radius:12px;object-fit:cover;background:linear-gradient(135deg,#1d4a5c,#d97f4e);display:block}
-article:nth-child(2) .thumb:not(img){background:linear-gradient(135deg,#241a3d,#4f8f8a)}
-article:nth-child(3) .thumb:not(img){background:linear-gradient(135deg,#2b2b2e,#a7a29a)}
-.row{display:flex;justify-content:space-between;gap:12px;margin-top:12px;font-weight:500}
-small{color:var(--mute);font-size:13px;font-weight:400}
-form{max-width:640px;margin:auto}form h1{font-size:34px}
-.box{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px;margin-top:16px}
-label{display:block;font-weight:500;margin-bottom:16px}label:last-child{margin:0}
-.box input:not([type=radio]):not([type=file]),textarea{display:block;width:100%;margin-top:8px;background:#000;border:1px solid var(--line);border-radius:9px;padding:11px 12px}
-.drop{display:block;position:relative;margin-top:8px;border:1px dashed #3a3a41;border-radius:10px;padding:30px 16px;text-align:center;font-weight:400;color:var(--mute)}
-.drop:hover,.drop:focus-within{border-color:#fff;color:var(--text)}
-.drop input{position:absolute;inset:0;width:100%;opacity:0;cursor:pointer}
-.vis label{display:flex;gap:10px;font-weight:400}
-button{border:0;border-radius:9px;background:var(--text);color:#000;font-weight:500;padding:12px 20px;cursor:pointer}
-form>button{width:100%;margin-top:20px}
-.del{background:none;color:var(--mute);border:1px solid var(--line);padding:5px 12px;margin-top:8px}
-#msg{color:#ff8a80}
-img.thumb{aspect-ratio:auto;height:auto;background:none}
-.product{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:64px;align-items:start;padding-top:24px}
-@media(max-width:760px){.product{grid-template-columns:1fr;gap:24px}}
-.cover{display:block;width:100%;height:auto}
-.strip{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.strip img{height:72px;width:auto;cursor:pointer}
-.info h1{font-size:19px;letter-spacing:0;font-weight:500;margin:0 0 14px;text-transform:uppercase}
-.badge{display:inline-block;background:#2a8060;border-radius:99px;padding:4px 14px;font-size:14px}
-.was{display:block;margin-top:8px;font-size:12px;color:var(--mute)}
-.price{font-size:24px;font-weight:500;margin:4px 0 18px}
-.buy{width:100%;padding:17px;background:#000;color:#fff;border:1px solid #fff;border-radius:4px}.buy:hover{background:#fff;color:#000}
-.desc{white-space:pre-wrap;text-transform:uppercase;font-size:13px;margin:28px 0}
-.info a{color:#fff}
-.wipe.photos{aspect-ratio:auto;min-height:0}.wipe.photos .after{display:block;width:100%;height:auto}
-.wipe.photos .before{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000;clip-path:inset(0 calc(100% - var(--x)) 0 0)}
+.wipe input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize}
+#grid{columns:3 280px;column-gap:28px}
+.card{display:block;break-inside:avoid;margin-bottom:36px;animation:in .7s var(--ease) both}
+.frame{display:block;border-radius:14px;overflow:hidden}
+.frame img{display:block;width:100%;height:auto;transition:transform .8s var(--ease),filter .5s}
+.card:hover img{transform:scale(1.025);filter:brightness(1.1)}
+.row{display:flex;justify-content:space-between;gap:16px;margin-top:14px}.row span+span{color:var(--mute)}
+.product{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,5fr);gap:6vw;align-items:start;padding-top:32px}
+.cover{display:block;width:100%;height:auto;border-radius:16px}
+.strip{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.strip img{height:70px;border-radius:8px;cursor:pointer}
+.info{position:sticky;top:90px;animation:in .6s .1s var(--ease) both}
+.info h1{font-size:clamp(28px,3.4vw,44px);line-height:1.08;letter-spacing:-.04em;margin:0 0 18px;max-width:none}
+.price{font-size:24px;margin-bottom:24px}.price s{color:var(--mute);font-size:16px;margin-right:10px}
+.btn{display:block;width:100%;padding:16px;border-radius:99px;border:1px solid var(--line);margin-top:10px;font-weight:500;text-align:center;transition:background .3s,color .3s,transform .2s var(--ease)}
+.btn:active{transform:scale(.98)}.btn:hover{border-color:#fff}.solid{background:#fff;color:#000}.solid:hover{background:#d8d8dc}
+.desc{white-space:pre-wrap;color:#c9c9cf;margin:32px 0}.desc b{color:#fff;font-weight:600}
+.files{color:var(--mute);border-top:1px solid var(--line);padding-top:18px}
+#veil{position:fixed;inset:0;z-index:8;background:#0009;opacity:0;pointer-events:none;transition:opacity .4s}
+#cart{position:fixed;z-index:9;top:0;right:0;bottom:0;width:min(420px,100%);background:#0c0c0e;border-left:1px solid var(--line);padding:24px;display:flex;flex-direction:column;transform:translateX(100%);visibility:hidden;transition:transform .5s var(--ease),visibility .5s}
+.open #cart{transform:none;visibility:visible}.open #veil{opacity:1;pointer-events:auto}
+#items{flex:1;overflow:auto;margin:20px 0}.item{display:flex;gap:14px;align-items:center;margin-bottom:16px;animation:in .4s var(--ease) both}
+.item img{width:72px;height:auto;border-radius:8px}.item div{flex:1;min-width:0}.item button,.item small{color:var(--mute)}
+@keyframes in{from{opacity:0;transform:translateY(14px)}}
+::view-transition-group(*){animation-duration:.55s;animation-timing-function:cubic-bezier(.2,.8,.2,1)}
+@media(max-width:760px){.product{grid-template-columns:1fr}.info{position:static}}
+@media(prefers-reduced-motion:reduce){*,::view-transition-group(*){animation:none!important;transition:none!important}}
 </style></head><body>
-</head><body>
-<header><b><a href="/" style="color:inherit">Michaelfilms</a></b><a href="/">Store</a></header>
+<div id="glow"></div>
+<header><a href="/" id="brand">Michaelfilms</a><button id="open">Cart (<span id="count">0</span>)</button></header>
 <main>
-<div id="hero"><h1 id="headline">Presets for editors</h1><p class="sub" id="sub">For After Effects and DaVinci Resolve.</p>
-<div class="wipe photos" id="wipe" hidden><img class="after" id="after" alt="After"><img class="before" id="before" alt="Before"><i></i><span style="left:12px">Before</span><span style="right:12px">After</span><input type="range" value="50" aria-label="Compare before and after" oninput="wipe.style.setProperty('--x',this.value+'%')"></div></div>
-<h2 id="heading">All presets</h2><div class="grid" id="grid"></div>
+<div id="home"><h1 id="headline"></h1><p class="sub" id="sub"></p>
+<div class="wipe" id="wipe" hidden><img id="after" alt="After"><img id="before" alt="Before"><i></i><input type="range" aria-label="Compare before and after" oninput="wipe.style.setProperty('--x',this.value+'%')"></div>
+<h2 id="heading"></h2><div id="grid"></div></div>
+<div id="page"></div>
 </main>
+<div id="veil"></div>
+<aside id="cart" aria-label="Cart"><div class="row"><b>Your cart</b><button id="close">Close</button></div><div id="items"></div><div class="row"><span>Total</span><span id="total"></span></div><button class="btn solid" id="pay">Checkout</button></aside>
 <script>
 const $=id=>document.getElementById(id);
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x)e.textContent=x;return e};
-const id=new URLSearchParams(location.search).get('p');
-async function buy(p,b){b.disabled=true;const r=await fetch('/api/checkout/'+p.id,{method:'POST'});const d=await r.json();if(d.url)location=d.url;else{b.disabled=false;b.textContent=d.error}}
-function card(p){
- const a=el('a'),img=el(p.covers[0]?'img':'div','thumb'),row=el('div','row');
- a.href='/?p='+p.id;a.style.color='inherit';if(p.covers[0]){img.src=p.covers[0];img.alt=p.title}
- row.append(el('span','',p.title),el('span','','$'+p.price));a.append(img,row);return a}
+const get=u=>fetch(u).then(r=>r.ok?r.json():null);
+let all=[],cart=[];
+try{cart=JSON.parse(localStorage.getItem('cart'))||[]}catch{}
+const keep=()=>{try{localStorage.setItem('cart',JSON.stringify(cart))}catch{}drawCart()};
+const toggle=on=>{document.body.classList.toggle('open',on);if(on)$('close').focus()};
+async function checkout(ids,b){b.disabled=true;const r=await fetch('/api/checkout',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ids})});const d=await r.json();if(d.url)location=d.url;else{b.disabled=false;b.textContent=d.error}}
+function drawCart(){
+ $('count').textContent=cart.length;$('pay').hidden=!cart.length;$('pay').textContent='Checkout';$('pay').disabled=false;
+ $('total').textContent='$'+cart.reduce((n,p)=>n+Number(p.price),0).toFixed(2);
+ $('items').replaceChildren(...cart.map(p=>{const r=el('div','item'),t=el('div'),x=el('button','','Remove');
+  if(p.cover){const i=el('img');i.src=p.cover;i.alt='';r.append(i)}
+  t.append(el('div','',p.title),el('small','','$'+p.price));x.onclick=()=>{cart=cart.filter(c=>c.id!==p.id);keep()};r.append(t,x);return r}));
+ if(!cart.length)$('items').append(el('p','sub','Your cart is empty.'))}
+function card(p,n){
+ const a=el('a','card'),f=el('span','frame'),row=el('span','row');a.href='/?p='+p.id;a.style.animationDelay=n*70+'ms';
+ if(p.covers[0]){const i=el('img');i.src=p.covers[0];i.alt=p.title;f.append(i);a.append(f)}
+ row.append(el('span','',p.title),el('span','','$'+p.price));a.append(row);
+ a.onclick=e=>{if(e.ctrlKey||e.metaKey)return;e.preventDefault();const i=a.querySelector('img');if(i)i.style.viewTransitionName='cover';go(a.href,i)};
+ return a}
 function product(p){
- const a=el('article','product'),left=el('div'),info=el('div','info');
- if(p.covers.length){const main=el('img','cover');main.src=p.covers[0];main.alt=p.title;left.append(main);
+ const a=el('div','product'),left=el('div'),info=el('div','info');
+ if(p.covers.length){const main=el('img','cover');main.src=p.covers[0];main.alt=p.title;main.style.viewTransitionName='cover';left.append(main);
   if(p.covers.length>1){const s=el('div','strip');for(const src of p.covers){const i=el('img');i.src=src;i.alt='';i.onclick=()=>main.src=src;s.append(i)}left.append(s)}}
- info.append(el('h1','',p.title));
- if(p.was){info.append(el('span','badge','On Sale'));const w=el('span','was');w.append(el('s','','$'+p.was),` (${Math.round((1-p.price/p.was)*100)}% OFF)`);info.append(w)}
- const b=el('button','buy','Buy Now');b.onclick=()=>buy(p,b);
- const d=el('div','desc');
- p.desc.replace(/\r/g,'').replace(/\n{3,}/g,'\n\n').split(/\*\*(.+?)\*\*/s).forEach((t,i)=>d.append(i%2?el('b','',t):t));
- info.append(el('div','price','$'+p.price),b,d);
- if(/^https?:\/\//.test(p.video)){const v=el('a','','Watch preview');v.href=p.video;v.target='_blank';v.rel='noopener';info.append(v)}
- info.append(el('p','','You will get the following files:'),el('small','',p.files.map(f=>`${f.ext} (${f.size<1e6?Math.ceil(f.size/1e3)+'KB':Math.round(f.size/1e6)+'MB'})`).join(', ')));
+ const price=el('div','price');if(p.was)price.append(el('s','','$'+p.was));price.append('$'+p.price);
+ const add=el('button','btn solid','Add to cart'),buy=el('button','btn','Buy now');
+ add.onclick=()=>{if(!cart.some(c=>c.id===p.id)){cart.push({id:p.id,title:p.title,price:p.price,cover:p.covers[0]});keep()}toggle(true)};
+ buy.onclick=()=>checkout([p.id],buy);
+ const d=el('div','desc');p.desc.replace(/\r/g,'').replace(/\n{3,}/g,'\n\n').split(/\*\*(.+?)\*\*/s).forEach((t,i)=>d.append(i%2?el('b','',t):t));
+ info.append(el('h1','',p.title),price,add,buy,d);
+ if(/^https?:\/\//.test(p.video)){const v=el('a','btn','Watch preview');v.href=p.video;v.target='_blank';v.rel='noopener';info.append(v)}
+ info.append(el('p','files','You get: '+p.files.map(f=>`${f.ext} (${f.size<1e6?Math.ceil(f.size/1e3)+' KB':Math.round(f.size/1e6)+' MB'})`).join(', ')));
  a.append(left,info);return a}
-fetch('/api/settings').then(r=>r.json()).then(s=>{
+async function render(from){
+ const id=new URLSearchParams(location.search).get('p');
+ const p=id?await get('/api/products/'+encodeURIComponent(id)):null;
+ const swap=()=>{
+  if(from)from.style.viewTransitionName='';
+  $('home').hidden=!!id;$('page').replaceChildren();
+  if(id)$('page').append(p?product(p):el('p','sub','That product is not available.'));
+  else $('grid').replaceChildren(...(all.length?all.map(card):[el('p','sub','New presets are on the way.')]));
+  $('glow').style.backgroundImage=p?.covers[0]?`url("${p.covers[0]}")`:'';$('glow').style.opacity=p?.covers[0]?.22:0;
+  scrollTo(0,0)};
+ document.startViewTransition?document.startViewTransition(swap):swap()}
+function go(url,from){history.pushState(null,'',url);render(from)}
+onpopstate=()=>render();
+$('brand').onclick=e=>{e.preventDefault();go('/')};
+$('open').onclick=()=>toggle(true);$('close').onclick=$('veil').onclick=()=>toggle(false);
+onkeydown=e=>{if(e.key==='Escape')toggle(false)};
+$('pay').onclick=()=>checkout(cart.map(c=>c.id),$('pay'));
+(async()=>{
+ const [s,list]=await Promise.all([get('/api/settings'),get('/api/products')]);all=list;
  for(const k of ['headline','sub','heading'])$(k).textContent=s[k];
- document.querySelector('header b a').textContent=document.title=s.brand;
- if(s.before&&s.after){$('before').src=s.before;$('after').src=s.after;$('wipe').hidden=false}});
-fetch(id?'/api/products/'+encodeURIComponent(id):'/api/products').then(r=>r.json()).then(d=>{
- if(id){$('hero').hidden=$('heading').hidden=true;$('grid').style.display='block';$('grid').append(d.id?product(d):el('p','sub','That product is not available.'))}
- else $('grid').append(...(d.length?d.map(p=>card(p)):[el('p','sub','New presets are on the way.')]))});
+ $('brand').textContent=document.title=s.brand;
+ if(s.before&&s.after){$('before').src=s.before;$('after').src=s.after;$('wipe').hidden=false}
+ cart=cart.filter(c=>all.some(p=>p.id===c.id)).map(c=>{const p=all.find(p=>p.id===c.id);return{id:p.id,title:p.title,price:p.price,cover:p.covers[0]}});
+ keep();render();
+ if(location.search==='?cart=1')toggle(true)})();
 </script></body></html>

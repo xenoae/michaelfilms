@@ -83,36 +83,41 @@ app.delete('/admin/api/products/:id', (req, res) => { const p = find(req.params.
 app.get('/api/products', (req, res) => res.json(products.filter(p => !p.deleted && p.vis === 'Visible').map(view)));
 app.get('/api/products/:id', (req, res) => { const p = find(req.params.id); p && p.vis !== 'Invisible' ? res.json(view(p)) : res.status(404).json({}); });
 
-app.post('/api/checkout/:id', async (req, res) => {
-  const p = find(req.params.id);
-  if (!p || p.vis === 'Invisible') return res.status(404).json({ error: 'Not available' });
+app.post('/api/checkout', express.json(), async (req, res) => {
+  const items = [...new Set([].concat(req.body?.ids || []))].map(find).filter(p => p && p.vis !== 'Invisible');
+  if (!items.length || items.length > 10) return res.status(400).json({ error: 'Choose 1 to 10 available presets.' });
   if (!stripe) return res.status(503).json({ error: 'Payments not set up yet' });
-  const s = await stripe.checkout.sessions.create({
-    mode: 'payment',
-    line_items: [{ quantity: 1, price_data: { currency: 'usd', unit_amount: Math.round(p.price * 100), product_data: { name: p.title } } }],
-    metadata: { product: p.id },
-    allow_promotion_codes: true,
-    success_url: `${BASE_URL}/success?session_id={CHECKOUT_SESSION_ID}`,
-    cancel_url: `${BASE_URL}/?p=${p.id}`
-  });
-  res.json({ url: s.url });
+  try {
+    const s = await stripe.checkout.sessions.create({
+      mode: 'payment',
+      line_items: items.map(p => ({ quantity: 1, price_data: { currency: 'usd', unit_amount: Math.round(p.price * 100), product_data: { name: p.title } } })),
+      metadata: { products: items.map(p => p.id).join(',') },
+      allow_promotion_codes: true,
+      success_url: `${BASE_URL}/success?session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${BASE_URL}/?cart=1`
+    });
+    res.json({ url: s.url });
+  } catch (e) { console.error(e.message); res.status(502).json({ error: 'Checkout failed. Try again.' }); }
 });
 
 async function purchased(id) {
-  if (!stripe) return null;
+  if (!stripe) return [];
   try {
     const s = await stripe.checkout.sessions.retrieve(id);
-    return s.status === 'complete' && s.payment_status !== 'unpaid' ? products.find(p => p.id === s.metadata.product) : null;
-  } catch { return null; }
+    if (s.status !== 'complete' || s.payment_status === 'unpaid') return [];
+    const ids = (s.metadata.products || s.metadata.product || '').split(',');
+    return products.filter(p => ids.includes(p.id));
+  } catch { return []; }
 }
+const esc = t => t.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
 app.get('/success', async (req, res) => {
-  const id = String(req.query.session_id || ''), p = await purchased(id);
-  if (!p) return res.status(403).send('Payment not found.');
-  const links = p.files.map((f, i) => `<p><a style="color:#fff" href="/download/${encodeURIComponent(id)}/${i}">Download ${f.name.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`)}</a></p>`).join('');
-  res.send(`<!doctype html><meta name="viewport" content="width=device-width"><body style="background:#000;color:#fff;font-family:Geist,system-ui;padding:40px"><h1>Thanks for your order</h1><p>Bookmark this page to download again.</p>${links}`);
+  const id = String(req.query.session_id || ''), items = await purchased(id);
+  if (!items.length) return res.status(403).send('Payment not found.');
+  const links = items.map(p => `<h2>${esc(p.title)}</h2>` + p.files.map((f, i) => `<p><a style="color:#fff" href="/download/${encodeURIComponent(id)}/${p.id}/${i}">Download ${esc(f.name)}</a></p>`).join('')).join('');
+  res.send(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><body style="background:#000;color:#fff;font-family:Geist,system-ui;padding:40px"><h1>Thanks for your order</h1><p>Bookmark this page to download again.</p>${links}<script>localStorage.removeItem('cart')</script>`);
 });
-app.get('/download/:session/:i', async (req, res) => {
-  const p = await purchased(req.params.session), f = p?.files[req.params.i];
+app.get('/download/:session/:product/:i', async (req, res) => {
+  const p = (await purchased(req.params.session)).find(x => x.id === req.params.product), f = p?.files[req.params.i];
   f ? res.download(data('files/' + f.stored), f.name) : res.sendStatus(403);
 });
 
