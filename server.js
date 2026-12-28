@@ -115,7 +115,7 @@ app.put('/admin/api/products/:id', upload, (req, res) => {
 });
 
 const SET = data('settings.json');
-let settings = { brand: 'Michaelfilms', headline: '', sub: '', heading: '', before: '', after: '', hero: '', stills: [], photo: '/about.jpg', wipe_text: 'With Michaelfilms color', policy: `## License
+let settings = { brand: 'Michaelfilms', headline: '', sub: '', heading: '', before: '', after: '', hero: '', stills: [], photo: '/about.jpg', wipe_text: 'With Michaelfilms color', link_days: '30', policy: `## License
 
 When you buy something here, you can:
 
@@ -212,7 +212,7 @@ app.put('/admin/api/settings', upload, (req, res) => {
     if (req.files?.[k]) settings[k] = '/uploads/' + req.files[k][0].filename;
     else if (req.body['remove_' + k]) settings[k] = '';
   }
-  for (const [k, ok] of Object.entries({ glow_mode: ['cover', 'colors', 'image', 'none'], product_glow: ['cover', 'home'], name_mode: ['cover', 'colors', 'image', 'white'] }))
+  for (const [k, ok] of Object.entries({ glow_mode: ['cover', 'colors', 'image', 'none'], product_glow: ['cover', 'home'], name_mode: ['cover', 'colors', 'image', 'white'], link_days: ['30', '365', '0'] }))
     if (ok.includes(req.body[k])) settings[k] = req.body[k];
   for (const k of ['color1', 'color2', 'color3']) if (/^#[0-9a-f]{6}$/i.test(req.body[k])) settings[k] = req.body[k];
   if (typeof req.body.keep_stills === 'string') {
@@ -249,32 +249,83 @@ app.post('/api/checkout', express.json(), async (req, res) => {
   } catch (e) { console.error(e.message); res.status(500).json({ error: 'Checkout failed. Try again.' }); }
 });
 
-async function purchased(id) {
-  if (!stripe) return [];
+// ---- download links. What each order has used is kept in orders.json: { off, from, emailed, tries, files: { product/file: times } }
+const MAX = 10, ORDERS = data('orders.json');
+let orders = fs.existsSync(ORDERS) ? JSON.parse(fs.readFileSync(ORDERS)) : {};
+const note = (id, change) => { orders[id] = { ...orders[id], ...change }; fs.writeFileSync(ORDERS + '.tmp', JSON.stringify(orders)); fs.renameSync(ORDERS + '.tmp', ORDERS); };
+const refundedAll = s => { const c = s.payment_intent?.latest_charge; return !!c && c.amount_refunded > 0 && c.amount_refunded >= s.amount_total; };
+const expired = s => { const days = Number(settings.link_days); return days > 0 && Date.now() > (orders[s.id]?.from || s.created * 1000) + days * 864e5; };
+const linkState = s => orders[s.id]?.off ? 'off' : refundedAll(s) ? 'refunded' : expired(s) ? 'expired' : 'ok';
+async function order(id) {
+  if (!stripe || !/^cs_\w+$/.test(id)) return null;
   try {
-    const s = await stripe.checkout.sessions.retrieve(id);
-    if (s.status !== 'complete' || s.payment_status === 'unpaid') return [];
-    const ids = (s.metadata.products || s.metadata.product || '').split(',');
-    return products.filter(p => ids.includes(p.id));
-  } catch { return []; }
+    const s = await stripe.checkout.sessions.retrieve(id, { expand: ['payment_intent.latest_charge'] });
+    if (s.status !== 'complete' || s.payment_status === 'unpaid') return null;
+    const ids = (s.metadata?.products || s.metadata?.product || '').split(','), items = products.filter(p => ids.includes(p.id));
+    return items.length ? { s, items, state: linkState(s) } : null;
+  } catch { return null; }
 }
+const quiet = res => res.set({ 'X-Robots-Tag': 'noindex, nofollow', 'Referrer-Policy': 'no-referrer', 'Cache-Control': 'no-store' });
+
+async function emailLink(o, once) {
+  const r = await fetch('https://api.resend.com/emails', {
+    method: 'POST', signal: AbortSignal.timeout(15000),
+    headers: { Authorization: 'Bearer ' + RESEND_API_KEY, 'Content-Type': 'application/json', ...(once && { 'Idempotency-Key': 'download/' + o.s.id }) },
+    body: JSON.stringify({ from: CONTACT_FROM, to: [o.s.customer_details.email], ...(CONTACT_EMAIL && { reply_to: CONTACT_EMAIL }), subject: 'Your download from ' + settings.brand,
+      text: `Hi,\n\nThanks for your order. Here is your download page for ${o.items.map(p => p.title).join(', ')}:\n\n${BASE_URL}/success?session_id=${o.s.id}\n\n${Number(settings.link_days) ? `The link works for ${settings.link_days} days. ` : ''}It's only for you, so please don't share it. If anything isn't working, reply to this email.\n\n${settings.brand}` })
+  });
+  if (!r.ok) throw new Error(`Resend ${r.status}: ${await r.text()}`);
+}
+// every paid order gets its link once, even if the buyer closes the tab before it loads
+const sending = new Set();
+async function autoEmail(o) {
+  const id = o.s.id, done = orders[id] || {};
+  if (!RESEND_API_KEY || !o.s.customer_details?.email || o.state !== 'ok' || done.emailed || done.tries >= 5 || sending.has(id)) return;
+  sending.add(id);
+  try { await emailLink(o, true); note(id, { emailed: Date.now() }); }
+  catch (e) { note(id, { tries: (done.tries || 0) + 1 }); console.error('Download email:', e.message); }
+  finally { sending.delete(id); }
+}
+async function checkOrders() {
+  try {
+    for await (const s of stripe.checkout.sessions.list({ limit: 100, status: 'complete', created: { gte: Math.floor(Date.now() / 1000) - 90000 } }))
+      if (s.metadata?.products && !orders[s.id]?.emailed && !(orders[s.id]?.tries >= 5)) { const o = await order(s.id); if (o) await autoEmail(o); }
+  } catch (e) { console.error('Checking orders:', e.message); }
+}
+if (stripe && RESEND_API_KEY) { setTimeout(checkOrders, 5000); setInterval(checkOrders, 60e3); }
+
 const esc = t => t.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
 app.get('/success', async (req, res) => {
-  const id = String(req.query.session_id || ''), items = await purchased(id);
-  if (!items.length) return res.status(403).send('Payment not found.');
+  quiet(res);
+  const id = String(req.query.session_id || ''), o = await order(id), items = o?.items;
+  if (o?.state === 'ok') autoEmail(o);
   const icon = d => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
-  const links = items.map(p => `<h2>${esc(p.title)}</h2>` + p.files.map((f, i) => `<a href="/download/${encodeURIComponent(id)}/${p.id}/${i}"><span>${esc(f.name)}</span>${icon('M12 4v11M7 11l5 5 5-5M5 20h14')}</a>`).join('')).join('');
-  res.send(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Your downloads</title><link rel="icon" href="/favicon.ico?v=1"><link rel="apple-touch-icon" href="/icon.png?v=1">
+  const why = !o ? "This download link doesn't work. Check that you copied all of it." : { off: 'This download link has been turned off.', refunded: 'This order was refunded, so its downloads are closed.', expired: 'This download link has expired.' }[o.state];
+  const links = why ? '' : items.map(p => `<h2>${esc(p.title)}</h2>` + p.files.map((f, i) => `<a href="/download/${encodeURIComponent(id)}/${p.id}/${i}"><span>${esc(f.name)}</span>${icon('M12 4v11M7 11l5 5 5-5M5 20h14')}</a>`).join('')).join('');
+  res.status(why ? 403 : 200).send(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Your downloads</title><link rel="icon" href="/favicon.ico?v=1"><link rel="apple-touch-icon" href="/icon.png?v=1">
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap" rel="stylesheet">
 <style>body{margin:0;background:#000;color:#f4f4f5;font:15px/1.5 Geist,system-ui,sans-serif;display:grid;place-items:center;min-height:100vh}
 main{width:min(440px,100% - 32px);text-align:center;padding:40px 0}i{display:inline-grid;place-items:center;width:64px;height:64px;border-radius:50%;background:#fff;color:#000}
 h2{font-size:15px;font-weight:500;margin:32px 0 12px}a{display:flex;justify-content:space-between;gap:12px;align-items:center;text-align:left;overflow-wrap:anywhere;color:inherit;text-decoration:none;border:1px solid #ffffff24;border-radius:14px;padding:16px 18px;margin-top:10px}
 a:hover{background:#fff;color:#000}svg{flex:none}p{color:#94949c;margin-top:32px}main>*{animation:in 1.3s cubic-bezier(.16,.84,.3,1) backwards}main>:nth-child(2){animation-delay:.25s}main>:nth-child(n+3){animation-delay:.45s}@keyframes in{from{opacity:0;translate:0 24px}}@media(prefers-reduced-motion:reduce){@keyframes in{from{opacity:0}}}</style>
-<main><i>${icon('M5 12l5 5 9-10')}</i>${links}<p>Bookmark this page to download again.</p></main><script>localStorage.removeItem('cart')</script>`);
+<main><i>${icon(why ? 'M6 11h12v9H6zM9 11V8a3 3 0 0 1 6 0v3' : 'M5 12l5 5 9-10')}</i>${why ? `<h2>${why}</h2><a href="/${RESEND_API_KEY && CONTACT_EMAIL ? '?contact=1"><span>Message me for help' : '"><span>Back to the store'}</span>${icon('M9 5l7 7-7 7')}</a>` : `${links}<p>${RESEND_API_KEY ? 'This page is on its way to your email too. Check spam if you don\'t see it.' : 'Bookmark this page to download again.'}${Number(settings.link_days) ? ` The link works for ${settings.link_days} days.` : ''}</p>`}</main>${why ? '' : "<script>localStorage.removeItem('cart')</script>"}`);
 });
+const recent = new Map(); // a retry from the same place within 10 minutes is the same download
 app.get('/download/:session/:product/:i', async (req, res) => {
-  const p = (await purchased(req.params.session)).find(x => x.id === req.params.product), f = p?.files[req.params.i];
-  f ? res.download(data('files/' + f.stored), f.name) : res.sendStatus(403);
+  quiet(res);
+  const { session, product, i } = req.params, page = '/success?session_id=' + encodeURIComponent(session), o = await order(session);
+  const p = o?.items.find(x => x.id === product), f = p?.files[i];
+  if (!f || o.state !== 'ok') return res.redirect(page);
+  const file = data('files/' + f.stored);
+  if (req.method === 'HEAD' || isAdmin(req)) return res.download(file, f.name);
+  const key = product + '/' + i, who = [session, key, req.get('cf-connecting-ip') || req.ip].join(), used = orders[session]?.files?.[key] || 0;
+  if (!(Date.now() - recent.get(who) < 6e5)) {
+    if (used >= MAX) return res.status(403).type('html').send(`<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><title>Download limit</title><body style="background:#000;color:#f4f4f5;font:17px/1.6 Geist,system-ui,sans-serif;display:grid;place-items:center;min-height:90vh;text-align:center;padding:24px"><p>This file has been downloaded ${MAX} times, which is the limit for one order.<br><a style="color:#fff" href="/${RESEND_API_KEY && CONTACT_EMAIL ? '?contact=1">Message me' : '">Contact me'}</a> if you need it again.</p>`);
+    if (recent.size > 5000) recent.clear();
+    recent.set(who, Date.now());
+    note(session, { files: { ...orders[session]?.files, [key]: used + 1 } });
+  }
+  res.download(file, f.name);
 });
 
 // ---- sales, read straight from Stripe. Only orders made by this store count, even if the Stripe account has others
@@ -292,6 +343,7 @@ async function sales(days) {
       id: s.id, at: s.created * 1000, email: s.customer_details?.email || '', name: s.customer_details?.name || '', currency: s.currency || 'usd',
       total: s.amount_total || 0, refunded: pi?.latest_charge?.amount_refunded || 0, test: !s.livemode,
       items: items.map((p, i) => ({ id: ids[i], title: p?.title || 'Deleted product' })),
+      created: s.created, amount_total: s.amount_total || 0, payment_intent: pi?.latest_charge ? { latest_charge: { amount_refunded: pi.latest_charge.amount_refunded } } : null,
       link: `${BASE_URL}/success?session_id=${s.id}`, stripe: pi?.id ? `https://dashboard.stripe.com/${s.livemode ? '' : 'test/'}payments/${pi.id}` : ''
     });
   }
@@ -300,24 +352,26 @@ async function sales(days) {
 }
 app.get('/admin/api/sales', async (req, res) => {
   if (!stripe) return res.status(503).json({ error: 'STRIPE_SECRET_KEY is not set in Railway.' });
-  try { res.json({ sales: await sales(Math.max(0, parseInt(req.query.days) || 0)), canEmail: !!RESEND_API_KEY }); }
+  try { const list = (await sales(Math.max(0, parseInt(req.query.days) || 0))).map(({ created, amount_total, payment_intent, ...x }) => ({
+    ...x, state: linkState({ id: x.id, created, amount_total, payment_intent }), emailed: orders[x.id]?.emailed || 0, downloads: Object.values(orders[x.id]?.files || {}).reduce((a, b) => a + b, 0), full: Object.values(orders[x.id]?.files || {}).some(n => n >= MAX) }));
+    res.json({ sales: list, canEmail: !!RESEND_API_KEY, days: settings.link_days, max: MAX }); }
   catch (e) { console.error('Sales:', e.message); res.status(500).json({ error: 'Stripe did not answer. Try again in a minute.' }); }
 });
-// emails a buyer their download page, always to the address they paid with
+// turn one order's link off or back on
+app.put('/admin/api/sales/:id', express.json(), async (req, res) => {
+  if (!await order(req.params.id)) return res.status(404).json({ error: 'That order was not found.' });
+  note(req.params.id, { off: !!req.body?.off }); res.json({ ok: true });
+});
+// emails a buyer their download page, always to the address they paid with. It also gives them a fresh start: full time and full downloads
 app.post('/admin/api/sales/:id/email', async (req, res) => {
   if (!RESEND_API_KEY || !stripe) return res.status(503).json({ error: 'Email is not set up yet.' });
-  try {
-    const items = await purchased(req.params.id);
-    if (!items.length) return res.status(404).json({ error: 'That order has no downloads.' });
-    const to = (await stripe.checkout.sessions.retrieve(req.params.id)).customer_details?.email;
-    if (!to) return res.status(400).json({ error: 'That order has no email address.' });
-    const r = await fetch('https://api.resend.com/emails', {
-      method: 'POST', signal: AbortSignal.timeout(15000), headers: { Authorization: 'Bearer ' + RESEND_API_KEY, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ from: CONTACT_FROM, to: [to], ...(CONTACT_EMAIL && { reply_to: CONTACT_EMAIL }), subject: 'Your download from ' + settings.brand, text: `Hi,\n\nHere is your download page for ${items.map(p => p.title).join(', ')}:\n\n${BASE_URL}/success?session_id=${req.params.id}\n\nThe link is only for you, so please don't share it. If anything isn't working, reply to this email.\n\n${settings.brand}` })
-    });
-    if (!r.ok) throw new Error(`Resend ${r.status}: ${await r.text()}`);
-    res.json({ ok: true, to });
-  } catch (e) { console.error('Download email:', e.message); res.status(500).json({ error: 'The email could not be sent. Try again in a minute.' }); }
+  const o = await order(req.params.id);
+  if (!o) return res.status(404).json({ error: 'That order has no downloads.' });
+  if (o.state === 'off') return res.status(400).json({ error: 'Turn the link back on first.' });
+  if (o.state === 'refunded') return res.status(400).json({ error: 'That order was refunded.' });
+  if (!o.s.customer_details?.email) return res.status(400).json({ error: 'That order has no email address.' });
+  try { await emailLink(o); note(o.s.id, { from: Date.now(), files: {}, emailed: Date.now() }); res.json({ ok: true, to: o.s.customer_details.email }); }
+  catch (e) { console.error('Download email:', e.message); res.status(500).json({ error: 'The email could not be sent. Try again in a minute.' }); }
 });
 
 // ---- license and refund policy

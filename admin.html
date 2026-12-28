@@ -121,7 +121,8 @@ dialog{width:min(380px,calc(100% - 32px));padding:28px;border:1px solid var(--li
 <section id="sales" hidden><div class="top"><h1>Sales</h1></div>
 <div class="seg" id="range" role="radiogroup" aria-label="Time range"><label><input type="radio" name="days" value="7"><span>7 days</span></label><label><input type="radio" name="days" value="30" checked><span>30 days</span></label><label><input type="radio" name="days" value="365"><span>Year</span></label><label><input type="radio" name="days" value="0"><span>All</span></label></div>
 <div id="sums"></div><div class="card" id="best" hidden><h2>Best sellers</h2><ol></ol></div>
-<label class="field" id="findbox">Orders<input id="find" type="search" placeholder="Search by email, name or product" autocomplete="off" autocapitalize="off"></label><div id="orders"></div></section>
+<label class="field" id="findbox">Orders<input id="find" type="search" placeholder="Search by email, name or product" autocomplete="off" autocapitalize="off"></label><div id="orders"></div>
+<div class="card" id="linkset" style="margin-top:26px"><h2>Download links</h2><p class="mute">How long a buyer's link works after they pay. Each file can also be downloaded 10 times per order. Emailing the link again from here resets both.</p><div class="seg" role="radiogroup" aria-label="Link lasts"><label><input type="radio" name="link_days" value="30"><span>30 days</span></label><label><input type="radio" name="link_days" value="365"><span>1 year</span></label><label><input type="radio" name="link_days" value="0"><span>Forever</span></label></div></div></section>
 
 <form id="product" hidden novalidate><div class="top"><h1 id="title">Add product</h1></div>
 <div class="cols"><div>
@@ -168,7 +169,7 @@ dialog{width:min(380px,calc(100% - 32px));padding:28px;border:1px solid var(--li
 <script>
 const $=id=>document.getElementById(id);
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x)e.textContent=x;return e};
-const P={chart:'M4 20h16M7 16v-5M12 16V5M17 16v-8',mail:'M3 6h18v12H3zM3 7l9 7 9-7',link:'M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1',grid:'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',tune:'M4 8h9M17 8h3M4 16h3M11 16h9M13 8a2 2 0 1 0 4 0a2 2 0 1 0-4 0M7 16a2 2 0 1 0 4 0a2 2 0 1 0-4 0',out:'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6',plus:'M12 5v14M5 12h14',up:'M12 16V4M7 9l5-5 5 5M4 16v4h16v-4',check:'M5 12l5 5 9-10',back:'M19 12H5M11 6l-6 6 6 6',edit:'M4 20l1-5L16 4l4 4L9 19zM14 6l4 4',trash:'M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13',eye:'M2 12s4-7 10-7s10 7 10 7s-4 7-10 7s-10-7-10-7M12 9a3 3 0 1 0 0 6a3 3 0 0 0 0-6',x:'M6 6l12 12M18 6L6 18'};
+const P={lock:'M6 11h12v9H6zM9 11V8a3 3 0 0 1 6 0v3',open:'M6 11h12v9H6zM9 11V8a3 3 0 0 1 5.800-1',chart:'M4 20h16M7 16v-5M12 16V5M17 16v-8',mail:'M3 6h18v12H3zM3 7l9 7 9-7',link:'M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1',grid:'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',tune:'M4 8h9M17 8h3M4 16h3M11 16h9M13 8a2 2 0 1 0 4 0a2 2 0 1 0-4 0M7 16a2 2 0 1 0 4 0a2 2 0 1 0-4 0',out:'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6',plus:'M12 5v14M5 12h14',up:'M12 16V4M7 9l5-5 5 5M4 16v4h16v-4',check:'M5 12l5 5 9-10',back:'M19 12H5M11 6l-6 6 6 6',edit:'M4 20l1-5L16 4l4 4L9 19zM14 6l4 4',trash:'M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13',eye:'M2 12s4-7 10-7s10 7 10 7s-4 7-10 7s-10-7-10-7M12 9a3 3 0 1 0 0 6a3 3 0 0 0 0-6',x:'M6 6l12 12M18 6L6 18'};
 const icon=n=>{const t=document.createElement('template');t.innerHTML=`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${P[n]}"/></svg>`;return t.content.firstChild};
 document.querySelectorAll('[data-i]').forEach(b=>b.replaceWith(icon(b.dataset.i)));$('back').append(icon('back'));
 let hush;const say=(t,stay)=>{clearTimeout(hush);$('msg').textContent=t;if(t&&!stay)hush=setTimeout(()=>$('msg').textContent='',4000)};
@@ -351,7 +352,7 @@ const cash=(c,cur='usd')=>new Intl.NumberFormat('en-US',{style:'currency',curren
 async function drawSales(){const now=++ask,days=document.querySelector('#range :checked').value;
  $('sums').replaceChildren();$('best').hidden=true;$('orders').replaceChildren(el('p','mute','Loading from Stripe...'));
  let d;try{const r=await fetch('/admin/api/sales?days='+days);d=await r.json();if(!r.ok)throw Error(d.error)}catch(x){if(now===ask)$('orders').replaceChildren(el('p','mute',x instanceof TypeError||x instanceof SyntaxError?'Sales could not load. Try again.':x.message));return}
- if(now!==ask)return;orders=d.sales;canEmail=d.canEmail;
+ if(now!==ask)return;orders=d.sales;canEmail=d.canEmail;document.querySelector(`[name=link_days][value="${d.days}"]`).checked=true;
  const net=orders.reduce((n,o)=>n+o.total-o.refunded,0),kept=orders.filter(o=>!o.total||o.refunded<o.total),box=(v,t)=>{const x=el('div');x.append(el('b','',v),el('span','',t));return x};
  $('sums').append(box(cash(net),'before Stripe fees'),box(String(kept.length),kept.length===1?'order':'orders'),box(kept.length?cash(net/kept.length):'$0.00','per order'));
  const by={};for(const o of kept)for(const i of o.items)(by[i.id]??={t:i.title,n:0}).n++;const top=Object.values(by).sort((a,b)=>b.n-a.n).slice(0,5);
@@ -361,15 +362,19 @@ function drawOrders(){const q=$('find').value.trim().toLowerCase(),hits=orders.f
  $('findbox').hidden=!orders.length;
  $('orders').replaceChildren(...hits.slice(0,200).map(o=>{const r=el('div','order'),who=el('div','who'),sum=el('div','sum',o.total?cash(o.total,o.currency):'Free'),acts=el('div','acts');
   who.append(el('strong','',o.items.map(i=>i.title).join(', ')),el('span','',[o.name,o.email].filter(Boolean).join(', ')),el('span','',new Date(o.at).toLocaleString([],{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'})+(o.test?', test order':'')));
+  const link={off:'Link turned off',refunded:'Link closed, refunded',expired:'Link expired'}[o.state]||(o.full?'Download limit reached':o.downloads===1?'1 download':o.downloads?o.downloads+' downloads':'Not downloaded yet'),bits=el('span','',link+(o.emailed?', link emailed':''));if(o.state!=='ok'||o.full)bits.style.color='#ffb4ab';who.append(bits);
   if(o.refunded)sum.append(el('span','',o.refunded>=o.total?'Refunded':cash(o.refunded,o.currency)+' refunded'));
   const btn=(i,label,fn)=>{const b=el('button','round');b.type='button';b.title=label;b.setAttribute('aria-label',label);b.append(icon(i));b.onclick=()=>fn(b);acts.append(b)};
   if(canEmail&&o.email)btn('mail','Email them the download link',async b=>{if(!b.sure){b.classList.add('go');b.textContent='Send?';b.sure=setTimeout(()=>{b.sure=0;b.classList.remove('go');b.replaceChildren(icon('mail'))},3500);return}
-   clearTimeout(b.sure);b.sure=0;b.disabled=true;b.textContent='Sending';try{const x=await fetch('/admin/api/sales/'+o.id+'/email',{method:'POST'}),d=await x.json();say(x.ok?'Sent to '+d.to:d.error)}catch{say('The email could not be sent. Try again.')}b.disabled=false;b.classList.remove('go');b.replaceChildren(icon('mail'))});
+   clearTimeout(b.sure);b.sure=0;b.disabled=true;b.textContent='Sending';try{const x=await fetch('/admin/api/sales/'+o.id+'/email',{method:'POST'}),d=await x.json();if(x.ok){Object.assign(o,{emailed:1,downloads:0,full:false,state:'ok'});drawOrders()}say(x.ok?'Sent to '+d.to:d.error)}catch{say('The email could not be sent. Try again.')}b.disabled=false;b.classList.remove('go');b.replaceChildren(icon('mail'))});
   btn('link','Copy download link',async()=>{try{await navigator.clipboard.writeText(o.link);say('Download link copied.')}catch{prompt('Copy this link',o.link)}});
+  if(o.state!=='refunded')btn(o.state==='off'?'lock':'open',o.state==='off'?'Turn the link back on':'Turn the link off',async b=>{const off=o.state!=='off';b.disabled=true;
+   try{const x=await fetch('/admin/api/sales/'+o.id,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({off})});if(!x.ok)throw 0;say(off?'Link turned off.':'Link is on again.');await drawSales()}catch{b.disabled=false;say('That did not save. Try again.')}});
   if(o.stripe){const a=el('a','round');a.href=o.stripe;a.target='_blank';a.rel='noopener';a.title='Open in Stripe';a.setAttribute('aria-label','Open in Stripe');a.append(icon('out'));acts.append(a)}
   r.append(who,sum,acts);return r}));
  if(!hits.length)$('orders').append(el('p','mute',orders.length?'No orders match that.':'No sales in this time yet.'))}
-$('range').addEventListener('change',drawSales);$('find').oninput=drawOrders;
+$('range').addEventListener('change',drawSales);
+$('linkset').addEventListener('change',async e=>{const d=new FormData();d.append('link_days',e.target.value);try{const r=await fetch('/admin/api/settings',{method:'PUT',body:d});if(!r.ok)throw 0;say('Saved.');drawSales()}catch{say('That did not save. Try again.')}});$('find').oninput=drawOrders;
 
 function send(form,method,url,done,extra){
  const b=form.querySelector('[type=submit]'),bar=b.parentElement,x=new XMLHttpRequest(),data=new FormData(form);
