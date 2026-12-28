@@ -152,7 +152,7 @@ h1{font-weight:600;letter-spacing:-.05em;line-height:1}
 #write :is(input,textarea):focus{outline:0;border-color:#fff;background:#ffffff14}#write [aria-invalid=true]{border-color:#ff8a80}
 .trap{position:absolute!important;left:-9999px}
 #write .foot{display:flex;align-items:center;gap:16px;justify-content:space-between}#note{margin:0;font-size:14px;color:#ff8a80}#send{flex:none;width:58px}
-.done{display:none;justify-items:center;text-align:center;gap:14px;padding:40px 10px;animation:fade 1s}.sent .done{display:grid}.sent form{display:none}.done i{display:grid;place-items:center;width:64px;height:64px;border-radius:50%;background:#fff;color:#000}.done p{margin:0;color:#c9c9cf;overflow-wrap:anywhere}
+.done{display:none;justify-items:center;text-align:center;gap:14px;padding:40px 10px;animation:fade 1s}.sent .done{display:grid}.sent form{display:none}.done i{display:grid;place-items:center;width:64px;height:64px;border-radius:50%;background:#fff;color:#000}.done small{color:var(--mute);font-size:14px}.done p{margin:0;color:#c9c9cf;overflow-wrap:anywhere}
 @media(max-width:560px){#contact{padding:22px}#shut{top:14px;right:14px}#write .two{grid-template-columns:1fr;gap:0}.tools{gap:8px}}
 @media(max-width:760px){#about{grid-template-columns:1fr;gap:36px;margin-top:16vh}}
 
@@ -194,7 +194,7 @@ main{transition:opacity .4s}.quick .rv{transition-duration:.6s,.75s,.4s,.4s}.qui
 <label>Message<textarea name="message" rows="6" maxlength="5000" required></textarea></label>
 <label class="trap" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>
 <div class="foot"><p id="note" role="status"></p><button class="pay" id="send" aria-label="Send message" title="Send message"></button></div>
-</form><div class="done" role="status"><i></i><p></p></div></dialog>
+</form><div class="done" role="status"><i></i><p></p><small>Don't see my reply? Check your spam folder too.</small></div></dialog>
 <a class="round" id="manage" href="/admin" aria-label="Edit in admin" title="Edit in admin" hidden></a>
 <div id="toast" role="alert"></div>
 <script>
