@@ -43,6 +43,9 @@ h1{flex:1;min-width:0;margin:0;font-size:clamp(38px,6vw,64px);line-height:1;lett
 .none{display:grid;justify-items:center;gap:16px;padding:70px 20px;text-align:center}
 
 /* sales */
+.views{display:flex;gap:6px;margin:0 0 18px}.views a{padding:10px 17px;border-radius:99px;border:1px solid var(--line);background:#0008;color:var(--mute);font-size:15px;font-weight:500}.views a[aria-current]{background:#fff;color:#000}
+.tally{margin:12px 0 0;padding:0;list-style:none}.tally li{display:flex;justify-content:space-between;gap:14px;padding:11px 0}.tally li+li{border-top:1px solid var(--line)}.tally li span:first-child{min-width:0;overflow-wrap:anywhere}.tally li span+span{flex:none;color:var(--mute)}#people{display:grid;gap:10px}
+@media(max-width:700px){#bundle .seg.long{grid-template-columns:repeat(3,1fr)}}
 #range{max-width:480px;margin-bottom:18px}
 #sums{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:12px}#sums div{padding:20px 22px;border:1px solid var(--line);border-radius:22px;background:#0d0d10e0;min-width:0}#sums b{display:block;font-size:clamp(26px,4.6vw,46px);font-weight:600;letter-spacing:-.05em;line-height:1.1}#sums span{color:var(--mute);font-size:15px}
 #best ol{margin:12px 0 0;padding:0;list-style:none}#best li{position:relative;display:flex;justify-content:space-between;gap:14px;padding:11px 0}#best li+li{border-top:1px solid var(--line)}#best li span:first-child{min-width:0;overflow-wrap:anywhere}#best li span+span{flex:none;color:var(--mute)}
@@ -119,10 +122,14 @@ dialog{width:min(380px,calc(100% - 32px));padding:28px;border:1px solid var(--li
 <section id="products" hidden><div class="top"><h1>Products</h1><a class="solid" href="#new"><b data-i="plus"></b>Add</a></div><p class="mute" id="listhint">Drag to change the order. The top one shows first on your store.</p><div id="list"></div></section>
 
 <section id="sales" hidden><div class="top"><h1>Sales</h1></div>
+<div class="views"><a href="#sales">Orders</a><a href="#sales/visitors">Visitors</a><a href="#sales/emails">Emails</a></div>
 <div class="seg" id="range" role="radiogroup" aria-label="Time range"><label><input type="radio" name="days" value="7"><span>7 days</span></label><label><input type="radio" name="days" value="30" checked><span>30 days</span></label><label><input type="radio" name="days" value="365"><span>Year</span></label><label><input type="radio" name="days" value="0"><span>All</span></label></div>
-<div id="sums"></div><div class="card" id="best" hidden><h2>Best sellers</h2><ol></ol></div>
+<div id="sums"></div><div id="v-orders"><div class="card" id="best" hidden><h2>Best sellers</h2><ol></ol></div>
 <label class="field" id="findbox">Orders<input id="find" type="search" placeholder="Search by email, name or product" autocomplete="off" autocapitalize="off"></label><div id="orders"></div>
-<div class="card" id="linkset" style="margin-top:26px"><h2>Download links</h2><p class="mute">How long a buyer's link works after they pay. Each file can also be downloaded 10 times per order. Emailing the link again from here resets both.</p><div class="seg" role="radiogroup" aria-label="Link lasts"><label><input type="radio" name="link_days" value="30"><span>30 days</span></label><label><input type="radio" name="link_days" value="365"><span>1 year</span></label><label><input type="radio" name="link_days" value="0"><span>Forever</span></label></div></div></section>
+<div class="card" id="linkset" style="margin-top:26px"><h2>Download links</h2><p class="mute">How long a buyer's link works after they pay. Each file can also be downloaded 10 times per order. Emailing the link again from here resets both.</p><div class="seg" role="radiogroup" aria-label="Link lasts"><label><input type="radio" name="link_days" value="30"><span>30 days</span></label><label><input type="radio" name="link_days" value="365"><span>1 year</span></label><label><input type="radio" name="link_days" value="0"><span>Forever</span></label></div></div>
+<div class="card" id="bundle" style="margin-top:12px"><h2>Bundle discount</h2><p class="mute">Comes off by itself in the cart. It also stacks with any Stripe promo code you make.</p><div class="lab">Percent off</div><div class="seg long" role="radiogroup" aria-label="Percent off"><label><input type="radio" name="bundle_pct" value="0"><span>Off</span></label><label><input type="radio" name="bundle_pct" value="5"><span>5%</span></label><label><input type="radio" name="bundle_pct" value="10"><span>10%</span></label><label><input type="radio" name="bundle_pct" value="15"><span>15%</span></label><label><input type="radio" name="bundle_pct" value="20"><span>20%</span></label><label><input type="radio" name="bundle_pct" value="25"><span>25%</span></label></div><div class="lab">When they buy at least</div><div class="seg" role="radiogroup" aria-label="Items needed"><label><input type="radio" name="bundle_min" value="2"><span>2</span></label><label><input type="radio" name="bundle_min" value="3"><span>3</span></label><label><input type="radio" name="bundle_min" value="4"><span>4</span></label></div></div></div>
+<div id="v-visitors" hidden><div class="card"><h2>Products opened</h2><ol class="tally" id="opened"></ol></div><div class="card" style="margin-top:12px"><h2>Where they came from</h2><ol class="tally" id="from"></ol></div><p class="mute" style="margin:16px 4px">Your own visits don't count while you're logged in here. Someone who comes back on another day counts again.</p></div>
+<div id="v-emails" hidden><p style="margin:0 0 18px"><a class="solid" id="csv" href="/admin/api/emails.csv" download>Download news list</a></p><p class="mute" id="mailhint"></p><div id="people"></div></div></section>
 
 <form id="product" hidden novalidate><div class="top"><h1 id="title">Add product</h1></div>
 <div class="cols"><div>
@@ -140,7 +147,7 @@ dialog{width:min(380px,calc(100% - 32px));padding:28px;border:1px solid var(--li
 <div id="editor"></div></div>
 <div class="card" id="c-files"><h2>Product files</h2><p class="mute">Up to 20, any type. Buyers get all of them.</p><label class="drop"><input type="file" id="add-files" multiple><b data-i="up"></b><span>Add files</span></label><div id="p-files"></div></div>
 </div><div>
-<div class="card" id="c-price"><h2>Price</h2><label class="field">Buyers pay <small>USD</small><input name="price" type="number" inputmode="decimal" min="0.5" step="0.01" required></label><label class="field">Original price <small>for a sale, optional</small><input name="was" type="number" inputmode="decimal" min="0" step="0.01"></label><p id="sale" class="mute" role="status"></p></div>
+<div class="card" id="c-price"><h2>Price</h2><div class="seg" role="radiogroup" aria-label="Paid or free"><label><input type="radio" name="free" value="0" checked><span>Paid</span></label><label><input type="radio" name="free" value="1"><span>Free for an email</span></label></div><p class="mute why" id="freewhy" hidden>Visitors type in their email and the download gets sent there.</p><div id="paid" style="margin-top:18px"><label class="field">Buyers pay <small>USD</small><input name="price" type="number" inputmode="decimal" min="0.5" step="0.01" required></label><label class="field">Original price <small>for a sale, optional</small><input name="was" type="number" inputmode="decimal" min="0" step="0.01"></label><p id="sale" class="mute" role="status"></p></div></div>
 <div class="card" id="c-more"><h2>Visibility</h2><div class="seg" role="radiogroup"><label><input type="radio" name="vis" value="Visible" checked><span>Visible</span></label><label><input type="radio" name="vis" value="Unlisted"><span>Unlisted</span></label><label><input type="radio" name="vis" value="Invisible"><span>Hidden</span></label></div><p class="mute why" id="viswhy"></p><label class="field">Preview video link <small>optional</small><input name="video" type="url" inputmode="url" placeholder="https://"></label></div>
 </div></div>
 <div class="save"><a class="quiet" href="#products">Cancel</a><button type="submit" class="solid"><b data-i="check"></b>Save</button></div></form>
@@ -252,9 +259,9 @@ function movable(r,grip){
  grip.onkeydown=e=>{const n=e.key==='ArrowUp'?r.previousElementSibling:e.key==='ArrowDown'?r.nextElementSibling:null;if(!n)return;e.preventDefault();e.key==='ArrowUp'?n.before(r):n.after(r);grip.focus();saveOrder()}}
 
 // says what the two prices will look like before saving
-function sale(){const f=$('product').elements,n=+f.price.value,w=+f.was.value;
+function sale(){const f=$('product').elements,gratis=f.free.value==='1';$('paid').hidden=gratis;$('freewhy').hidden=!gratis;if(gratis)return true;const n=+f.price.value,w=+f.was.value;
  $('sale').textContent=!w?'':w>n?`Shows as $${n.toFixed(2)}, was $${w.toFixed(2)}, −${Math.round((1-n/w)*100)}%`:'This has to be higher than the price above.';$('sale').style.color=w&&w<=n?'#ff8a80':'';return!w||w>n}
-$('product').addEventListener('input',e=>{if(/^(price|was)$/.test(e.target.name))sale()});
+$('product').addEventListener('input',e=>{if(/^(price|was|free)$/.test(e.target.name))sale()});
 
 const why={Visible:'Everyone can see and buy it.',Unlisted:'Only people with the link can see it.',Invisible:'Nobody but you can see it.'};
 const vis=()=>$('viswhy').textContent=why[$('product').elements.vis.value];$('c-more').addEventListener('input',vis);
@@ -323,8 +330,9 @@ async function route(){
  else if(form){const f=$('product');f.reset();editing=list.find(p=>p.id===id)||null;
   $('title').textContent=editing?'Edit product':'Add product';
   if(editing)for(const k of ['title','price','was','vis','video'])f.elements[k].value=editing[k]||'';
+  if(editing?.free){f.elements.free.value='1';f.elements.price.value=''}
   pick.covers=(editing?.covers||[]).map((src,old)=>({src,old}));pick.files=(editing?.files||[]).map((f,old)=>({...f,old}));drawPick('covers');drawPick('files');setDesc(editing?.desc||'');sale();vis()}
- else if(view==='sales')drawSales();else drawList();
+ else if(view==='sales'){saved=s;salesView(id)}else drawList();
  $('products').hidden=view==='home'||view==='sales'||form;$('sales').hidden=view!=='sales';$('product').hidden=!form;$('home').hidden=view!=='home';$('back').hidden=!form;$('brand').hidden=form;
  document.querySelectorAll('nav a').forEach(a=>a.hash==='#'+(/^(home|sales)$/.test(view)?view:'products')?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
  settled();scrollTo(0,0)}
@@ -335,7 +343,7 @@ function drawList(){
   const r=el('div','row'),grip=el('button','grip'),main=el('a','main'),pic=el('span','pic'),info=el('span'),meta=el('span','meta'),acts=el('div','acts');r.dataset.id=p.id;
   grip.type='button';grip.title='Drag to reorder';grip.setAttribute('aria-label','Move '+p.title+', use the up and down arrow keys');grip.innerHTML='<svg viewBox="0 0 14 20"><circle cx="4" cy="4" r="1.7"/><circle cx="10" cy="4" r="1.7"/><circle cx="4" cy="10" r="1.7"/><circle cx="10" cy="10" r="1.7"/><circle cx="4" cy="16" r="1.7"/><circle cx="10" cy="16" r="1.7"/></svg>';
   main.href='#edit/'+p.id;main.draggable=false;if(p.covers[0]){const i=el('img');i.src=p.covers[0];i.alt='';i.draggable=false;pic.append(i)}
-  meta.append('$'+p.price);if(p.was)meta.append(el('s','','$'+p.was));if(p.vis!=='Visible')meta.append(el('span','chip off',p.vis==='Invisible'?'Hidden':p.vis));
+  meta.append(p.free?'Free':'$'+p.price);if(p.was)meta.append(el('s','','$'+p.was));if(p.vis!=='Visible')meta.append(el('span','chip off',p.vis==='Invisible'?'Hidden':p.vis));
   info.append(el('strong','',p.title),meta);main.append(pic,info);
   const link=(c,i,label,href)=>{const a=el('a','round '+c);a.href=href;a.title=label;a.setAttribute('aria-label',label+' '+p.title);a.append(icon(i));acts.append(a);return a};
   if(p.vis!=='Invisible'){const v=link('view','eye','View','/?p='+p.id);v.target='_blank';v.rel='noopener'}link('edit','edit','Edit','#edit/'+p.id);
@@ -349,11 +357,29 @@ function drawList(){
 // sales, read from Stripe
 let orders=[],canEmail=false,ask=0;
 const cash=(c,cur='usd')=>new Intl.NumberFormat('en-US',{style:'currency',currency:cur}).format(c/100);
-async function drawSales(){const now=++ask,days=document.querySelector('#range :checked').value;
+const box=(v,t)=>{const x=el('div');x.append(el('b','',v),el('span','',t));return x},days=()=>document.querySelector('#range :checked').value;
+const tally=(ul,rows,none)=>$(ul).replaceChildren(...(rows.length?rows.map(([t,n])=>{const l=el('li');l.append(el('span','',t),el('span','',n.toLocaleString()));return l}):[el('li','mute',none)]));
+let view3='orders';
+function salesView(v){view3=['visitors','emails'].includes(v)?v:'orders';for(const k of ['orders','visitors','emails'])$('v-'+k).hidden=k!==view3;$('range').hidden=view3==='emails';
+ document.querySelectorAll('.views a').forEach(a=>a.hash==='#sales'+(view3==='orders'?'':'/'+view3)?a.setAttribute('aria-current','true'):a.removeAttribute('aria-current'));
+ const s=saved;for(const k of ['bundle_pct','bundle_min'])if(s[k])document.querySelector(`[name=${k}][value="${s[k]}"]`).checked=true;
+ return{orders:drawSales,visitors:drawVisits,emails:drawEmails}[view3]()}
+async function drawVisits(){const now=++ask;$('sums').replaceChildren();let d;try{d=await (await fetch('/admin/api/stats?days='+days())).json()}catch{return say('Stats could not load. Try again.')}if(now!==ask)return;
+ $('sums').append(box(d.visitors.toLocaleString(),d.visitors===1?'visitor':'visitors'),box(d.pages.toLocaleString(),'pages opened'),box(d.checkouts.toLocaleString(),'went to checkout'));
+ tally('opened',d.products,'Nobody has opened a product in this time yet.');tally('from',d.from,'No visitors in this time yet.')}
+async function drawEmails(){const now=++ask;$('sums').replaceChildren();let d;try{d=await (await fetch('/admin/api/emails')).json()}catch{return say('Emails could not load. Try again.')}if(now!==ask)return;
+ const people=new Set(d.map(x=>x.email)).size,news=new Set(d.filter(x=>x.news).map(x=>x.email)).size;
+ $('sums').append(box(String(people),people===1?'person':'people'),box(String(news),'want news'),box(String(d.filter(x=>x.waiting).length),'waiting to send'));$('csv').hidden=!news;
+ $('mailhint').textContent=d.length?'The news list only has people who ticked the box.':'Nobody yet. Set a product to "Free for an email" and it will fill up here.';
+ $('people').replaceChildren(...d.slice(0,300).map(x=>{const r=el('div','order'),who=el('div','who'),acts=el('div','acts'),b=el('button','round');who.append(el('strong','',x.email),el('span','',x.title),el('span','',new Date(x.at).toLocaleDateString([],{month:'short',day:'numeric',year:'numeric'})+(x.news?', wants news':'')+(x.waiting?', waiting to send':x.failed?', could not be sent':'')));
+  b.type='button';b.title='Delete this person';b.setAttribute('aria-label','Delete '+x.email);b.append(icon('trash'));let sure;b.onclick=async()=>{if(!sure){b.classList.add('sure');b.textContent='Delete?';sure=setTimeout(()=>{sure=0;b.classList.remove('sure');b.replaceChildren(icon('trash'))},3500);return}clearTimeout(sure);b.disabled=true;await fetch('/admin/api/emails/'+x.token,{method:'DELETE'});drawEmails()};
+  acts.append(b);r.append(who,acts);return r}))}
+$('bundle').addEventListener('change',async e=>{const d=new FormData();d.append(e.target.name,e.target.value);try{const r=await fetch('/admin/api/settings',{method:'PUT',body:d});if(!r.ok)throw 0;saved[e.target.name]=e.target.value;say('Saved.')}catch{say('That did not save. Try again.')}});
+async function drawSales(){const now=++ask;
  $('sums').replaceChildren();$('best').hidden=true;$('orders').replaceChildren(el('p','mute','Loading from Stripe...'));
- let d;try{const r=await fetch('/admin/api/sales?days='+days);d=await r.json();if(!r.ok)throw Error(d.error)}catch(x){if(now===ask)$('orders').replaceChildren(el('p','mute',x instanceof TypeError||x instanceof SyntaxError?'Sales could not load. Try again.':x.message));return}
+ let d;try{const r=await fetch('/admin/api/sales?days='+days());d=await r.json();if(!r.ok)throw Error(d.error)}catch(x){if(now===ask)$('orders').replaceChildren(el('p','mute',x instanceof TypeError||x instanceof SyntaxError?'Sales could not load. Try again.':x.message));return}
  if(now!==ask)return;orders=d.sales;canEmail=d.canEmail;document.querySelector(`[name=link_days][value="${d.days}"]`).checked=true;
- const net=orders.reduce((n,o)=>n+o.total-o.refunded,0),kept=orders.filter(o=>!o.total||o.refunded<o.total),box=(v,t)=>{const x=el('div');x.append(el('b','',v),el('span','',t));return x};
+ const net=orders.reduce((n,o)=>n+o.total-o.refunded,0),kept=orders.filter(o=>!o.total||o.refunded<o.total);
  $('sums').append(box(cash(net),'before Stripe fees'),box(String(kept.length),kept.length===1?'order':'orders'),box(kept.length?cash(net/kept.length):'$0.00','per order'));
  const by={};for(const o of kept)for(const i of o.items)(by[i.id]??={t:i.title,n:0}).n++;const top=Object.values(by).sort((a,b)=>b.n-a.n).slice(0,5);
  $('best').hidden=!top.length;$('best').querySelector('ol').replaceChildren(...top.map(x=>{const l=el('li');l.append(el('span','',x.t),el('span','',x.n+' sold'));return l}));
@@ -373,7 +399,7 @@ function drawOrders(){const q=$('find').value.trim().toLowerCase(),hits=orders.f
   if(o.stripe){const a=el('a','round');a.href=o.stripe;a.target='_blank';a.rel='noopener';a.title='Open in Stripe';a.setAttribute('aria-label','Open in Stripe');a.append(icon('out'));acts.append(a)}
   r.append(who,sum,acts);return r}));
  if(!hits.length)$('orders').append(el('p','mute',orders.length?'No orders match that.':'No sales in this time yet.'))}
-$('range').addEventListener('change',drawSales);
+$('range').addEventListener('change',()=>salesView(view3));
 $('linkset').addEventListener('change',async e=>{const d=new FormData();d.append('link_days',e.target.value);try{const r=await fetch('/admin/api/settings',{method:'PUT',body:d});if(!r.ok)throw 0;say('Saved.');drawSales()}catch{say('That did not save. Try again.')}});$('find').oninput=drawOrders;
 
 function send(form,method,url,done,extra){
@@ -387,7 +413,7 @@ function send(form,method,url,done,extra){
 const point=(x,t)=>{x.scrollIntoView({block:'center'});x.focus?.({preventScroll:true});say(t)};
 $('product').onsubmit=e=>{e.preventDefault();const f=e.target.elements;
  if(!f.title.value.trim())return point(f.title,'Add a title.');
- if(!(+f.price.value>=.5))return point(f.price,'Set a price of at least $0.50.');
+ if(f.free.value!=='1'&&!(+f.price.value>=.5))return point(f.price,'Set a price of at least $0.50.');
  if(!sale())return point(f.was,'The original price has to be higher than what buyers pay.');
  if(!f.video.checkValidity())return point(f.video,'The video link has to start with https://');
  if(!pick.files.length)return point($('c-files'),'Add at least one product file.');
@@ -401,6 +427,7 @@ $('discard').onclick=()=>route();
 // leaving with unsaved changes asks first, whether by link, back button or closing the tab
 let next='';
 onhashchange=()=>{const home=h=>h.startsWith('#home');
+ if(location.hash.startsWith('#sales')&&at.startsWith('#sales')){at=location.hash;salesView(at.split('/')[1]);return}
  if(home(location.hash)&&home(at)){at=location.hash;tab(at.split('/')[1]);return}
  if(!dirty)return route();
  next=location.hash;history.pushState(null,'',at||'#products');if(!$('leave').open)$('leave').showModal()};

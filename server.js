@@ -45,6 +45,34 @@ const upload = multer({
 }).fields([{ name: 'files', maxCount: 20 }, { name: 'covers', maxCount: 9 }, { name: 'before', maxCount: 1 }, { name: 'after', maxCount: 1 }, { name: 'hero', maxCount: 1 }, { name: 'photo', maxCount: 1 }, { name: 'stills', maxCount: 20 }, { name: 'glow_image', maxCount: 1 }, { name: 'name_image', maxCount: 1 }, { name: 'desc_image', maxCount: 1 }]);
 
 // the admin sends the order as "old:2,new:0,..." so existing and new uploads can be mixed, moved and removed
+const STATS = data('stats.json');
+// visits per day: v visitors, n pages, c checkouts, p products opened, r where from. "seen" is only today's scrambled ids, and it is thrown away at midnight
+let stats = fs.existsSync(STATS) ? JSON.parse(fs.readFileSync(STATS)) : { days: {}, day: '', salt: '', seen: [] }, seen = new Set(stats.seen), saving;
+const saveStats = () => { saving = 0; fs.writeFileSync(STATS + '.tmp', JSON.stringify({ ...stats, seen: [...seen] })); fs.renameSync(STATS + '.tmp', STATS); };
+process.on('SIGTERM', () => { if (saving) saveStats(); process.exit(0); });
+const dayOf = t => new Date(t).toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
+function count(req, kind, id, from) {
+  const ua = req.get('user-agent') || '';
+  if (!ua || /bot|crawl|spider|slurp|preview|facebookexternalhit|headlesschrome|curl|wget|python|monitor/i.test(ua)) return;
+  const day = dayOf(Date.now());
+  if (day !== stats.day) { stats.day = day; stats.salt = crypto.randomBytes(16).toString('hex'); seen = new Set(); }
+  const d = stats.days[day] ??= { v: 0, n: 0, c: 0, p: {}, r: {} };
+  if (kind === 'c') d.c++;
+  else {
+    d.n++;
+    const who = crypto.createHash('sha256').update(stats.salt + (req.get('cf-connecting-ip') || req.ip) + ua).digest('hex').slice(0, 14);
+    if (seen.size < 1e5) {
+      if (!seen.has(who)) {
+        seen.add(who); d.v++;
+        const app = /musical_ly|tiktok|bytedance/i.test(ua) ? 'TikTok' : /instagram/i.test(ua) ? 'Instagram' : '';
+        const host = String(from || '').toLowerCase().replace(/^(www|m|l|lm|out)\./, ''), name = app || (/tiktok\.com$/.test(host) ? 'TikTok' : /instagram\.com$/.test(host) ? 'Instagram' : /(youtube\.com|youtu\.be)$/.test(host) ? 'YouTube' : /(^|\.)google\./.test(host) ? 'Google' : /^[a-z0-9.-]{3,60}$/.test(host) ? host : 'Direct or unknown');
+        if (d.r[name] || Object.keys(d.r).length < 60) d.r[name] = (d.r[name] || 0) + 1;
+      }
+      if (id && !seen.has(who + id)) { seen.add(who + id); d.p[id] = (d.p[id] || 0) + 1; }
+    }
+  }
+  saving ||= setTimeout(saveStats, 5000);
+}
 const arrange = (order, old, fresh) => typeof order !== 'string' ? (fresh.length ? fresh : old)
   : [...new Set(order.split(','))].map(x => { const [k, i] = x.split(':'); return (k === 'new' ? fresh : k === 'old' ? old : [])[i]; }).filter(Boolean);
 const badSale = (was, price) => Number(was) > 0 && Number(was) <= Number(price) && 'The original price has to be higher than the price buyers pay now.';
@@ -84,12 +112,12 @@ app.get('/admin/api/products', (req, res) => res.json(products.filter(p => !p.de
   const v = view(p); return { ...v, files: v.files.map((f, i) => ({ ...f, name: p.files[i].name })) };
 })));
 app.post('/admin/api/products', upload, (req, res) => {
-  const { title, price, was, desc = '', video = '', vis } = req.body;
+  const { title, desc = '', video = '', vis } = req.body, free = req.body.free === '1', price = free ? 0 : req.body.price, was = free ? 0 : req.body.was;
   const files = arrange(req.body.file_order, [], filesOf(req));
-  if (!title || !(Number(price) >= 0.5) || !files.length) return res.status(400).json({ error: 'Title, a file and a price of at least $0.50 are required.' });
+  if (!title || !(free || Number(price) >= 0.5) || !files.length) return res.status(400).json({ error: 'Title, a file and a price of at least $0.50 are required.' });
   if (badSale(was, price)) return res.status(400).json({ error: badSale(was, price) });
   products.push({
-    id: crypto.randomUUID(), title, price: Number(price).toFixed(2), was: Number(was) > Number(price) ? Number(was).toFixed(2) : '', desc: clean(desc), video,
+    id: crypto.randomUUID(), free, title, price: Number(price).toFixed(2), was: Number(was) > Number(price) ? Number(was).toFixed(2) : '', desc: clean(desc), video,
     vis: ['Visible', 'Invisible', 'Unlisted'].includes(vis) ? vis : 'Invisible',
     covers: arrange(req.body.cover_order, [], coversOf(req)).slice(0, 9),
     files
@@ -102,20 +130,20 @@ app.put('/admin/api/order', express.json(), (req, res) => {
   save(); res.json({ ok: true });
 });
 app.put('/admin/api/products/:id', upload, (req, res) => {
-  const p = find(req.params.id), { title, price, was, desc = '', video = '', vis } = req.body;
+  const p = find(req.params.id), { title, desc = '', video = '', vis } = req.body, free = req.body.free === '1', price = free ? 0 : req.body.price, was = free ? 0 : req.body.was;
   if (!p) return res.status(404).json({ error: 'Product not found.' });
   const before = inUse();
-  if (!title || !(Number(price) >= 0.5)) return res.status(400).json({ error: 'Title and a price of at least $0.50 are required.' });
+  if (!title || !(free || Number(price) >= 0.5)) return res.status(400).json({ error: 'Title and a price of at least $0.50 are required.' });
   const files = arrange(req.body.file_order, p.files, filesOf(req));
   if (!files.length) return res.status(400).json({ error: 'Keep or add at least one product file.' });
   if (badSale(was, price)) return res.status(400).json({ error: badSale(was, price) });
-  Object.assign(p, { files, covers: arrange(req.body.cover_order, p.covers, coversOf(req)).slice(0, 9), title, price: Number(price).toFixed(2), was: Number(was) > Number(price) ? Number(was).toFixed(2) : '', desc: clean(desc), video });
+  Object.assign(p, { files, covers: arrange(req.body.cover_order, p.covers, coversOf(req)).slice(0, 9), free, title, price: Number(price).toFixed(2), was: Number(was) > Number(price) ? Number(was).toFixed(2) : '', desc: clean(desc), video });
   if (['Visible', 'Invisible', 'Unlisted'].includes(vis)) p.vis = vis;
   save(); tidy(before); res.json({ ok: true });
 });
 
 const SET = data('settings.json');
-let settings = { brand: 'Michaelfilms', headline: '', sub: '', heading: '', before: '', after: '', hero: '', stills: [], photo: '/about.jpg', wipe_text: 'With Michaelfilms color', link_days: '30', policy: `## License
+let settings = { brand: 'Michaelfilms', headline: '', sub: '', heading: '', before: '', after: '', hero: '', stills: [], photo: '/about.jpg', wipe_text: 'With Michaelfilms color', link_days: '30', bundle_min: '2', bundle_pct: '10', policy: `## License
 
 When you buy something here, you can:
 
@@ -143,7 +171,13 @@ Message me within 14 days of buying and include the email you paid with.
 
 Please check the requirements in the listing before you buy, including your editing software and any plugins it needs.
 
-If the law where you live gives you other rights, you still have them.`,
+If the law where you live gives you other rights, you still have them.
+
+## Privacy
+
+Payments go through Stripe, so I never see your card. I keep the email you use to send you your files. I only send news if you ask for it, and you can unsubscribe any time.
+
+Visits are counted without cookies, and I don't store your IP address.`,
   contact_title: 'Say hi', contact_text: 'Questions about a preset, an order or working together. I read every message.',
   glow_mode: 'colors', product_glow: 'cover', name_mode: 'cover', glow_image: '', name_image: '', color1: '#7f9ca3', color2: '#2f5e3a', color3: '#1f4257',
   about: `I'm Michael, a photographer and filmmaker living in Pennsylvania.
@@ -161,6 +195,8 @@ if (fs.existsSync(SET)) {
   const saved = JSON.parse(fs.readFileSync(SET));
   // the first draft of the about text gives way to the current one; anything edited in admin is kept
   if (/^I'm Michael, and I live in Pennsylvania\.\s+I edited on TikTok for four years before photography\.[^]*Editing has always been my thing\.\s*$/.test(saved.about || '')) delete saved.about;
+  // the first policy text had no privacy part. Untouched copies get the new one, edited ones are kept
+  if (saved.policy && saved.policy.replace(/\r/g, '').trim() === settings.policy.split('\n\n## Privacy')[0].trim()) delete saved.policy;
   settings = { ...settings, ...saved };
 }
 // every uploaded file the site still needs. Deleted products keep their preset files so past buyers can download, but not their covers
@@ -180,7 +216,7 @@ if (fs.existsSync(DB) && fs.existsSync(SET)) {
 app.get('/api/settings', (req, res) => res.set('Cache-Control', 'private, no-store').json({ ...settings, contact: !!(RESEND_API_KEY && CONTACT_EMAIL), admin: isAdmin(req) }));
 
 // contact form: emails you, with the visitor as the reply address
-const sent = new Map(); let today = '', count = 0;
+const sent = new Map(); let today = '', messages = 0;
 app.post('/api/contact', express.json({ limit: '30kb' }), async (req, res) => {
   const { name, email, message, website } = req.body || {};
   if (website) return res.json({ ok: true }); // hidden field, only bots fill it in
@@ -190,11 +226,11 @@ app.post('/api/contact', express.json({ limit: '30kb' }), async (req, res) => {
   if (!text) return res.status(400).json({ error: 'Write a message first.' });
   if (text.length > 5000) return res.status(400).json({ error: 'Keep the message under 5000 characters.' });
   if (!RESEND_API_KEY || !CONTACT_EMAIL) return res.status(503).json({ error: 'The contact form is not set up yet.' });
-  // at most 5 an hour from one visitor and 80 a day overall, so nobody can flood the inbox
+  // at most 5 an hour from one visitor and 30 a day overall, so nobody can flood the inbox
   const ip = req.get('cf-connecting-ip') || req.ip, now = Date.now(), day = new Date().toDateString(), mine = (sent.get(ip) || []).filter(t => now - t < 36e5);
-  if (day !== today) { today = day; count = 0; sent.clear(); }
-  if (mine.length >= 5 || count >= 80) return res.status(429).json({ error: 'Too many messages right now. Try again later.' });
-  sent.set(ip, [...mine, now]); count++;
+  if (day !== today) { today = day; messages = 0; sent.clear(); }
+  if (mine.length >= 5 || messages >= 30) return res.status(429).json({ error: 'Too many messages right now. Try again later.' });
+  sent.set(ip, [...mine, now]); messages++;
   try {
     const r = await fetch('https://api.resend.com/emails', {
       method: 'POST', signal: AbortSignal.timeout(15000),
@@ -212,7 +248,7 @@ app.put('/admin/api/settings', upload, (req, res) => {
     if (req.files?.[k]) settings[k] = '/uploads/' + req.files[k][0].filename;
     else if (req.body['remove_' + k]) settings[k] = '';
   }
-  for (const [k, ok] of Object.entries({ glow_mode: ['cover', 'colors', 'image', 'none'], product_glow: ['cover', 'home'], name_mode: ['cover', 'colors', 'image', 'white'], link_days: ['30', '365', '0'] }))
+  for (const [k, ok] of Object.entries({ glow_mode: ['cover', 'colors', 'image', 'none'], product_glow: ['cover', 'home'], name_mode: ['cover', 'colors', 'image', 'white'], link_days: ['30', '365', '0'], bundle_min: ['2', '3', '4'], bundle_pct: ['0', '5', '10', '15', '20', '25'] }))
     if (ok.includes(req.body[k])) settings[k] = req.body[k];
   for (const k of ['color1', 'color2', 'color3']) if (/^#[0-9a-f]{6}$/i.test(req.body[k])) settings[k] = req.body[k];
   if (typeof req.body.keep_stills === 'string') {
@@ -232,13 +268,15 @@ app.get('/api/products', (req, res) => res.json(products.filter(p => !p.deleted 
 app.get('/api/products/:id', (req, res) => { const p = find(req.params.id); p && p.vis !== 'Invisible' ? res.json(view(p)) : res.status(404).json({}); });
 
 app.post('/api/checkout', express.json(), async (req, res) => {
-  const items = [...new Set([].concat(req.body?.ids || []))].map(find).filter(p => p && p.vis !== 'Invisible');
+  const items = [...new Set([].concat(req.body?.ids || []))].map(find).filter(p => p && p.vis !== 'Invisible' && !p.free);
   if (!items.length || items.length > 10) return res.status(400).json({ error: 'Choose 1 to 10 available presets.' });
   if (!stripe) return res.status(503).json({ error: 'Payments not set up yet' });
+  const off = items.length >= Number(settings.bundle_min) ? Number(settings.bundle_pct) : 0;
+  if (!isAdmin(req)) count(req, 'c');
   try {
     const s = await stripe.checkout.sessions.create({
       mode: 'payment',
-      line_items: items.map(p => ({ quantity: 1, price_data: { currency: 'usd', unit_amount: Math.round(p.price * 100), product_data: { name: p.title } } })),
+      line_items: items.map(p => ({ quantity: 1, price_data: { currency: 'usd', unit_amount: Math.round(Math.round(p.price * 100) * (100 - off) / 100), product_data: { name: p.title, ...(off && { description: `${off}% bundle discount, was $${p.price}` }) } } })),
       metadata: { products: items.map(p => p.id).join(',') },
       allow_promotion_codes: true,
       ...(settings.policy && { custom_text: { submit: { message: `License and refund policy: ${BASE_URL}/policy` } } }),
@@ -257,6 +295,12 @@ const refundedAll = s => { const c = s.payment_intent?.latest_charge; return !!c
 const expired = s => { const days = Number(settings.link_days); return days > 0 && Date.now() > (orders[s.id]?.from || s.created * 1000) + days * 864e5; };
 const linkState = s => orders[s.id]?.off ? 'off' : refundedAll(s) ? 'refunded' : expired(s) ? 'expired' : 'ok';
 async function order(id) {
+  if (/^free_\w+$/.test(id)) {
+    const l = leads.find(l => 'free_' + l.token === id), p = l && products.find(p => p.id === l.product);
+    if (!p) return null;
+    const s = { id, created: l.at / 1000, amount_total: 0, customer_details: { email: l.email } };
+    return { s, items: [p], free: true, lead: l, state: linkState(s) };
+  }
   if (!stripe || !/^cs_\w+$/.test(id)) return null;
   try {
     const s = await stripe.checkout.sessions.retrieve(id, { expand: ['payment_intent.latest_charge'] });
@@ -272,7 +316,7 @@ async function emailLink(o, once) {
     method: 'POST', signal: AbortSignal.timeout(15000),
     headers: { Authorization: 'Bearer ' + RESEND_API_KEY, 'Content-Type': 'application/json', ...(once && { 'Idempotency-Key': 'download/' + o.s.id }) },
     body: JSON.stringify({ from: CONTACT_FROM, to: [o.s.customer_details.email], ...(CONTACT_EMAIL && { reply_to: CONTACT_EMAIL }), subject: 'Your download from ' + settings.brand,
-      text: `Hi,\n\nThanks for your order. Here is your download page for ${o.items.map(p => p.title).join(', ')}:\n\n${BASE_URL}/success?session_id=${o.s.id}\n\n${Number(settings.link_days) ? `The link works for ${settings.link_days} days. ` : ''}It's only for you, so please don't share it. If anything isn't working, reply to this email.\n\n${settings.brand}` })
+      text: `Hi,\n\n${o.free ? 'Here is your free download' : 'Thanks for your order. Here is your download page'} for ${o.items.map(p => p.title).join(', ')}:\n\n${BASE_URL}/success?session_id=${o.s.id}\n\n${Number(settings.link_days) ? `The link works for ${settings.link_days} days. ` : ''}It's only for you, so please don't share it. If anything isn't working, reply to this email.\n\n${settings.brand}${o.free && o.lead.news ? `\n\nYou asked to hear about new releases. Stop any time: ${BASE_URL}/unsubscribe?t=${o.lead.token}` : ''}` })
   });
   if (!r.ok) throw new Error(`Resend ${r.status}: ${await r.text()}`);
 }
@@ -292,13 +336,67 @@ async function checkOrders() {
       if (s.metadata?.products && !orders[s.id]?.emailed && !(orders[s.id]?.tries >= 5)) { const o = await order(s.id); if (o) await autoEmail(o); }
   } catch (e) { console.error('Checking orders:', e.message); }
 }
+// ---- free products: an email address gets the download. leads.json holds { token, email, product, at, news, sent, tries, day, asks }
+const LEADS = data('leads.json');
+let leads = fs.existsSync(LEADS) ? JSON.parse(fs.readFileSync(LEADS)) : [];
+const saveLeads = () => { fs.writeFileSync(LEADS + '.tmp', JSON.stringify(leads)); fs.renameSync(LEADS + '.tmp', LEADS); };
+// Resend's free plan sends 100 emails a day. Free downloads use up to 60 so buyers and messages always get through. The rest wait for tomorrow
+const FREE_A_DAY = Number(process.env.FREE_EMAILS_A_DAY) || 60;
+let freeDay = '', freeSent = 0;
+async function sendLead(l) {
+  const day = new Date().toDateString(), id = 'free_' + l.token;
+  if (day !== freeDay) { freeDay = day; freeSent = 0; }
+  if (!RESEND_API_KEY || l.sent || l.tries >= 5 || freeSent >= FREE_A_DAY || sending.has(id)) return !!l.sent;
+  const o = await order(id);
+  if (o?.state !== 'ok') return false;
+  sending.add(id); freeSent++;
+  try { await emailLink(o); l.sent = Date.now(); }
+  catch (e) { l.tries++; console.error('Free download email:', e.message); }
+  finally { sending.delete(id); saveLeads(); }
+  return !!l.sent;
+}
+let working = false;
+setInterval(async () => { if (working) return; working = true; try { for (const l of leads.filter(l => !l.sent && l.tries < 5)) { if (freeSent >= FREE_A_DAY && freeDay === new Date().toDateString()) break; await sendLead(l); } } finally { working = false; } }, 60e3);
+const asked = new Map();
+app.post('/api/free', express.json({ limit: '5kb' }), async (req, res) => {
+  const { id, email, news, website } = req.body || {}, p = find(id), who = String(email || '').trim().toLowerCase();
+  if (website) return res.json({ ok: true });
+  if (!p?.free || p.vis === 'Invisible') return res.status(404).json({ error: 'That one is not free right now.' });
+  if (who.length > 200 || !/^[a-z0-9][^\s@<>",;]*@[^\s@<>",;]+\.[^\s@<>",;]{2,}$/.test(who)) return res.status(400).json({ error: 'That email address does not look right.' });
+  if (!RESEND_API_KEY) return res.status(503).json({ error: 'Free downloads are not set up yet.' });
+  const ip = req.get('cf-connecting-ip') || req.ip, now = Date.now(), mine = (asked.get(ip) || []).filter(t => now - t < 36e5), day = new Date().toDateString();
+  let l = leads.find(l => l.email === who && l.product === p.id);
+  if (mine.length >= 8 || (l && l.day === day && l.asks >= 3)) return res.status(429).json({ error: 'You have asked a few times already. Check your spam folder, or try again tomorrow.' });
+  if (asked.size > 5000) asked.clear();
+  asked.set(ip, [...mine, now]);
+  if (!l) leads.push(l = { token: crypto.randomBytes(18).toString('hex'), email: who, product: p.id, at: now, news: false });
+  else note('free_' + l.token, { from: now, files: {} });
+  Object.assign(l, { sent: 0, tries: 0, asks: l.day === day ? l.asks + 1 : 1, day });
+  if (news === true) for (const x of leads) if (x.email === who) x.news = true;
+  saveLeads();
+  res.json({ ok: true, queued: !await sendLead(l) });
+});
+const simple = (title, body) => `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title}</title><body style="background:#000;color:#f4f4f5;font:17px/1.6 Geist,system-ui,sans-serif;display:grid;place-items:center;min-height:90vh;text-align:center;padding:24px"><div>${body}</div>`;
+app.get('/unsubscribe', (req, res) => {
+  const l = leads.find(l => l.token === req.query.t);
+  quiet(res).send(simple('Unsubscribe', l ? `<p>Stop getting news about new releases?</p><form method="post" action="/unsubscribe?t=${l.token}"><button style="font:inherit;font-weight:600;background:#fff;color:#000;border:0;border-radius:99px;padding:13px 26px;cursor:pointer">Unsubscribe</button></form>` : '<p>That link does not work anymore.</p>'));
+});
+app.post('/unsubscribe', (req, res) => {
+  const l = leads.find(l => l.token === req.query.t);
+  if (l) { for (const x of leads) if (x.email === l.email) x.news = false; saveLeads(); }
+  quiet(res).send(simple('Unsubscribed', "<p>Done. You won't get news from me anymore.</p>"));
+});
+app.get('/admin/api/emails', (req, res) => res.json(leads.map(({ token, email, product, at, news, sent, tries }) => ({ token, email, at, news, waiting: !sent && tries < 5, failed: !sent && tries >= 5, title: products.find(p => p.id === product)?.title || 'Deleted product' })).sort((a, b) => b.at - a.at)));
+app.get('/admin/api/emails.csv', (req, res) => res.attachment('michaelfilms-news-emails.csv').type('csv').send('email\n' + [...new Set(leads.filter(l => l.news).map(l => l.email))].join('\n') + '\n'));
+app.delete('/admin/api/emails/:token', (req, res) => { const l = leads.find(l => l.token === req.params.token); if (l) { leads = leads.filter(x => x.email !== l.email); saveLeads(); } res.json({ ok: true }); });
+
 if (stripe && RESEND_API_KEY) { setTimeout(checkOrders, 5000); setInterval(checkOrders, 60e3); }
 
 const esc = t => t.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
 app.get('/success', async (req, res) => {
   quiet(res);
   const id = String(req.query.session_id || ''), o = await order(id), items = o?.items;
-  if (o?.state === 'ok') autoEmail(o);
+  if (o?.state === 'ok' && !o.free) autoEmail(o);
   const icon = d => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
   const why = !o ? "This download link doesn't work. Check that you copied all of it." : { off: 'This download link has been turned off.', refunded: 'This order was refunded, so its downloads are closed.', expired: 'This download link has expired.' }[o.state];
   const links = why ? '' : items.map(p => `<h2>${esc(p.title)}</h2>` + p.files.map((f, i) => `<a href="/download/${encodeURIComponent(id)}/${p.id}/${i}"><span>${esc(f.name)}</span>${icon('M12 4v11M7 11l5 5 5-5M5 20h14')}</a>`).join('')).join('');
@@ -308,7 +406,7 @@ app.get('/success', async (req, res) => {
 main{width:min(440px,100% - 32px);text-align:center;padding:40px 0}i{display:inline-grid;place-items:center;width:64px;height:64px;border-radius:50%;background:#fff;color:#000}
 h2{font-size:15px;font-weight:500;margin:32px 0 12px}a{display:flex;justify-content:space-between;gap:12px;align-items:center;text-align:left;overflow-wrap:anywhere;color:inherit;text-decoration:none;border:1px solid #ffffff24;border-radius:14px;padding:16px 18px;margin-top:10px}
 a:hover{background:#fff;color:#000}svg{flex:none}p{color:#94949c;margin-top:32px}main>*{animation:in 1.3s cubic-bezier(.16,.84,.3,1) backwards}main>:nth-child(2){animation-delay:.25s}main>:nth-child(n+3){animation-delay:.45s}@keyframes in{from{opacity:0;translate:0 24px}}@media(prefers-reduced-motion:reduce){@keyframes in{from{opacity:0}}}</style>
-<main><i>${icon(why ? 'M6 11h12v9H6zM9 11V8a3 3 0 0 1 6 0v3' : 'M5 12l5 5 9-10')}</i>${why ? `<h2>${why}</h2><a href="/${RESEND_API_KEY && CONTACT_EMAIL ? '?contact=1"><span>Message me for help' : '"><span>Back to the store'}</span>${icon('M9 5l7 7-7 7')}</a>` : `${links}<p>${RESEND_API_KEY ? 'This page is on its way to your email too. Check spam if you don\'t see it.' : 'Bookmark this page to download again.'}${Number(settings.link_days) ? ` The link works for ${settings.link_days} days.` : ''}</p>`}</main>${why ? '' : "<script>localStorage.removeItem('cart')</script>"}`);
+<main><i>${icon(why ? 'M6 11h12v9H6zM9 11V8a3 3 0 0 1 6 0v3' : 'M5 12l5 5 9-10')}</i>${why ? `<h2>${why}</h2><a href="/${RESEND_API_KEY && CONTACT_EMAIL ? '?contact=1"><span>Message me for help' : '"><span>Back to the store'}</span>${icon('M9 5l7 7-7 7')}</a>` : `${links}<p>${o.free ? 'You can come back to this page from the email.' : RESEND_API_KEY ? 'This page is on its way to your email too. Check spam if you don\'t see it.' : 'Bookmark this page to download again.'}${Number(settings.link_days) ? ` The link works for ${settings.link_days} days.` : ''}</p>`}</main>${why ? '' : "<script>localStorage.removeItem('cart')</script>"}`);
 });
 const recent = new Map(); // a retry from the same place within 10 minutes is the same download
 app.get('/download/:session/:product/:i', async (req, res) => {
@@ -374,6 +472,19 @@ app.post('/admin/api/sales/:id/email', async (req, res) => {
   catch (e) { console.error('Download email:', e.message); res.status(500).json({ error: 'The email could not be sent. Try again in a minute.' }); }
 });
 
+app.post('/api/hit', express.json({ limit: '2kb' }), (req, res) => {
+  res.sendStatus(204);
+  if (isAdmin(req)) return;
+  const p = typeof req.body?.p === 'string' && find(req.body.p);
+  count(req, 'v', p ? p.id : '', req.body?.from);
+});
+app.get('/admin/api/stats', (req, res) => {
+  const days = Math.max(0, parseInt(req.query.days) || 0), first = days ? dayOf(Date.now() - (days - 1) * 864e5) : '', sum = { v: 0, n: 0, c: 0, p: {}, r: {} };
+  for (const [k, d] of Object.entries(stats.days)) if (k >= first) { for (const x of 'vnc') sum[x] += d[x]; for (const x of 'pr') for (const [a, n] of Object.entries(d[x])) sum[x][a] = (sum[x][a] || 0) + n; }
+  const top = o => Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, 10);
+  res.json({ visitors: sum.v, pages: sum.n, checkouts: sum.c, products: top(sum.p).map(([id, n]) => [products.find(p => p.id === id)?.title || 'Deleted product', n]), from: top(sum.r) });
+});
+
 // ---- license and refund policy
 app.get('/policy', (req, res) => {
   if (!settings.policy) return res.redirect('/');
@@ -410,7 +521,7 @@ const PAGE = fs.readFileSync(dir('index.html'), 'utf8');
 function page(req, res) {
   const p = typeof req.query.p === 'string' && find(req.query.p), shown = p && p.vis !== 'Invisible' ? p : null;
   const title = shown ? shown.title : settings.brand, url = BASE_URL + (shown ? '/?p=' + shown.id : '/');
-  const about = shorten(shown ? `$${shown.price}${shown.was ? ` (was $${shown.was})` : ''}. ${plain(describe(shown.desc))}`.trim() : settings.headline || settings.sub || 'After Effects and DaVinci Resolve presets.');
+  const about = shorten(shown ? `${shown.free ? 'Free' : '$' + shown.price}${shown.was ? ` (was $${shown.was})` : ''}. ${plain(describe(shown.desc))}`.trim() : settings.headline || settings.sub || 'After Effects and DaVinci Resolve presets.');
   const cover = shown?.covers[0] || products.find(p => !p.deleted && p.vis === 'Visible' && p.covers[0])?.covers[0] || '0', image = `${BASE_URL}/preview/${shown ? shown.id : 'home'}.jpg?v=${path.basename(cover).slice(0, 8)}`;
   const tag = (k, v, a = 'property') => `<meta ${a}="${k}" content="${esc(String(v))}">`;
   res.set('Cache-Control', 'no-cache').type('html').send(PAGE.replace('<title>Michaelfilms</title>', () => [`<title>${esc(shown ? shown.title + ', ' + settings.brand : settings.brand)}</title>`,
