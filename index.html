@@ -10,7 +10,7 @@ button{font:inherit;color:inherit;cursor:pointer;background:none;border:0;paddin
 svg{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 
 /* backdrop: colour glow from the poster in focus, film grain behind everything */
-#glow{position:fixed;inset:-20%;pointer-events:none;transition:opacity .22s;animation:drift 26s ease-in-out infinite alternate}
+#glow{position:fixed;inset:-20%;pointer-events:none;transition:opacity .4s;animation:drift 26s ease-in-out infinite alternate}
 #glow i{position:absolute;inset:0;background:center/cover;filter:blur(100px) saturate(1.7);opacity:0;transition:opacity 1.6s}#glow i.on{opacity:.38}
 body::before{content:"";position:fixed;inset:-120px;animation:grain .8s steps(1) infinite;pointer-events:none;opacity:.11;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.9'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E")}
 
@@ -127,7 +127,7 @@ h1{font-weight:600;letter-spacing:-.05em;line-height:1}
 
 /* motion */
 .rv{opacity:0;translate:0 26px;transition:opacity 1.2s ease,translate 1.4s var(--slow),background .4s,color .4s}.rv.in{opacity:1;translate:0 0}
-main{transition:opacity .22s}.quick .rv{transition-duration:.45s,.55s,.4s,.4s}.quick .pose{transition-duration:.45s,.55s}.out main,.out #glow{opacity:0;pointer-events:none}
+main{transition:opacity .4s}.quick .rv{transition-duration:.6s,.75s,.4s,.4s}.quick .pose{transition-duration:.6s,.75s}.out main,.out #glow{opacity:0;pointer-events:none}
 #fly{position:fixed;z-index:11;border-radius:16px;pointer-events:none;transform-origin:0 0}
 @keyframes fade{from{opacity:0}}
 @keyframes title{from{opacity:0;filter:blur(14px);scale:1.06}}
@@ -181,7 +181,7 @@ try{cart=JSON.parse(localStorage.getItem('cart'))||[]}catch{}
 function toast(text){$('toast').textContent=text;clearTimeout(timer);timer=setTimeout(()=>$('toast').textContent='',3500)}
 async function checkout(ids,b){b.disabled=true;
  try{const d=await (await fetch('/api/checkout',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ids})})).json();
-  if(d.url){toggle(false);document.body.classList.add('out');await wait(230);location=d.url;return}toast(d.error)}catch{toast('Checkout failed. Try again.')}
+  if(d.url){toggle(false);document.body.classList.add('out');await wait(410);location=d.url;return}toast(d.error)}catch{toast('Checkout failed. Try again.')}
  b.disabled=false}
 const toggle=on=>{document.body.classList.toggle('open',on);if(on)$('close').focus()};
 function keep(){try{localStorage.setItem('cart',JSON.stringify(cart))}catch{}drawCart()}
@@ -206,7 +206,7 @@ function glow(src=''){if(src===glowing)return;glowing=src;
 const seen=new IntersectionObserver(list=>{let n=0;for(const e of list)if(e.isIntersecting){
  const t=e.target;seen.unobserve(t);if(t.id==='grid'){cards().forEach((c,n)=>setTimeout(()=>c.classList.add('in'),Math.abs(n-focus)*(document.body.classList.contains('quick')?70:220)));continue}
  if(t.id==='wipe')sweep();
- t.style.transitionDelay=n++*(document.body.classList.contains('quick')?45:130)+'ms';t.classList.add('in');setTimeout(()=>t.style.transitionDelay='',2200)}},{rootMargin:'0px 0px -6% 0px'});
+ t.style.transitionDelay=n++*(document.body.classList.contains('quick')?60:130)+'ms';t.classList.add('in');setTimeout(()=>t.style.transitionDelay='',2200)}},{rootMargin:'0px 0px -6% 0px'});
 function reveal(){
  document.querySelectorAll('.rv').forEach(e=>seen.observe(e));
  seen.unobserve($('grid'));seen.observe($('grid'))}
@@ -298,7 +298,7 @@ function product(p){
 async function render(first){
  const now=++turn,id=new URLSearchParams(location.search).get('p');
  const load=id?get('/api/products/'+encodeURIComponent(id)).catch(()=>null):null;
- if(!first){document.body.classList.add('out','quick');await wait(230)}
+ if(!first){document.body.classList.add('out','quick');await wait(410)}
  const p=await load;if(now!==turn)return;
  $('home').hidden=!!id;$('page').replaceChildren();scrollTo({top:0,behavior:'instant'});
  document.querySelectorAll('.rv').forEach(e=>{seen.unobserve(e);e.classList.remove('in')});
