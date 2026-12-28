@@ -14,7 +14,7 @@ const DB = data('products.json');
 let products = fs.existsSync(DB) ? JSON.parse(fs.readFileSync(DB)) : [];
 const save = () => { fs.writeFileSync(DB + '.tmp', JSON.stringify(products, null, 2)); fs.renameSync(DB + '.tmp', DB); };
 const find = id => products.find(p => p.id === id && !p.deleted);
-// the films page. films.json holds { id, yt or ig, clip, ratio, title, tall, poster, products }
+// the films page. films.json holds { id, yt, clip, ratio, title, tall, poster, products }
 const FILMS = data('films.json');
 let films = fs.existsSync(FILMS) ? JSON.parse(fs.readFileSync(FILMS)) : [];
 const saveFilms = () => { fs.writeFileSync(FILMS + '.tmp', JSON.stringify(films, null, 2)); fs.renameSync(FILMS + '.tmp', FILMS); };
@@ -183,7 +183,7 @@ If the law where you live gives you other rights, you still have them.
 
 Payments go through Stripe, so I never see your card. I keep the email you use to send you your files, and to ask you once for a review. Buying something doesn't sign you up for anything. If you get a free preset, I'll also email you about new releases, and you can unsubscribe any time.
 
-Visits are counted without cookies, and I don't store your IP address. Some films play through YouTube or Instagram, and their own privacy policies cover those.`,
+Visits are counted without cookies, and I don't store your IP address. Some films play through YouTube, and Google's privacy policy covers those.`,
   contact_title: 'Say hi', contact_text: 'Questions about a preset, an order or working together. I read every message.',
   glow_mode: 'colors', product_glow: 'cover', name_mode: 'cover', glow_image: '', name_image: '', color1: '#7f9ca3', color2: '#2f5e3a', color3: '#1f4257',
   about: `I'm Michael, a photographer and filmmaker living in Pennsylvania.
@@ -205,7 +205,7 @@ if (fs.existsSync(SET)) {
   if (saved.policy && saved.policy.replace(/\r/g, '').trim() === settings.policy.split('\n\n## Privacy')[0].trim()) delete saved.policy;
   if (saved.policy) saved.policy = saved.policy.replace('I only send news if you ask for it, and you can unsubscribe any time.', () => "Buying something doesn't sign you up for anything. If you get a free preset, I'll also email you about new releases, and you can unsubscribe any time.");
   if (saved.policy) saved.policy = saved.policy.replace('I keep the email you use to send you your files. ', () => 'I keep the email you use to send you your files, and to ask you once for a review. ');
-  if (saved.policy) saved.policy = saved.policy.replace(/(Visits are counted without cookies, and I don't store your IP address\.)(?: Films play through YouTube in its privacy mode, and Google's privacy policy covers those\.)?(?! Some films)/, (m, t) => t + ' Some films play through YouTube or Instagram, and their own privacy policies cover those.');
+  if (saved.policy) saved.policy = saved.policy.replace(/(Visits are counted without cookies, and I don't store your IP address\.)(?: Films play through YouTube in its privacy mode, and Google's privacy policy covers those\.| Some films play through YouTube or Instagram, and their own privacy policies cover those\.)?(?! Some films)/, (m, t) => t + " Some films play through YouTube, and Google's privacy policy covers those.");
   settings = { ...settings, ...saved };
 }
 // every uploaded file the site still needs. Deleted products keep their preset files so past buyers can download, but not their covers
@@ -278,15 +278,14 @@ app.get('/api/products/:id', (req, res) => { const p = find(req.params.id); p &&
 
 // ---- films, hosted on YouTube
 const YT = /(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:watch\?(?:[^#\s]*&)?v=|shorts\/|embed\/|live\/))([\w-]{11})(?![\w-])/;
-// a post or reel address, with or without a username in it
-const IG = /instagram\.com\/(?!share\/)(?:[\w.]+\/)?(p|reel|reels|tv)\/([\w-]{5,40})/;
-const insta = link => { const m = IG.exec(link || ''); return m ? (m[1] === 'p' ? 'p/' : 'reel/') + m[2] : ''; };
-const BADLINK = 'Paste a YouTube or Instagram link. For Instagram, use Copy link on the post.';
-app.get('/api/films', (req, res) => res.json(films.map(f => ({ ...f, products: f.products.filter(id => find(id)?.vis === 'Visible') }))));
+const BADLINK = 'Paste a YouTube link, like https://youtu.be/...';
+// what visitors see: films that have something to play
+const playable = () => films.filter(f => f.yt || f.clip);
+app.get('/api/films', (req, res) => res.json(playable().map(f => ({ ...f, products: f.products.filter(id => find(id)?.vis === 'Visible') }))));
 // asks YouTube for the title and shape. Private, deleted and no-embedding videos are caught here, before they end up as a black box on the site
 async function lookUp(link) {
   const yt = YT.exec(link || '')?.[1], short = /\/shorts\//.test(link || '');
-  if (!yt) return insta(link) ? { ig: insta(link), title: '', tall: true } : { error: BADLINK };
+  if (!yt) return { error: BADLINK };
   try {
     const r = await fetch(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(short ? 'https://www.youtube.com/shorts/' + yt : 'https://www.youtube.com/watch?v=' + yt)}`, { signal: AbortSignal.timeout(8000) });
     if (r.status === 401 || r.status === 403) return { error: "YouTube won't let that video play on other sites. Make it Public or Unlisted, and turn on Allow embedding." };
@@ -311,10 +310,10 @@ async function saveFilm(req, res) {
   const old = films.find(f => f.id === req.params.id), mine = req.files?.f_poster?.[0], file = req.files?.f_clip?.[0];
   const no = (error, code = 400) => { for (const x of [mine, file]) if (x) drop('/uploads/' + x.filename); res.status(code).json({ error }); };
   if (req.params.id && !old) return no('That film was not found.', 404);
-  const link = String(req.body.link || '').trim(), yt = YT.exec(link)?.[1] || '', ig = yt ? '' : insta(link), title = String(req.body.title || '').trim().slice(0, 120);
+  const link = String(req.body.link || '').trim(), yt = YT.exec(link)?.[1] || '', title = String(req.body.title || '').trim().slice(0, 120);
   const clip = file ? '/uploads/' + file.filename : req.body.remove_f_clip ? '' : old?.clip || '';
-  if (link && !yt && !ig) return no(BADLINK);
-  if (!yt && !ig && !clip) return no('Paste a link or add the video.');
+  if (link && !yt) return no(BADLINK);
+  if (!yt && !clip) return no('Paste a YouTube link or add the video.');
   if (!title) return no('Add a title.');
   if (!old && films.length >= 100) return no('100 films is the most.');
   const v = !yt || yt === old?.yt ? {} : await lookUp(link);
@@ -322,7 +321,7 @@ async function saveFilm(req, res) {
   const keep = old?.poster && !req.body.remove_f_poster && (!yt || yt === old.yt), poster = mine ? '/uploads/' + mine.filename : keep ? old.poster : yt ? await thumb(yt) : '';
   if (!poster) return no(yt ? 'YouTube has no picture for that video yet. Add one yourself, or try again in a few minutes.' : 'Add a picture to show before it plays.');
   const before = inUse(), shape = Number(req.body.ratio), ratio = clip && shape >= .3 && shape <= 4 ? shape : 0;
-  const f = { id: old?.id || crypto.randomUUID(), yt, ig, clip, ratio, title, tall: ratio ? ratio < 1 : req.body.shape === 'tall', poster, products: [].concat(req.body.products || []).filter(id => find(id)) };
+  const f = { id: old?.id || crypto.randomUUID(), yt, clip, ratio, title, tall: ratio ? ratio < 1 : req.body.shape === 'tall', poster, products: [].concat(req.body.products || []).filter(id => find(id)) };
   films = old ? films.map(x => x.id === f.id ? f : x) : [f, ...films];
   saveFilms(); tidy(before); res.json({ ok: true });
 }
@@ -688,7 +687,7 @@ const previews = new Map();
 app.get('/preview/:id.jpg', async (req, res) => {
   const p = req.params.id === 'home' ? products.find(p => !p.deleted && p.vis === 'Visible' && p.covers[0]) : find(req.params.id);
   if (p?.vis === 'Invisible') return res.sendStatus(404);
-  const cover = req.params.id === 'films' ? films[0]?.poster : p?.covers[0], src = cover ? data(cover.slice(1)) : dir('about.jpg');
+  const cover = req.params.id === 'films' ? playable()[0]?.poster : p?.covers[0], src = cover ? data(cover.slice(1)) : dir('about.jpg');
   try {
     if (!sharp) return res.sendFile(src);
     if (!previews.has(src)) {
@@ -708,7 +707,7 @@ function page(req, res) {
   const p = typeof req.query.p === 'string' && find(req.query.p), shown = p && p.vis !== 'Invisible' ? p : null;
   const reel = req.path === '/films', title = shown ? shown.title : reel ? 'Films by ' + settings.brand : settings.brand, url = BASE_URL + (shown ? '/?p=' + shown.id : reel ? '/films' : '/');
   const about = shorten(shown ? `${shown.free ? 'Free' : '$' + shown.price}${shown.was ? ` (was $${shown.was})` : ''}. ${plain(describe(shown.desc))}`.trim() : reel ? 'My films, and the presets behind them.' : settings.headline || settings.sub || 'After Effects and DaVinci Resolve presets.');
-  const cover = reel ? films[0].poster : shown?.covers[0] || products.find(p => !p.deleted && p.vis === 'Visible' && p.covers[0])?.covers[0] || '0', image = `${BASE_URL}/preview/${reel ? 'films' : shown ? shown.id : 'home'}.jpg?v=${path.basename(cover).slice(0, 8)}`;
+  const cover = reel ? playable()[0].poster : shown?.covers[0] || products.find(p => !p.deleted && p.vis === 'Visible' && p.covers[0])?.covers[0] || '0', image = `${BASE_URL}/preview/${reel ? 'films' : shown ? shown.id : 'home'}.jpg?v=${path.basename(cover).slice(0, 8)}`;
   const tag = (k, v, a = 'property') => `<meta ${a}="${k}" content="${esc(String(v))}">`;
   res.set('Cache-Control', 'no-cache').type('html').send(PAGE.replace('<title>Michaelfilms</title>', () => [`<title>${esc(shown ? shown.title + ', ' + settings.brand : title)}</title>`,
     tag('description', about, 'name'), `<link rel="canonical" href="${esc(url)}">`, shown?.vis === 'Unlisted' ? tag('robots', 'noindex', 'name') : '', tag('theme-color', '#000000', 'name'),
@@ -723,6 +722,6 @@ app.use('/uploads', express.static(data('uploads'), { maxAge: '1y', immutable: t
 for (const f of ['favicon.ico', 'icon.png']) app.get('/' + f, (req, res) => res.sendFile(dir(f), { maxAge: '1d' }));
 app.get('/about.jpg', (req, res) => res.sendFile(dir('about.jpg'), { maxAge: '1d' }));
 app.get(['/', '/index.html'], page);
-app.get('/films', (req, res) => films.length ? page(req, res) : res.redirect('/'));
+app.get('/films', (req, res) => playable().length ? page(req, res) : res.redirect('/'));
 app.use((err, req, res, next) => { console.error(err); res.status(500).json({ error: 'Something went wrong. Try again.' }); });
 app.listen(PORT, () => console.log('http://localhost:' + PORT));

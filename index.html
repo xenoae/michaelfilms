@@ -145,18 +145,16 @@ h1{font-weight:600;letter-spacing:-.05em;line-height:1}
 #films h1{width:100%;margin:5vh 0 -4vh;text-align:center;font-size:clamp(76px,17vw,250px);letter-spacing:-.065em;line-height:.95;animation:title 1.8s var(--slow) backwards}
 .film{--r:1.7778;width:min(1440px,100%,calc((100svh - 250px)*var(--r)))}.film.tall{--r:.5625;width:min(400px,100%,calc((100svh - 250px)*var(--r)))}
 .screen{position:relative;aspect-ratio:var(--r);border-radius:18px;overflow:hidden;background:#0b0b0d;box-shadow:0 50px 120px -20px #000}
-.screen :is(img,iframe,video){position:absolute;inset:0;width:100%;height:100%;border:0}.screen img{object-fit:cover;transition:scale 1.6s var(--slow)}.screen :is(iframe,video){pointer-events:none;object-fit:cover;opacity:0;transition:opacity 1.2s}.screen.live :is(iframe,video){opacity:1}
+.screen :is(img,iframe,video){position:absolute;inset:0;width:100%;height:100%;border:0}.screen img{object-fit:cover;transition:scale 1.6s var(--slow)}.screen :is(iframe,video){pointer-events:none;object-fit:cover;opacity:0;transition:opacity 1.2s}.screen.live :is(iframe,video){opacity:1}.screen.on :is(iframe,video){pointer-events:auto}.screen.on video{background:#000;outline:0}.screen.on button{display:none}
 .screen button{position:absolute;inset:0;width:100%;display:grid;place-items:center;border-radius:18px}.screen button:focus-visible{outline-offset:-5px}
 .screen button svg{width:76px;height:76px;padding:25px;border-radius:50%;background:#0007;border:1px solid #ffffff40;fill:#fff;stroke:#fff;backdrop-filter:blur(12px);transition:background .4s,opacity .8s,scale .6s var(--slow)}.screen button path{translate:1px 0}.screen.live button svg{opacity:0}
 @media(hover:hover){.screen:hover img{scale:1.025}.screen:hover button svg{opacity:1;scale:1.08}}
 .credit{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:16px 32px;margin-top:22px}.credit h2{flex:1 1 260px;margin:0;font-size:clamp(24px,2.7vw,40px);font-weight:600;letter-spacing:-.045em;line-height:1.1;text-wrap:balance;overflow-wrap:anywhere}.tall .credit h2{flex-basis:100%;font-size:24px}
 .uses{display:flex;flex-wrap:wrap;gap:10px}.use{display:flex;align-items:center;max-width:100%;border:1px solid var(--line);border-radius:18px;padding:7px 9px 7px 7px;background:#0b0b0d99;transition:border-color .4s}@media(hover:hover){.use:hover{border-color:#ffffff66}}
-.use a{display:flex;align-items:center;gap:13px;min-width:0;padding-right:12px}.use img{display:block;width:auto;height:54px;max-width:96px;object-fit:contain;border-radius:8px}.use b{display:block;font-weight:500;line-height:1.25;letter-spacing:-.015em;overflow-wrap:anywhere}.use span span{color:var(--mute);font-size:14px}.use .round{width:44px;height:44px}.uses>.round{width:54px;height:54px;align-self:center}
+.use a{display:flex;align-items:center;gap:13px;min-width:0;padding-right:12px}.use img{display:block;width:auto;height:54px;max-width:96px;object-fit:contain;border-radius:8px}.use b{display:block;font-weight:500;line-height:1.25;letter-spacing:-.015em;overflow-wrap:anywhere}.use span span{color:var(--mute);font-size:14px}.use .round{width:44px;height:44px}
 #made{margin-top:18vh}#made h2{font-size:clamp(26px,3.4vw,42px);font-weight:600;letter-spacing:-.045em;line-height:1.1;margin:0 0 26px}#made>div{display:flex;flex-wrap:wrap;gap:24px 20px}
 #made .film{width:calc(50% - 10px)}#made .film.tall{width:calc(25% - 15px)}#made .screen{box-shadow:0 18px 44px #000a}#made .screen button svg{width:56px;height:56px;padding:18px}#made b{display:block;margin-top:13px;font-weight:500;letter-spacing:-.015em;line-height:1.3;overflow-wrap:anywhere}
-#player{width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;overflow:hidden;color:inherit;background:#000;opacity:0;transition:opacity .5s,overlay .5s allow-discrete,display .5s allow-discrete}#player[open]{display:grid;place-items:center;opacity:1}@starting-style{#player[open]{opacity:0}}
-#player iframe{display:block;border:0;width:min(100vw,177.78dvh);aspect-ratio:16/9}#player.tall iframe{width:min(100vw,56.25dvh);aspect-ratio:9/16}#player video{display:block;width:100vw;height:100dvh;object-fit:contain;outline:0}#player.insta iframe{width:min(420px,100vw);height:min(860px,calc(100dvh - 24px));aspect-ratio:auto;border-radius:14px;background:#fff}#player .round{position:fixed;z-index:1;top:calc(16px + env(safe-area-inset-top,0px));right:16px}
-@media(max-width:760px){#player.insta{place-items:end center}#player.insta iframe{width:calc(100vw - 16px);height:min(860px,calc(100dvh - 88px - env(safe-area-inset-top,0px)));margin-bottom:8px}#films{gap:9vh 0}#films h1{margin:2vh 0 -3vh}.film.tall{width:min(400px,100%)}.screen,.screen button{border-radius:14px}.credit{margin-top:16px;gap:14px}.uses,.use{width:100%}.use a{flex:1}#made{margin-top:12vh}#made .film{width:100%}#made .film.tall{width:calc(50% - 10px)}}
+@media(max-width:760px){#films{gap:9vh 0}#films h1{margin:2vh 0 -3vh}.film.tall{width:min(400px,100%)}.screen,.screen button{border-radius:14px}.credit{margin-top:16px;gap:14px}.uses,.use{width:100%}.use a{flex:1}#made{margin-top:12vh}#made .film{width:100%}#made .film.tall{width:calc(50% - 10px)}}
 
 #foot{position:relative;text-align:center;padding:0 20px calc(44px + env(safe-area-inset-bottom,0px));font-size:14px;color:var(--mute);transition:opacity .4s}#foot a{padding:12px}#foot a:hover{color:#fff}.out #foot{opacity:0}
 
@@ -225,7 +223,6 @@ main{transition:opacity .4s}.quick .rv{transition-duration:.6s,.75s,.4s,.4s}.out
 <label class="trap" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>
 <div class="foot"><p class="note" role="status"></p><button class="pay" aria-label="Send it to me" title="Send it to me"></button></div>
 </form><div class="done" role="status"><i></i><p></p><small></small></div></dialog>
-<dialog id="player" aria-label="Film"><button class="round" aria-label="Close" title="Close"></button></dialog>
 <a class="round" id="manage" href="/admin" aria-label="Edit in admin" title="Edit in admin" hidden></a>
 <div id="toast" role="alert"></div>
 <script>
@@ -354,24 +351,29 @@ let films=[],now=null,dwell,spot=0,came='/';
 const tube=(f,big)=>{const i=el('iframe'),q={autoplay:1,playsinline:1,rel:0,enablejsapi:1,origin:location.origin,...(big?{}:{mute:1,controls:0,loop:1,playlist:f.yt,disablekb:1,fs:0,iv_load_policy:3})};
  i.src=`https://www.youtube-nocookie.com/embed/${f.yt}?${new URLSearchParams(q)}`;i.allow='autoplay; encrypted-media; fullscreen; picture-in-picture';i.referrerPolicy='strict-origin-when-cross-origin';i.title=f.title;if(!big){i.tabIndex=-1;i.setAttribute('aria-hidden','true');i.onload=()=>i.contentWindow?.postMessage('{"event":"listening","id":1,"channel":"widget"}','*')}return i};
 /* a film you uploaded: no logos, and it is only downloaded once it is in view */
-const clip=(f,big)=>{const v=el('video');Object.assign(v,{playsInline:true,autoplay:true,poster:big?f.poster:'',src:f.clip});if(big)v.controls=true;else{v.muted=v.loop=true;v.tabIndex=-1;v.setAttribute('aria-hidden','true');v.onplaying=()=>v.closest('.screen')?.classList.add('live')}v.play().catch(()=>{});return v};
+const clip=(f,big)=>{const v=el('video');Object.assign(v,{playsInline:true,autoplay:true,muted:!big,src:f.clip,onplaying:()=>v.closest('.screen')?.classList.add('live')});if(!big){v.loop=true;v.tabIndex=-1;v.setAttribute('aria-hidden','true');v.play().catch(()=>{})}return v};
 const gone=v=>{if(!v)return;if(v.tagName==='VIDEO'){v.pause();v.removeAttribute('src');v.load()}v.remove()};
-const reelBox=f=>{const i=el('iframe');i.src=`https://www.instagram.com/${f.ig}/embed/`;i.allow='autoplay; encrypted-media; fullscreen; picture-in-picture; clipboard-write';i.title=f.title;return i};
 const sized=(x,f)=>{if(f.ratio)x.style.setProperty('--r',f.ratio);return x};
-function screen(f){const s=el('div','screen'),i=el('img'),b=iconBtn('','play','Play '+f.title);i.src=f.poster;i.alt='';i.loading='lazy';b.onclick=()=>watch(f);s.append(i,b);return s}
+function screen(f){const s=el('div','screen'),i=el('img'),b=iconBtn('','play','Play '+f.title);i.src=f.poster;i.alt='';i.loading='lazy';b.onclick=()=>watch(f,s);s.append(i,b);return s}
 /* the poster stays until YouTube says the film is really playing, so nobody sees a loading box */
 addEventListener('message',e=>{if(!/^https:\/\/www\.youtube(-nocookie)?\.com$/.test(e.origin)||!now)return;const s=now.screen,i=s.querySelector('iframe');if(!i||e.source!==i.contentWindow)return;
- let d;try{d=JSON.parse(e.data)}catch{return}const st=d.event==='onStateChange'?d.info:d.info?.playerState;if(st===1&&!s.going){s.going=true;setTimeout(()=>i.isConnected&&s.classList.add('live'),900)}});
-function still(){clearTimeout(dwell);if(!now)return;const s=now.screen;now=null;s.going=false;s.classList.remove('live');const i=s.querySelector('iframe,video');if(i){if(i.pause)i.onplaying=null;setTimeout(()=>gone(i),700)}}
-function near(){const all=$('page').querySelectorAll('#films .film');if(!all.length||$('player').open)return;
+ let d;try{d=JSON.parse(e.data)}catch{return}const st=d.event==='onStateChange'?d.info:d.info?.playerState;if(st===0&&s.classList.contains('on')){still();near();return}if(st===1&&!s.going){s.going=true;setTimeout(()=>i.isConnected&&s.classList.add('live'),900)}});
+function still(){clearTimeout(dwell);if(!now)return;const s=now.screen;now=null;const loud=s.classList.contains('on');s.going=false;s.classList.remove('live','on');const i=s.querySelector('iframe,video');if(i){if(i.pause){i.onplaying=i.onended=null;i.controls=false;i.pause()}if(loud&&!i.pause)gone(i);else setTimeout(()=>gone(i),700)}}
+/* one that is playing with sound keeps going until it is mostly scrolled away */
+function near(){if(now?.screen.classList.contains('on')){const r=now.screen.getBoundingClientRect(),seen=Math.min(r.bottom,innerHeight)-Math.max(r.top,0);if(seen>Math.min(r.height,innerHeight)*.3)return;still()}
+ const all=$('page').querySelectorAll('#films .film');if(!all.length)return;
  let best,far=innerHeight*.42;for(const x of all){const r=x.screen.getBoundingClientRect(),d=Math.hypot(r.top+r.height/2-innerHeight/2,(r.left+r.width/2-innerWidth/2)*.2);if(d<far){far=d;best=x}}
  if(best===now)return;still();if(!best)return;now=best;glow(pic(best.film.poster));
- if(!calm&&!navigator.connection?.saveData&&(best.film.clip||best.film.yt))dwell=setTimeout(()=>{if(now===best&&best.isConnected){gone(best.screen.querySelector('iframe,video'));best.screen.querySelector('img').after(best.film.clip?clip(best.film):tube(best.film))}},650)}
+ if(!calm&&!navigator.connection?.saveData)dwell=setTimeout(()=>{if(now===best&&best.isConnected){gone(best.screen.querySelector('iframe,video'));best.screen.querySelector('img').after(best.film.clip?clip(best.film):tube(best.film))}},650)}
 addEventListener('scroll',()=>requestAnimationFrame(near),{passive:true});addEventListener('resize',()=>requestAnimationFrame(near));
-document.addEventListener('visibilitychange',()=>document.hidden?still():near());
-function watch(f){still();const d=$('player');d.classList.toggle('tall',f.tall);gone(d.querySelector('iframe,video'));d.classList.toggle('insta',!f.clip&&!f.yt);d.append(f.clip?clip(f,true):f.yt?tube(f,true):reelBox(f));document.body.style.overflow='hidden';d.showModal()}
-$('player').onclose=()=>{gone($('player').querySelector('iframe,video'));document.body.style.overflow='';near()};
-$('player').onclick=e=>{if(e.target===$('player'))$('player').close()};$('player').firstElementChild.append(icon('x'));$('player').firstElementChild.onclick=()=>$('player').close();
+document.addEventListener('visibilitychange',()=>document.hidden?now?.screen.classList.contains('on')||still():near());
+/* a click plays it from the start with sound, right in its box */
+function watch(f,s){
+ const x=s.closest('.film');let v=now===x&&f.clip?s.querySelector('video'):null;
+ if(now!==x)still();clearTimeout(dwell);now=x;if(!v){s.querySelectorAll('iframe,video').forEach(gone);v=f.clip?clip(f,true):tube(f,true);s.querySelector('img').after(v)}
+ s.classList.add('on');if($('films'))glow(pic(f.poster));
+ if(!f.clip){s.classList.add('live');return}
+ v.muted=v.loop=false;v.volume=1;v.controls=true;v.tabIndex=0;v.removeAttribute('aria-hidden');if(v.currentTime)v.currentTime=0;v.onended=()=>{still();near()};v.play().catch(()=>s.classList.add('live'));v.focus({preventScroll:true})}
 /* one preset under a film: opens its page, or goes straight in the bag */
 function use(p){const u=el('div','use'),a=el('a'),t=el('span');let i;a.href='/?p='+p.id;if(p.covers[0]){i=el('img');i.src=p.covers[0];i.alt='';a.append(i)}
  t.append(el('b','',p.title),el('span','',cost(p)));a.append(t);a.onclick=e=>{if(e.ctrlKey||e.metaKey||e.shiftKey)return;e.preventDefault();go(a.href)};
@@ -379,10 +381,9 @@ function use(p){const u=el('div','use'),a=el('a'),t=el('span');let i;a.href='/?p
  if(p.free)b.onclick=()=>gift(p);else{b.dataset.add=p.id;b.onclick=async()=>{if(cart.some(c=>c.id===p.id)){toggle(true);return}cart.push({id:p.id,title:p.title,price:p.price,cover:p.covers[0]});b.replaceChildren(icon('check'));await fly(i);keep()}}
  u.append(a,b);return u}
 function filmsPage(){const s=el('section');s.id='films';s.append(el('h1','','Films'));
- for(const f of films){const x=el('article','film rv'+(f.tall?' tall':'')),c=el('div','credit'),u=el('div','uses'),list=f.products.map(id=>all.find(p=>p.id===id)).filter(Boolean);x.film=f;sized(x,f);x.screen=screen(f);u.append(...list.map(use));c.append(el('h2','',f.title));
-  if(f.ig){const a=el('a','round');a.href='https://www.instagram.com/'+f.ig+'/';a.target='_blank';a.rel='noopener';a.title='See it on Instagram';a.setAttribute('aria-label','See '+f.title+' on Instagram');a.append(logo('instagram'));u.append(a)}if(u.children.length)c.append(u);x.append(x.screen,c);s.append(x)}return s}
+ for(const f of films){const x=el('article','film rv'+(f.tall?' tall':'')),c=el('div','credit'),u=el('div','uses'),list=f.products.map(id=>all.find(p=>p.id===id)).filter(Boolean);x.film=f;sized(x,f);x.screen=screen(f);u.append(...list.map(use));c.append(el('h2','',f.title));if(list.length)c.append(u);x.append(x.screen,c);s.append(x)}return s}
 function made(id){const list=films.filter(f=>f.products.includes(id));if(!list.length)return '';const s=el('section'),row=el('div');s.id='made';
- for(const f of list.slice(0,8)){const x=el('article','film rv'+(f.tall?' tall':''));sized(x,f).append(screen(f),el('b','',f.title));row.append(x)}s.append(el('h2','rv','Films made with it'),row);return s}
+ for(const f of list.slice(0,8)){const x=el('article','film rv'+(f.tall?' tall':''));x.film=f;x.screen=screen(f);sized(x,f).append(x.screen,el('b','',f.title));row.append(x)}s.append(el('h2','rv','Films made with it'),row);return s}
 
 /* reviews from buyers, newest first, six at a time */
 const stars=n=>{const s=el('span','stars'),top=el('span');s.setAttribute('role','img');s.setAttribute('aria-label',n+' out of 5 stars');s.style.setProperty('--n',n);for(const x of [s,top])for(let i=0;i<5;i++)x.append(icon('star'));s.append(top);return s};
@@ -422,7 +423,7 @@ function product(p){
 
 /* fade to black, swap the page, fade back in */
 async function render(first){
- const me=++turn,reel=location.pathname==='/films',id=!reel&&new URLSearchParams(location.search).get('p');still();
+ still();const me=++turn,reel=location.pathname==='/films',id=!reel&&new URLSearchParams(location.search).get('p');
  const load=id?get('/api/products/'+encodeURIComponent(id)).catch(()=>null):null;
  if(!first){document.body.classList.add('out','quick');await wait(410)}
  const p=await load;if(p?.covers[0])await Promise.race([freeze(p.covers[0]),wait(1500)]);if(me!==turn)return;
@@ -471,7 +472,7 @@ $('write').onsubmit=async e=>{e.preventDefault();const f=e.target,b=$('send'),sa
   if(!r.ok||!d.ok)throw Error(d.error||'Your message could not be sent. Try again in a minute.');
   $('contact').querySelector('.done p').textContent="Sent. I'll reply to "+f.elements.email.value.trim();$('contact').classList.add('sent');f.reset();b.disabled=false;$('contact').querySelector('.shut').focus()}
  catch(x){say(x instanceof TypeError?'You seem to be offline. Try again.':x.message);b.disabled=false}};
-onpopstate=()=>{if($('player').open)$('player').close();render()};
+onpopstate=()=>render();
 $('brand').onclick=e=>{e.preventDefault();if(!$('home').hidden){scrollTo({top:0,behavior:calm?'instant':'smooth'});return}last='';go('/')};
 $('open').onclick=()=>toggle(true);$('close').onclick=$('veil').onclick=()=>toggle(false);
 $('pay').onclick=()=>checkout(cart.map(c=>c.id),$('pay'));
