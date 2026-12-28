@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Michaelfilms admin</title>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#000;--panel:#0c0c0e;--line:#222226;--text:#f2f2f3;--mute:#8e8e96;color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.55 Geist,system-ui,sans-serif}
+input,textarea,button{font:inherit;color:inherit}
+header,main{max-width:1080px;margin:auto;padding:18px 24px}
+header{display:flex;gap:24px;align-items:center;flex-wrap:wrap}
+header b{margin-right:auto;font-size:17px;font-weight:600;letter-spacing:-.02em}
+a{color:var(--mute);text-decoration:none}a:hover,a[aria-current]{color:var(--text)}
+h1{font-size:clamp(32px,6vw,56px);line-height:1.05;letter-spacing:-.045em;font-weight:600;margin:32px 0 10px}
+h2{font-size:17px;margin:56px 0 16px;font-weight:500}
+.sub{color:var(--mute);margin:0 0 28px}
+.wipe{position:relative;aspect-ratio:21/9;min-height:220px;border-radius:16px;overflow:hidden;--x:50%}
+.scene{position:absolute;inset:0;background:radial-gradient(circle at 68% 52%,#ffd9a0 0 5%,#ff8a4c66 12%,transparent 30%),linear-gradient(#0b2a45,#2f6172 45%,#e9905a 68%,#3a2420)}
+.scene::before,.scene::after{content:"";position:absolute;inset:45% 0 0;background:#10262d;clip-path:polygon(0 55%,18% 15%,34% 48%,52% 8%,71% 52%,86% 28%,100% 45%,100% 100%,0 100%)}
+.scene::after{inset:68% 0 0;background:#05090b}
+.flat{filter:saturate(.25) contrast(.7) brightness(1.25);clip-path:inset(0 calc(100% - var(--x)) 0 0)}
+.wipe i{position:absolute;top:0;bottom:0;left:var(--x);width:1px;background:#fff}
+.wipe span{position:absolute;bottom:12px;font-size:13px;background:#000a;padding:3px 10px;border-radius:99px}
+.wipe input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:ew-resize;margin:0}
+.wipe:focus-within{outline:2px solid #fff}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:28px 20px}
+.thumb{width:100%;aspect-ratio:16/10;border-radius:12px;object-fit:cover;background:linear-gradient(135deg,#1d4a5c,#d97f4e);display:block}
+article:nth-child(2) .thumb:not(img){background:linear-gradient(135deg,#241a3d,#4f8f8a)}
+article:nth-child(3) .thumb:not(img){background:linear-gradient(135deg,#2b2b2e,#a7a29a)}
+.row{display:flex;justify-content:space-between;gap:12px;margin-top:12px;font-weight:500}
+small{color:var(--mute);font-size:13px;font-weight:400}
+form{max-width:640px;margin:auto}form h1{font-size:34px}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px;margin-top:16px}
+label{display:block;font-weight:500;margin-bottom:16px}label:last-child{margin:0}
+.box input:not([type=radio]):not([type=file]),textarea{display:block;width:100%;margin-top:8px;background:#000;border:1px solid var(--line);border-radius:9px;padding:11px 12px}
+.drop{display:block;position:relative;margin-top:8px;border:1px dashed #3a3a41;border-radius:10px;padding:30px 16px;text-align:center;font-weight:400;color:var(--mute)}
+.drop:hover,.drop:focus-within{border-color:#fff;color:var(--text)}
+.drop input{position:absolute;inset:0;width:100%;opacity:0;cursor:pointer}
+.vis label{display:flex;gap:10px;font-weight:400}
+button{border:0;border-radius:9px;background:var(--text);color:#000;font-weight:500;padding:12px 20px;cursor:pointer}
+form>button{width:100%;margin-top:20px}
+.del{background:none;color:var(--mute);border:1px solid var(--line);padding:5px 12px;margin-top:8px}
+#msg{color:#ff8a80}
+</style></head><body>
+</head><body>
+<header><b>Michaelfilms admin</b><a href="/">View store</a></header><main>
+<form id="form">
+<h1>Add new digital product</h1>
+<div class="box"><label>Product files<span class="drop"><span data-for="files">Drop files or click to upload, max 5 GB</span><input type="file" name="files" id="files" required multiple></span></label></div>
+<div class="box"><label>Title<input name="title" id="title" required></label><label>Price (USD)<input name="price" id="price" type="number" min="0.5" step="0.01" required></label></div>
+<div class="box"><label>Cover<span class="drop"><span data-for="covers">Up to 9 images, at least 1000 px wide</span><input type="file" name="covers" id="covers" accept="image/*" multiple></span></label><label>Preview video link<input name="video" id="video" type="url"></label></div>
+<div class="box"><label>Description<textarea name="desc" id="desc" rows="6"></textarea></label></div>
+<div class="box vis"><label><input type="radio" name="vis" value="Visible" checked>Visible to everyone</label><label><input type="radio" name="vis" value="Invisible">Invisible to all but you</label><label><input type="radio" name="vis" value="Unlisted">Unlisted, direct link only</label></div>
+<button>Add product</button><p id="msg" role="alert"></p>
+</form>
+<form as="div" onsubmit="return false"><h2>Your products</h2><div id="mine"></div></form>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const hints={};
+for(const id of ['files','covers']){const s=document.querySelector(`[data-for=${id}]`);hints[id]=s.textContent;$(id).onchange=e=>s.textContent=[...e.target.files].map(f=>f.name).join(', ')||hints[id]}
+async function load(){
+ const list=await (await fetch('/admin/api/products')).json();
+ $('mine').replaceChildren(...list.map(p=>{const d=document.createElement('div'),a=document.createElement('a'),b=document.createElement('button');
+  d.className='row';a.href='/?p='+p.id;a.textContent=`${p.title}, $${p.price}, ${p.vis}`;b.className='del';b.textContent='Delete';
+  b.onclick=async()=>{if(b.textContent==='Delete'){b.textContent='Confirm delete';return}await fetch('/admin/api/products/'+p.id,{method:'DELETE'});load()};
+  d.append(a,b);return d}))}
+$('form').onsubmit=async e=>{e.preventDefault();const btn=e.target.querySelector('button');btn.disabled=true;$('msg').textContent='Uploading...';
+ try{const r=await fetch('/admin/api/products',{method:'POST',body:new FormData(e.target)});if(!r.ok)throw Error((await r.json()).error);
+  e.target.reset();for(const id in hints)document.querySelector(`[data-for=${id}]`).textContent=hints[id];$('msg').textContent='';load()}
+ catch(err){$('msg').textContent=err.message}btn.disabled=false};
+load();
+</script></body></html>

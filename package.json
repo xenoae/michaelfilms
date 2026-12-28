@@ -1,0 +1,1 @@
+{"name":"michaelfilms-store","private":true,"scripts":{"start":"node --env-file=.env server.js"},"dependencies":{"express":"^5.3.0","multer":"^2.5.0","stripe":"^23.4.0"}}

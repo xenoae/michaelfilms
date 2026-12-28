@@ -1,0 +1,93 @@
+const express = require('express'), multer = require('multer'), fs = require('fs'), path = require('path'), crypto = require('crypto');
+const { STRIPE_SECRET_KEY, ADMIN_PASSWORD, BASE_URL = 'http://localhost:3000', PORT = 3000 } = process.env;
+if (!ADMIN_PASSWORD) throw new Error('Set ADMIN_PASSWORD in .env');
+const stripe = STRIPE_SECRET_KEY ? require('stripe')(STRIPE_SECRET_KEY) : null;
+const dir = p => path.join(__dirname, p);
+// on Railway the volume path is set for you; locally everything stays in this folder
+const DATA = process.env.RAILWAY_VOLUME_MOUNT_PATH || __dirname;
+const data = p => path.join(DATA, p);
+for (const d of ['files', 'uploads']) fs.mkdirSync(data(d), { recursive: true });
+
+const DB = data('products.json');
+let products = fs.existsSync(DB) ? JSON.parse(fs.readFileSync(DB)) : [];
+const save = () => { fs.writeFileSync(DB + '.tmp', JSON.stringify(products, null, 2)); fs.renameSync(DB + '.tmp', DB); };
+const find = id => products.find(p => p.id === id && !p.deleted);
+const view = ({ files, ...p }) => p;
+
+const IMG = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp' };
+const upload = multer({
+  storage: multer.diskStorage({
+    destination: (req, f, cb) => cb(null, data(f.fieldname === 'covers' ? 'uploads' : 'files')),
+    filename: (req, f, cb) => cb(null, crypto.randomUUID() + (f.fieldname === 'covers' ? IMG[f.mimetype] : ''))
+  }),
+  fileFilter: (req, f, cb) => cb(null, f.fieldname !== 'covers' || f.mimetype in IMG),
+  limits: { fileSize: 5 * 1024 ** 3 }
+}).fields([{ name: 'files', maxCount: 20 }, { name: 'covers', maxCount: 9 }]);
+
+const app = express();
+const hash = s => crypto.createHash('sha256').update(s).digest();
+app.use('/admin', (req, res, next) => {
+  const pass = Buffer.from((req.headers.authorization || '').split(' ')[1] || '', 'base64').toString().split(':').slice(1).join(':');
+  if (!crypto.timingSafeEqual(hash(pass), hash(ADMIN_PASSWORD)))
+    return res.set('WWW-Authenticate', 'Basic realm="admin"').status(401).send('Login required');
+  const o = req.headers.origin;
+  if (o && new URL(o).host !== req.headers.host) return res.sendStatus(403);
+  next();
+});
+app.get('/admin', (req, res) => res.sendFile(dir('admin.html')));
+app.get('/admin/api/products', (req, res) => res.json(products.filter(p => !p.deleted).map(view)));
+app.post('/admin/api/products', upload, (req, res) => {
+  const { title, price, desc = '', video = '', vis } = req.body;
+  const files = req.files?.files || [];
+  if (!title || !(Number(price) >= 0.5) || !files.length) return res.status(400).json({ error: 'Title, a file and a price of at least $0.50 are required.' });
+  products.push({
+    id: crypto.randomUUID(), title, price: Number(price).toFixed(2), desc, video,
+    vis: ['Visible', 'Invisible', 'Unlisted'].includes(vis) ? vis : 'Invisible',
+    covers: (req.files.covers || []).map(f => '/uploads/' + f.filename),
+    files: files.map(f => ({ stored: f.filename, name: Buffer.from(f.originalname, 'latin1').toString() }))
+  });
+  save(); res.json({ ok: true });
+});
+// soft delete, so past buyers keep their downloads
+app.delete('/admin/api/products/:id', (req, res) => { const p = find(req.params.id); if (p) { p.deleted = true; save(); } res.json({ ok: true }); });
+
+app.get('/api/products', (req, res) => res.json(products.filter(p => !p.deleted && p.vis === 'Visible').map(view)));
+app.get('/api/products/:id', (req, res) => { const p = find(req.params.id); p && p.vis !== 'Invisible' ? res.json(view(p)) : res.status(404).json({}); });
+
+app.post('/api/checkout/:id', async (req, res) => {
+  const p = find(req.params.id);
+  if (!p || p.vis === 'Invisible') return res.status(404).json({ error: 'Not available' });
+  if (!stripe) return res.status(503).json({ error: 'Payments not set up yet' });
+  const s = await stripe.checkout.sessions.create({
+    mode: 'payment',
+    line_items: [{ quantity: 1, price_data: { currency: 'usd', unit_amount: Math.round(p.price * 100), product_data: { name: p.title } } }],
+    metadata: { product: p.id },
+    allow_promotion_codes: true,
+    success_url: `${BASE_URL}/success?session_id={CHECKOUT_SESSION_ID}`,
+    cancel_url: `${BASE_URL}/?p=${p.id}`
+  });
+  res.json({ url: s.url });
+});
+
+async function purchased(id) {
+  if (!stripe) return null;
+  try {
+    const s = await stripe.checkout.sessions.retrieve(id);
+    return s.status === 'complete' && s.payment_status !== 'unpaid' ? products.find(p => p.id === s.metadata.product) : null;
+  } catch { return null; }
+}
+app.get('/success', async (req, res) => {
+  const id = String(req.query.session_id || ''), p = await purchased(id);
+  if (!p) return res.status(403).send('Payment not found.');
+  const links = p.files.map((f, i) => `<p><a style="color:#fff" href="/download/${encodeURIComponent(id)}/${i}">Download ${f.name.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`)}</a></p>`).join('');
+  res.send(`<!doctype html><meta name="viewport" content="width=device-width"><body style="background:#000;color:#fff;font-family:Geist,system-ui;padding:40px"><h1>Thanks for your order</h1><p>Bookmark this page to download again.</p>${links}`);
+});
+app.get('/download/:session/:i', async (req, res) => {
+  const p = await purchased(req.params.session), f = p?.files[req.params.i];
+  f ? res.download(data('files/' + f.stored), f.name) : res.sendStatus(403);
+});
+
+app.use('/uploads', express.static(data('uploads')));
+app.get(['/', '/index.html'], (req, res) => res.sendFile(dir('index.html')));
+app.use((err, req, res, next) => { console.error(err); res.status(500).json({ error: 'Something went wrong. Try again.' }); });
+app.listen(PORT, () => console.log('http://localhost:' + PORT));
