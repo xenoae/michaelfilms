@@ -40,6 +40,18 @@ button{border:0;border-radius:9px;background:var(--text);color:#000;font-weight:
 form>button{width:100%;margin-top:20px}
 .del{background:none;color:var(--mute);border:1px solid var(--line);padding:5px 12px;margin-top:8px}
 #msg{color:#ff8a80}
+img.thumb{aspect-ratio:auto;height:auto;background:none}
+.product{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:64px;align-items:start;padding-top:24px}
+@media(max-width:760px){.product{grid-template-columns:1fr;gap:24px}}
+.cover{display:block;width:100%;height:auto}
+.strip{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.strip img{height:72px;width:auto;cursor:pointer}
+.info h1{font-size:19px;letter-spacing:0;font-weight:500;margin:0 0 14px;text-transform:uppercase}
+.badge{display:inline-block;background:#2a8060;border-radius:99px;padding:4px 14px;font-size:14px}
+.was{display:block;margin-top:8px;font-size:12px;color:var(--mute)}
+.price{font-size:24px;font-weight:500;margin:4px 0 18px}
+.buy{width:100%;padding:17px;background:#000;color:#fff;border:1px solid #fff;border-radius:4px}.buy:hover{background:#fff;color:#000}
+.desc{white-space:pre-wrap;text-transform:uppercase;font-size:13px;margin:28px 0}
+.info a{color:#fff}.share{display:flex;gap:18px;margin-top:24px}
 </style></head><body>
 </head><body>
 <header><b><a href="/" style="color:inherit">Michaelfilms</a></b><a href="/">Store</a></header>
@@ -53,17 +65,26 @@ const $=id=>document.getElementById(id);
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x)e.textContent=x;return e};
 const id=new URLSearchParams(location.search).get('p');
 async function buy(p,b){b.disabled=true;const r=await fetch('/api/checkout/'+p.id,{method:'POST'});const d=await r.json();if(d.url)location=d.url;else{b.disabled=false;b.textContent=d.error}}
-function card(p,full){
- const a=el('article'),img=el(p.covers[0]?'img':'div','thumb'),row=el('div','row'),link=el('a','',p.title);
- if(p.covers[0])img.src=p.covers[0];link.href='/?p='+p.id;link.style.color='inherit';
- row.append(link,el('span','','$'+p.price));a.append(img,row);
- if(full){
-  for(const src of p.covers.slice(1)){const i=el('img','thumb');i.src=src;i.style.marginTop='12px';a.append(i)}
-  const d=el('p','sub',p.desc);d.style.whiteSpace='pre-wrap';a.append(d);
-  if(/^https?:\/\//.test(p.video)){const v=el('a','','Watch preview');v.href=p.video;v.target='_blank';v.rel='noopener';a.append(v,el('br'))}
-  const b=el('button','','Buy now');b.style.marginTop='16px';b.onclick=()=>buy(p,b);a.append(b)}
- return a}
+function card(p){
+ const a=el('a'),img=el(p.covers[0]?'img':'div','thumb'),row=el('div','row');
+ a.href='/?p='+p.id;a.style.color='inherit';if(p.covers[0]){img.src=p.covers[0];img.alt=p.title}
+ row.append(el('span','',p.title),el('span','','$'+p.price));a.append(img,row);return a}
+function product(p){
+ const a=el('article','product'),left=el('div'),info=el('div','info');
+ if(p.covers.length){const main=el('img','cover');main.src=p.covers[0];main.alt=p.title;left.append(main);
+  if(p.covers.length>1){const s=el('div','strip');for(const src of p.covers){const i=el('img');i.src=src;i.alt='';i.onclick=()=>main.src=src;s.append(i)}left.append(s)}}
+ info.append(el('h1','',p.title));
+ if(p.was){info.append(el('span','badge','On Sale'));const w=el('span','was');w.append(el('s','','$'+p.was),` (${Math.round((1-p.price/p.was)*100)}% OFF)`);info.append(w)}
+ const b=el('button','buy','Buy Now');b.onclick=()=>buy(p,b);
+ const d=el('div','desc');
+ p.desc.replace(/\r/g,'').replace(/\n{3,}/g,'\n\n').split(/\*\*(.+?)\*\*/s).forEach((t,i)=>d.append(i%2?el('b','',t):t));
+ info.append(el('div','price','$'+p.price),b,d);
+ if(/^https?:\/\//.test(p.video)){const v=el('a','','Watch preview');v.href=p.video;v.target='_blank';v.rel='noopener';info.append(v)}
+ info.append(el('p','','You will get the following files:'),el('small','',p.files.map(f=>`${f.ext} (${f.size<1e6?Math.ceil(f.size/1e3)+'KB':Math.round(f.size/1e6)+'MB'})`).join(', ')));
+ const sh=el('div','share'),u=encodeURIComponent(location.href);sh.append('Share:');
+ for(const [n,h] of [['Facebook','https://www.facebook.com/sharer/sharer.php?u='],['X','https://twitter.com/intent/tweet?url='],['Pinterest','https://pinterest.com/pin/create/button/?url=']]){const l=el('a','',n);l.href=h+u;l.target='_blank';l.rel='noopener';sh.append(l)}
+ info.append(sh);a.append(left,info);return a}
 fetch(id?'/api/products/'+encodeURIComponent(id):'/api/products').then(r=>r.json()).then(d=>{
- if(id){$('hero').hidden=$('heading').hidden=true;$('grid').style.display='block';$('grid').style.maxWidth='720px';$('grid').append(d.id?card(d,true):el('p','sub','That product is not available.'))}
+ if(id){$('hero').hidden=$('heading').hidden=true;$('grid').style.display='block';$('grid').append(d.id?product(d):el('p','sub','That product is not available.'))}
  else $('grid').append(...(d.length?d.map(p=>card(p)):[el('p','sub','New presets are on the way.')]))});
 </script></body></html>
