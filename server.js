@@ -53,12 +53,19 @@ const filesOf = req => (req.files?.files || []).map(f => ({ stored: f.filename, 
 const app = express();
 app.set('trust proxy', 1); // Railway sits in front, so this gives each visitor's own address
 const hash = s => crypto.createHash('sha256').update(s).digest();
+// a signed cookie, set after the admin password is accepted. It only decides whether the store shows the edit button, it never lets anyone in
+const badge = until => until + '.' + crypto.createHmac('sha256', ADMIN_PASSWORD).update('owner' + until).digest('hex');
+const isAdmin = req => {
+  const v = /(?:^|; )owner=(\d+\.[0-9a-f]{64})(?:;|$)/.exec(req.headers.cookie || '')?.[1], until = Number(v?.split('.')[0]);
+  return !!v && until > Date.now() && crypto.timingSafeEqual(Buffer.from(v), Buffer.from(badge(until)));
+};
 app.use('/admin', (req, res, next) => {
   const pass = Buffer.from((req.headers.authorization || '').split(' ')[1] || '', 'base64').toString().split(':').slice(1).join(':');
   if (!crypto.timingSafeEqual(hash(pass), hash(ADMIN_PASSWORD)))
     return res.set('WWW-Authenticate', 'Basic realm="admin"').status(401).send('Login required');
   const o = req.headers.origin;
   if (o && new URL(o).host !== req.headers.host) return res.sendStatus(403);
+  if (!isAdmin(req)) res.cookie('owner', badge(Date.now() + 30 * 864e5), { maxAge: 30 * 864e5, httpOnly: true, sameSite: 'lax', secure: req.secure });
   next();
 });
 app.get('/admin', (req, res) => res.sendFile(dir('admin.html')));
@@ -137,7 +144,7 @@ if (fs.existsSync(DB) && fs.existsSync(SET)) {
   for (const d of ['uploads', 'files']) for (const n of fs.readdirSync(data(d)))
     if (/^[0-9a-f]{8}-[0-9a-f-]{27}(\.\w+)?$/.test(n) && !now.has(`/${d}/${n}`) && Date.now() - fs.statSync(data(`${d}/${n}`)).mtimeMs > 36e5) drop(`/${d}/${n}`);
 }
-app.get('/api/settings', (req, res) => res.json({ ...settings, contact: !!(RESEND_API_KEY && CONTACT_EMAIL) }));
+app.get('/api/settings', (req, res) => res.set('Cache-Control', 'private, no-store').json({ ...settings, contact: !!(RESEND_API_KEY && CONTACT_EMAIL), admin: isAdmin(req) }));
 
 // contact form: emails you, with the visitor as the reply address
 const sent = new Map(); let today = '', count = 0;
