@@ -55,6 +55,7 @@ input[type=file]{display:block;width:100%;margin-top:6px;border:1px dashed #3a3a
 <div class="box"><label>Stills <small>up to 20, they drift past under the opening and are never cropped</small><input type="file" id="stills" accept="image/jpeg,image/png,image/webp" multiple></label><div class="thumbs" id="p-stills"></div></div>
 <div class="box"><label>Store name<input name="brand"></label><label>Headline<input name="headline"></label><label>Subheading<input name="sub"></label><label>Products title<input name="heading"></label></div>
 <div class="box"><p class="mute">The before and after slider shows once both images are set. Use two shots the same size.</p>
+<label>Text above the slider <small>leave empty to hide it</small><input name="wipe_text"></label>
 <label>Before image<input type="file" name="before" accept="image/jpeg,image/png,image/webp"></label><div class="thumbs" id="p-before"></div><label><input type="checkbox" name="remove_before"> Remove before image</label>
 <label>After image<input type="file" name="after" accept="image/jpeg,image/png,image/webp"></label><div class="thumbs" id="p-after"></div><label><input type="checkbox" name="remove_after"> Remove after image</label></div>
 <div class="box"><label>About me<textarea name="about" rows="10"></textarea></label><label>About photo<input type="file" name="photo" accept="image/jpeg,image/png,image/webp"></label><div class="thumbs" id="p-photo"></div></div>
@@ -94,7 +95,7 @@ async function route(){
  $('products').hidden=view!=='products';$('product').hidden=view!=='new'&&view!=='edit';$('home').hidden=view!=='home';
  document.querySelectorAll('nav a').forEach(a=>a.hash==='#'+(view==='home'?'home':'products')?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
  if(view==='home'){const s=await (await fetch('/api/settings')).json(),f=$('home');f.reset();
-  for(const k of ['brand','headline','sub','heading','about','instagram','tiktok','youtube','spotify','gear','glow_mode','product_glow','name_mode','color1','color2','color3'])f.elements[k].value=s[k];
+  for(const k of ['brand','headline','sub','heading','wipe_text','about','instagram','tiktok','youtube','spotify','gear','glow_mode','product_glow','name_mode','color1','color2','color3'])f.elements[k].value=s[k];
   pics('p-before',[s.before]);pics('p-after',[s.after]);pics('p-hero',[s.hero]);pics('p-photo',[s.photo]);pics('p-glow_image',[s.glow_image]);pics('p-name_image',[s.name_image]);looks();kept=s.stills;fresh=[];drawStills();return}
  list=await (await fetch('/admin/api/products')).json();
  if(view==='new'||view==='edit'){const f=$('product');f.reset();editing=list.find(p=>p.id===id)||null;

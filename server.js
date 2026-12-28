@@ -66,7 +66,7 @@ app.put('/admin/api/products/:id', upload, (req, res) => {
 });
 
 const SET = data('settings.json');
-let settings = { brand: 'Michaelfilms', headline: '', sub: '', heading: '', before: '', after: '', hero: '', stills: [], photo: '/about.jpg',
+let settings = { brand: 'Michaelfilms', headline: '', sub: '', heading: '', before: '', after: '', hero: '', stills: [], photo: '/about.jpg', wipe_text: 'With Michaelfilms color',
   glow_mode: 'colors', product_glow: 'cover', name_mode: 'cover', glow_image: '', name_image: '', color1: '#7f9ca3', color2: '#2f5e3a', color3: '#1f4257',
   about: `I'm Michael, a photographer and filmmaker living in Pennsylvania.
 
@@ -87,7 +87,7 @@ if (fs.existsSync(SET)) {
 }
 app.get('/api/settings', (req, res) => res.json(settings));
 app.put('/admin/api/settings', upload, (req, res) => {
-  for (const k of ['brand', 'headline', 'sub', 'heading', 'about', 'instagram', 'tiktok', 'youtube', 'spotify', 'gear']) if (typeof req.body[k] === 'string') settings[k] = req.body[k];
+  for (const k of ['brand', 'headline', 'sub', 'heading', 'wipe_text', 'about', 'instagram', 'tiktok', 'youtube', 'spotify', 'gear']) if (typeof req.body[k] === 'string') settings[k] = req.body[k];
   for (const k of ['before', 'after', 'hero', 'photo', 'glow_image', 'name_image']) {
     if (req.files?.[k]) settings[k] = '/uploads/' + req.files[k][0].filename;
     else if (req.body['remove_' + k]) settings[k] = '';

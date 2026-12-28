@@ -56,6 +56,9 @@ h1{font-weight:600;letter-spacing:-.05em;line-height:1}
 .wipe i svg{position:absolute;top:50%;left:50%;translate:-50% -50%;width:42px;height:42px;padding:9px;border-radius:50%;background:#fff;color:#000}
 .wipe input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize}
 
+#wipe_text{font-size:clamp(26px,3.6vw,46px);font-weight:600;letter-spacing:-.045em;line-height:1.1;margin:14vh auto 0;text-wrap:balance}
+#wipe_text:not([hidden])+.wipe{margin-top:32px}
+
 /* product page */
 .back{margin:8px 0 20px}
 .product{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,5fr);gap:6vw;align-items:start}
@@ -139,6 +142,7 @@ main{transition:opacity .6s}.out main,.out #glow{opacity:0;pointer-events:none}
 <div id="home" hidden>
 <section id="hero"><div class="shade"></div><h1 id="name" aria-label="Michaelfilms"><span></span></h1><button class="round" id="down" aria-label="Scroll down" title="Scroll down"></button></section>
 <div id="stills" class="rv" hidden><div></div></div>
+<h2 class="rv" id="wipe_text" hidden></h2>
 <div class="wipe rv" id="wipe" hidden><img id="after" alt="After"><img id="before" alt="Before"><i id="handle"></i><input type="range" aria-label="Compare before and after" oninput="wipe.style.setProperty('--x',this.value+'%')"></div>
 <h1 id="headline" class="rv"></h1><p id="sub" class="rv"></p><h2 id="heading" class="rv"></h2>
 <div class="stage"><div id="grid"></div></div>
@@ -321,7 +325,7 @@ onkeydown=e=>{if(e.key==='Escape')toggle(false);
  const [s,list]=await Promise.all([get('/api/settings'),get('/api/products')]);all=list;
  for(const k of ['headline','sub','heading'])$(k).textContent=s[k];
  look=s;$('brand').textContent=document.title=s.brand;
- if(s.before&&s.after){$('before').src=s.before;$('after').src=s.after;$('wipe').hidden=false}
+ if(s.before&&s.after){$('before').src=s.before;$('after').src=s.after;$('wipe').hidden=false;$('wipe_text').textContent=s.wipe_text;$('wipe_text').hidden=!s.wipe_text}
  cart=cart.filter(c=>all.some(p=>p.id===c.id)).map(c=>{const p=all.find(p=>p.id===c.id);return{id:p.id,title:p.title,price:p.price,cover:p.covers[0]}});
  keep();
  $('name').setAttribute('aria-label',s.brand);$('name').firstChild.textContent=s.brand;
