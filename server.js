@@ -67,14 +67,23 @@ app.put('/admin/api/products/:id', upload, (req, res) => {
 
 const SET = data('settings.json');
 let settings = { brand: 'Michaelfilms', headline: '', sub: '', heading: '', before: '', after: '', hero: '', stills: [], photo: '/about.jpg',
-  about: `I'm Michael, and I live in Pennsylvania.
+  about: `I'm Michael, a photographer and filmmaker living in Pennsylvania.
 
-I edited on TikTok for four years before photography. In December 2025 I picked up a Canon R50 with the kit lens, and spent that winter and spring photographing places like New York City.
+These days I shoot on a Sony A7C II, and I absolutely love it. I take it everywhere I can, for photos and for video. Quiet landscapes, busy city streets, whatever the light is doing that day.
 
-Then summer came, and I was lucky enough to go to Alaska and Hawaii. I came home from both trips with nothing but photos, and realized I wanted to film too. Showing motion, telling stories. Editing has always been my thing.`,
+Video is where most of my focus is now. A photo holds one moment, but motion lets me tell the whole story, and I like shaping that story as much as I like filming it. Editing has always been my thing. I spent four years making edits on TikTok before I owned a camera, and color is still my favorite part.
+
+I started in December 2025 with a Canon R50 and a kit lens, walking around places like New York City. Trips to Alaska and Hawaii that summer are what made me want to film.
+
+The presets here come straight out of my own edits. They're what I use on my own work, and I hope they help you find a look you love too.`,
   instagram: 'https://www.instagram.com/michaelfilmsx/', tiktok: 'https://www.tiktok.com/@prim.vfx', youtube: 'https://www.youtube.com/@michaelfilmss',
   spotify: 'https://open.spotify.com/user/e0p1bfmoz85zy7pvzzcfoj1da', gear: 'https://www.amazon.com/shop/prim.vfx' };
-if (fs.existsSync(SET)) settings = { ...settings, ...JSON.parse(fs.readFileSync(SET)) };
+if (fs.existsSync(SET)) {
+  const saved = JSON.parse(fs.readFileSync(SET));
+  // the first draft of the about text gives way to the current one; anything edited in admin is kept
+  if (/^I'm Michael, and I live in Pennsylvania\.\s+I edited on TikTok for four years before photography\.[^]*Editing has always been my thing\.\s*$/.test(saved.about || '')) delete saved.about;
+  settings = { ...settings, ...saved };
+}
 app.get('/api/settings', (req, res) => res.json(settings));
 app.put('/admin/api/settings', upload, (req, res) => {
   for (const k of ['brand', 'headline', 'sub', 'heading', 'about', 'instagram', 'tiktok', 'youtube', 'spotify', 'gear']) if (typeof req.body[k] === 'string') settings[k] = req.body[k];
