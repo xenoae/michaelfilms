@@ -46,7 +46,7 @@ form>button{width:100%;margin-top:20px}
 <form id="form">
 <h1>Add new digital product</h1>
 <div class="box"><label>Product files<span class="drop"><span data-for="files">Drop files or click to upload, max 5 GB</span><input type="file" name="files" id="files" required multiple></span></label></div>
-<div class="box"><label>Title<input name="title" id="title" required></label><label>Price (USD)<input name="price" id="price" type="number" min="0.5" step="0.01" required></label></div>
+<div class="box"><label>Title<input name="title" id="title" required></label><label>Price (USD)<input name="price" id="price" type="number" min="0.5" step="0.01" required></label><label>Original price, to show a sale (optional)<input name="was" type="number" min="0" step="0.01"></label></div>
 <div class="box"><label>Cover<span class="drop"><span data-for="covers">Up to 9 images, at least 1000 px wide</span><input type="file" name="covers" id="covers" accept="image/*" multiple></span></label><label>Preview video link<input name="video" id="video" type="url"></label></div>
 <div class="box"><label>Description<textarea name="desc" id="desc" rows="6"></textarea></label></div>
 <div class="box vis"><label><input type="radio" name="vis" value="Visible" checked>Visible to everyone</label><label><input type="radio" name="vis" value="Invisible">Invisible to all but you</label><label><input type="radio" name="vis" value="Unlisted">Unlisted, direct link only</label></div>
