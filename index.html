@@ -312,7 +312,7 @@ async function render(first){
  let main;
  if(id){last=id;$('page').append(p?product(p):el('p','muted','That product is not available.'));glow(look.product_glow==='home'?homeGlow(p?.covers[0]):pic(p?.covers[0]));main=$('page').querySelector('.cover')}
  else{
-  const n=all.findIndex(p=>p.id===last);touched=false;want=focus=n<0?Math.floor((all.length-1)/2):n;
+  const n=all.findIndex(p=>p.id===last);touched=false;want=focus=Math.max(0,n);
   $('grid').replaceChildren(...(all.length?all.map(card):[el('p','muted','New presets are on the way.')]));
   $('arrows').hidden=all.length<2;$('grid').parentElement.classList.toggle('solo',all.length<2);settle();main=cards()[want]?.querySelector('img')}
  if(main)await Promise.race([main.decode().catch(()=>{}),wait(2500)]);
@@ -337,7 +337,7 @@ onkeydown=e=>{if(e.key==='Escape')toggle(false);
  cart=cart.filter(c=>all.some(p=>p.id===c.id)).map(c=>{const p=all.find(p=>p.id===c.id);return{id:p.id,title:p.title,price:p.price,cover:p.covers[0]}});
  keep();
  $('name').setAttribute('aria-label',s.brand);$('name').firstChild.textContent=s.brand;
- const art=all[Math.floor((all.length-1)/2)]?.covers[0];
+ const art=all[0]?.covers[0];
  if(s.hero){const v=/\.(mp4|webm)$/.test(s.hero),m=el(v?'video':'img','media');if(v)Object.assign(m,{muted:true,loop:true,autoplay:!calm,playsInline:true});else m.alt='';m.src=s.hero;$('hero').prepend(m)}
  else{const soft=c=>`color-mix(in srgb,${c} 82%,#fff)`,fill={cover:art&&`url("${art}")`,image:s.name_image&&`url("${s.name_image}")`,colors:`linear-gradient(115deg,${[s.color1,s.color2,s.color3,s.color1].map(soft)})`}[s.name_mode];
   if(fill){$('name').style.setProperty('--art',fill);if(s.name_mode!=='cover')$('name').style.setProperty('--lift',1);$('name').classList.add('window')}}

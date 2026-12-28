@@ -84,6 +84,11 @@ app.post('/admin/api/products', upload, (req, res) => {
   });
   save(); res.json({ ok: true });
 });
+app.put('/admin/api/order', express.json(), (req, res) => {
+  const ids = [].concat(req.body?.ids || []), at = p => { const i = ids.indexOf(p.id); return i < 0 ? ids.length : i; };
+  products.sort((a, b) => at(a) - at(b));
+  save(); res.json({ ok: true });
+});
 app.put('/admin/api/products/:id', upload, (req, res) => {
   const p = find(req.params.id), { title, price, was, desc = '', video = '', vis } = req.body;
   if (!p) return res.status(404).json({ error: 'Product not found.' });

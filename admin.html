@@ -40,14 +40,16 @@ input[type=file]{display:block;width:100%;margin-top:6px;border:1px dashed #3a3a
 .moves{display:flex;gap:6px;align-items:center;margin-top:8px}.moves span{flex:1;font-size:12px;color:var(--mute)}
 .moves button,.tiles figure .moves button{position:static;width:30px;height:30px;padding:0;border-radius:8px;background:#1b1b1f;color:#f2f2f3}.moves button:hover:not(:disabled){background:#fff!important;color:#000!important}.moves button:disabled{opacity:.25;cursor:default}
 .file{display:flex;gap:12px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:8px;background:#000;cursor:grab}.file>span{flex:1;min-width:0;overflow-wrap:anywhere}.file .moves{margin:0}.over{outline:2px solid #fff}
+#listhint{margin:-10px 0 14px}#list .row{background:var(--panel);touch-action:pan-y;user-select:none;cursor:grab;border-radius:8px}#list .row.held{position:relative;z-index:1;background:#1d1d21;box-shadow:0 10px 30px #000;cursor:grabbing}#list .grip{background:none;color:var(--mute);padding:10px 8px;touch-action:none;cursor:grab;line-height:0}#list .grip:hover{color:#fff}#list .grip svg{width:14px;height:20px;fill:currentColor}
 .row{display:flex;gap:14px;align-items:center;padding:12px;border-bottom:1px solid var(--line)}.row:last-child{border:0}
 .row img{width:88px;height:auto;border-radius:6px}.row .grow{flex:1;min-width:0;overflow-wrap:anywhere}
 #msg{min-height:20px}#msg:not(:empty){position:fixed;z-index:9;left:50%;bottom:24px;translate:-50% 0;margin:0;background:#f2f2f3;color:#000;border-radius:99px;padding:10px 20px;font-weight:500}#sale{margin:-4px 0 0;font-size:13px}#sale:empty{display:none}
 @media(max-width:760px){body{display:block}nav{flex-direction:row;flex-wrap:wrap;border:0;padding:12px}nav b{display:none}main{padding:16px}.cols{grid-template-columns:1fr}}
+@media(max-width:760px){#list{padding:8px}#list .row{flex-wrap:wrap;gap:6px 10px;padding:12px 6px}#list .row img{width:52px}#list .row .grow{flex:1 1 calc(100% - 120px)}#list .row>a{margin-left:auto}#list .row>a,#list .row>.ghost{padding:6px 12px;font-size:13px}}
 </style></head><body>
 <nav><b>Michaelfilms</b><a href="#products">Products</a><a href="#home">Home page</a><a href="/" target="_blank">View store</a></nav>
 <main>
-<section id="products"><div class="top"><h1>Products</h1><a class="primary" href="#new">Add product</a></div><div class="box" id="list"></div></section>
+<section id="products"><div class="top"><h1>Products</h1><a class="primary" href="#new">Add product</a></div><p class="mute" id="listhint">Drag to change the order on your store. The top one shows first.</p><div class="box" id="list"></div></section>
 
 <form id="product" hidden><div class="top"><h1 id="title">Add product</h1><a href="#products">Back</a></div>
 <div class="cols"><div>
@@ -131,6 +133,25 @@ quill.root.addEventListener('paste',e=>{const c=e.clipboardData;if(!c||(c.files.
 const setDesc=h=>{quill.setContents(quill.clipboard.convert({html:h.replace(/<p><\/p>/g,'<p><br></p>')}),'silent');quill.history.clear()};
 const getDesc=()=>quill.getText().trim()||quill.root.querySelector('img,iframe')?quill.getSemanticHTML().replace(/&nbsp;|\u00a0/g,' '):'';
 
+// drag products into a new order: mouse anywhere on the row, finger on the dots, or arrow keys on the dots
+async function saveOrder(){const ids=[...$('list').querySelectorAll('.row')].map(r=>r.dataset.id);
+ if(ids.join()===list.map(p=>p.id).join())return;
+ try{const r=await fetch('/admin/api/order',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({ids})});if(!r.ok)throw 0;
+  list.sort((a,b)=>ids.indexOf(a.id)-ids.indexOf(b.id));say('Order saved.');setTimeout(()=>$('msg').textContent==='Order saved.'&&say(''),1800)}
+ catch{await route();say('The order could not be saved. Try again.')}}
+function movable(r,grip){
+ r.onpointerdown=e=>{const onGrip=grip.contains(e.target);
+  if(e.button||(!onGrip&&(e.pointerType!=='mouse'||e.target.closest('a,button'))))return;
+  e.preventDefault();grip.focus();r.setPointerCapture(e.pointerId);r.classList.add('held');let y0=e.clientY;
+  const move=e=>{let d=e.clientY-y0;const up=r.previousElementSibling,down=r.nextElementSibling;
+   // move the neighbour, not the held row: taking it out of the page would drop a finger's grip
+   if(up&&d<-up.offsetHeight/2){y0-=up.offsetHeight;r.after(up)}else if(down&&d>down.offsetHeight/2){y0+=down.offsetHeight;r.before(down)}
+   r.style.transform=`translateY(${e.clientY-y0}px)`;
+   if(e.clientY<60)scrollBy(0,-12);else if(e.clientY>innerHeight-60)scrollBy(0,12)};
+  const end=()=>{r.onpointermove=r.onpointerup=r.onpointercancel=null;r.classList.remove('held');r.style.transform='';saveOrder()};
+  r.onpointermove=move;r.onpointerup=r.onpointercancel=end};
+ grip.onkeydown=e=>{const n=e.key==='ArrowUp'?r.previousElementSibling:e.key==='ArrowDown'?r.nextElementSibling:null;if(!n)return;e.preventDefault();e.key==='ArrowUp'?n.before(r):n.after(r);grip.focus();saveOrder()}}
+
 // says what the two prices will look like before saving
 function sale(){const f=$('product').elements,n=+f.price.value,w=+f.was.value;
  $('sale').textContent=!w?'':w>n?`Shows as $${n.toFixed(2)}, was $${w.toFixed(2)}, −${Math.round((1-n/w)*100)}%`:'This has to be higher than the price above.';$('sale').style.color=w&&w<=n?'#ff8a80':'';return!w||w>n}
@@ -192,11 +213,13 @@ async function route(){
   if(editing)for(const k of ['title','price','was','vis','video'])f.elements[k].value=editing[k]||'';
   pick.covers=(editing?.covers||[]).map((src,old)=>({src,old}));pick.files=(editing?.files||[]).map((f,old)=>({...f,old}));drawPick('covers');drawPick('files');setDesc(editing?.desc||'');sale();return}
  $('list').replaceChildren(...list.map(p=>{
-  const r=el('div','row'),info=el('div','grow'),edit=el('a','','Edit'),del=el('button','ghost','Delete');
-  if(p.covers[0]){const i=el('img');i.src=p.covers[0];i.alt='';r.append(i)}
+  const r=el('div','row'),grip=el('button','grip');r.dataset.id=p.id;grip.type='button';grip.title='Drag to reorder';grip.setAttribute('aria-label','Move '+p.title+', use the up and down arrow keys');grip.innerHTML='<svg viewBox="0 0 14 20"><circle cx="4" cy="4" r="1.7"/><circle cx="10" cy="4" r="1.7"/><circle cx="4" cy="10" r="1.7"/><circle cx="10" cy="10" r="1.7"/><circle cx="4" cy="16" r="1.7"/><circle cx="10" cy="16" r="1.7"/></svg>';r.append(grip);movable(r,grip);
+  const info=el('div','grow'),edit=el('a','','Edit'),del=el('button','ghost','Delete');
+  if(p.covers[0]){const i=el('img');i.src=p.covers[0];i.alt='';i.draggable=false;r.append(i)}
   info.append(el('div','',p.title),el('div','mute',`$${p.price}${p.was?' (was $'+p.was+')':''}, ${p.vis}`));edit.href='#edit/'+p.id;
   del.onclick=async()=>{if(del.textContent==='Delete'){del.textContent='Confirm delete';return}await fetch('/admin/api/products/'+p.id,{method:'DELETE'});route()};
   r.append(info,edit,del);return r}));
+ $('listhint').hidden=list.length<2;
  if(!list.length)$('list').append(el('p','mute','No products yet.'))}
 
 function send(form,method,url,done,extra){
