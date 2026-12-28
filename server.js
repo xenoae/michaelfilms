@@ -151,10 +151,10 @@ app.post('/api/contact', express.json({ limit: '30kb' }), async (req, res) => {
   if (text.length > 5000) return res.status(400).json({ error: 'Keep the message under 5000 characters.' });
   if (!RESEND_API_KEY || !CONTACT_EMAIL) return res.status(503).json({ error: 'The contact form is not set up yet.' });
   // at most 5 an hour from one visitor and 80 a day overall, so nobody can flood the inbox
-  const now = Date.now(), day = new Date().toDateString(), mine = (sent.get(req.ip) || []).filter(t => now - t < 36e5);
+  const ip = req.get('cf-connecting-ip') || req.ip, now = Date.now(), day = new Date().toDateString(), mine = (sent.get(ip) || []).filter(t => now - t < 36e5);
   if (day !== today) { today = day; count = 0; sent.clear(); }
   if (mine.length >= 5 || count >= 80) return res.status(429).json({ error: 'Too many messages right now. Try again later.' });
-  sent.set(req.ip, [...mine, now]); count++;
+  sent.set(ip, [...mine, now]); count++;
   try {
     const r = await fetch('https://api.resend.com/emails', {
       method: 'POST', signal: AbortSignal.timeout(15000),
@@ -163,7 +163,7 @@ app.post('/api/contact', express.json({ limit: '30kb' }), async (req, res) => {
     });
     if (!r.ok) throw new Error(`Resend ${r.status}: ${await r.text()}`);
     res.json({ ok: true });
-  } catch (e) { console.error('Contact form:', e.message); res.status(502).json({ error: 'Your message could not be sent. Try again in a minute.' }); }
+  } catch (e) { console.error('Contact form:', e.message); res.status(500).json({ error: 'Your message could not be sent. Try again in a minute.' }); }
 });
 app.put('/admin/api/settings', upload, (req, res) => {
   const before = inUse();
@@ -205,7 +205,7 @@ app.post('/api/checkout', express.json(), async (req, res) => {
       cancel_url: `${BASE_URL}/?cart=1`
     });
     res.json({ url: s.url });
-  } catch (e) { console.error(e.message); res.status(502).json({ error: 'Checkout failed. Try again.' }); }
+  } catch (e) { console.error(e.message); res.status(500).json({ error: 'Checkout failed. Try again.' }); }
 });
 
 async function purchased(id) {

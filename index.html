@@ -374,8 +374,8 @@ $('shut').onclick=()=>$('contact').close();
 $('write').onsubmit=async e=>{e.preventDefault();const f=e.target,b=$('send'),say=t=>$('note').textContent=t;say('');
  for(const [n,t] of [['name','Add your name.'],['email','Add an email I can reply to.'],['message','Write a message first.']]){const x=f.elements[n],bad=!x.value.trim()||!x.checkValidity();x.setAttribute('aria-invalid',bad);if(bad){say(t);x.focus();return}}
  b.disabled=true;
- try{const r=await fetch('/api/contact',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.fromEntries(new FormData(f)))}),d=await r.json();
-  if(!r.ok)throw Error(d.error);
+ try{const r=await fetch('/api/contact',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.fromEntries(new FormData(f)))}),d=await r.json().catch(()=>({}));
+  if(!r.ok||!d.ok)throw Error(d.error||'Your message could not be sent. Try again in a minute.');
   $('contact').querySelector('.done p').textContent="Sent. I'll reply to "+f.elements.email.value.trim();$('contact').classList.add('sent');f.reset();b.disabled=false;$('shut').focus()}
  catch(x){say(x instanceof TypeError?'You seem to be offline. Try again.':x.message);b.disabled=false}};
 onpopstate=()=>render();
