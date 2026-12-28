@@ -64,7 +64,7 @@ app.put('/admin/api/products/:id', upload, (req, res) => {
 });
 
 const SET = data('settings.json');
-let settings = { brand: 'Michaelfilms', headline: 'Presets for editors', sub: 'For After Effects and DaVinci Resolve.', heading: 'All presets', before: '', after: '' };
+let settings = { brand: 'Michaelfilms', headline: '', sub: '', heading: '', before: '', after: '' };
 if (fs.existsSync(SET)) settings = { ...settings, ...JSON.parse(fs.readFileSync(SET)) };
 app.get('/api/settings', (req, res) => res.json(settings));
 app.put('/admin/api/settings', upload, (req, res) => {
@@ -113,8 +113,15 @@ const esc = t => t.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
 app.get('/success', async (req, res) => {
   const id = String(req.query.session_id || ''), items = await purchased(id);
   if (!items.length) return res.status(403).send('Payment not found.');
-  const links = items.map(p => `<h2>${esc(p.title)}</h2>` + p.files.map((f, i) => `<p><a style="color:#fff" href="/download/${encodeURIComponent(id)}/${p.id}/${i}">Download ${esc(f.name)}</a></p>`).join('')).join('');
-  res.send(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><body style="background:#000;color:#fff;font-family:Geist,system-ui;padding:40px"><h1>Thanks for your order</h1><p>Bookmark this page to download again.</p>${links}<script>localStorage.removeItem('cart')</script>`);
+  const icon = d => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
+  const links = items.map(p => `<h2>${esc(p.title)}</h2>` + p.files.map((f, i) => `<a href="/download/${encodeURIComponent(id)}/${p.id}/${i}"><span>${esc(f.name)}</span>${icon('M12 4v11M7 11l5 5 5-5M5 20h14')}</a>`).join('')).join('');
+  res.send(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Your downloads</title>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap" rel="stylesheet">
+<style>body{margin:0;background:#000;color:#f4f4f5;font:15px/1.5 Geist,system-ui,sans-serif;display:grid;place-items:center;min-height:100vh}
+main{width:min(440px,100% - 32px);text-align:center;padding:40px 0}i{display:inline-grid;place-items:center;width:64px;height:64px;border-radius:50%;background:#fff;color:#000}
+h2{font-size:15px;font-weight:500;margin:32px 0 12px}a{display:flex;justify-content:space-between;gap:12px;align-items:center;text-align:left;overflow-wrap:anywhere;color:inherit;text-decoration:none;border:1px solid #ffffff24;border-radius:14px;padding:16px 18px;margin-top:10px}
+a:hover{background:#fff;color:#000}svg{flex:none}p{color:#94949c;margin-top:32px}</style>
+<main><i>${icon('M5 12l5 5 9-10')}</i>${links}<p>Bookmark this page to download again.</p></main><script>localStorage.removeItem('cart')</script>`);
 });
 app.get('/download/:session/:product/:i', async (req, res) => {
   const p = (await purchased(req.params.session)).find(x => x.id === req.params.product), f = p?.files[req.params.i];
