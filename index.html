@@ -152,6 +152,15 @@ h1{font-weight:600;letter-spacing:-.05em;line-height:1}
 .credit{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:16px 32px;margin-top:22px}.credit h2{flex:1 1 260px;margin:0;font-size:clamp(24px,2.7vw,40px);font-weight:600;letter-spacing:-.045em;line-height:1.1;text-wrap:balance;overflow-wrap:anywhere}.tall .credit h2{flex-basis:100%;font-size:24px}
 .uses{display:flex;flex-wrap:wrap;gap:10px}.use{display:flex;align-items:center;max-width:100%;border:1px solid var(--line);border-radius:18px;padding:7px 9px 7px 7px;background:#0b0b0d99;transition:border-color .4s}@media(hover:hover){.use:hover{border-color:#ffffff66}}
 .use a{display:flex;align-items:center;gap:13px;min-width:0;padding-right:12px}.use img{display:block;width:auto;height:54px;max-width:96px;object-fit:contain;border-radius:8px}.use b{display:block;font-weight:500;line-height:1.25;letter-spacing:-.015em;overflow-wrap:anywhere}.use span span{color:var(--mute);font-size:14px}.use .round{width:44px;height:44px}
+/* the film controls, a slim bar under the box. It opens when a film is playing with sound */
+.keys{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows .6s var(--slow),opacity .5s;position:relative;z-index:1}.keys.up{grid-template-rows:1fr;opacity:1}.keys>div{display:flex;align-items:center;gap:6px;min-width:0;min-height:0;overflow:hidden}.keys:not(.up)>div{visibility:hidden}
+.keys button{flex:none;width:44px;height:44px;margin-top:8px;display:grid;place-items:center;border-radius:50%;color:#fff;transition:background .3s,color .3s}.keys button:first-child{margin-left:-6px}.keys button:last-child{margin-right:-6px}@media(hover:hover){.keys button:hover{background:#fff;color:#000}}.keys button:focus-visible{outline-offset:-3px}.keys .solid svg{fill:currentColor}
+.keys input{flex:1;min-width:0;height:44px;margin:8px 0 0;appearance:none;-webkit-appearance:none;background:none;cursor:pointer;--v:0%}.keys input.vol{flex:0 0 84px}
+.keys input::-webkit-slider-runnable-track{height:4px;border-radius:9px;background:linear-gradient(90deg,#fff var(--v),#ffffff38 var(--v))}.keys input::-moz-range-track{height:4px;border-radius:9px;background:linear-gradient(90deg,#fff var(--v),#ffffff38 var(--v))}
+.keys input::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;width:14px;height:14px;margin-top:-5px;border-radius:50%;background:#fff;transition:scale .3s var(--slow)}.keys input::-moz-range-thumb{width:14px;height:14px;border:0;border-radius:50%;background:#fff}@media(hover:hover){.keys input:hover::-webkit-slider-thumb{scale:1.3}}
+.keys time{flex:none;margin:8px 4px 0 8px;font-size:14px;color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
+.deck:fullscreen{display:flex;flex-direction:column;justify-content:center;align-items:center;background:#000;padding:0 20px 10px}.deck:fullscreen .screen{width:min(100%,calc((100vh - 66px)*var(--r)));border-radius:0;box-shadow:none}.deck:fullscreen .keys{width:100%}
+@media(max-width:760px){.keys .vol{display:none}.keys{margin-bottom:-4px}}#made .tall .keys :is(.vol,time){display:none}
 #made{margin-top:18vh}#made h2{font-size:clamp(26px,3.4vw,42px);font-weight:600;letter-spacing:-.045em;line-height:1.1;margin:0 0 26px}#made>div{display:flex;flex-wrap:wrap;gap:24px 20px}
 #made .film{width:calc(50% - 10px)}#made .film.tall{width:calc(25% - 15px)}#made .screen{box-shadow:0 18px 44px #000a}#made .screen button svg{width:56px;height:56px;padding:18px}#made b{display:block;margin-top:13px;font-weight:500;letter-spacing:-.015em;line-height:1.3;overflow-wrap:anywhere}
 @media(max-width:760px){#films{gap:9vh 0}#films h1{margin:2vh 0 -3vh}.film.tall{width:min(400px,100%)}.screen,.screen button{border-radius:14px}.credit{margin-top:16px;gap:14px}.uses,.use{width:100%}.use a{flex:1}#made{margin-top:12vh}#made .film{width:100%}#made .film.tall{width:calc(50% - 10px)}}
@@ -229,7 +238,7 @@ main{transition:opacity .4s}.quick .rv{transition-duration:.6s,.75s,.4s,.4s}.out
 const $=id=>document.getElementById(id);
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x)e.textContent=x;return e};
 const get=u=>fetch(u).then(r=>r.ok?r.json():null);
-const P={edit:'M4 20l1-5L16 4l4 4L9 19zM14 6l4 4',mail:'M3 6h18v12H3zM3 7l9 7 9-7',send:'M21 3L10 14M21 3l-7 18-4-7-7-4z',bag:'M5 8h14l-1 12H6zM9 8V6a3 3 0 0 1 6 0v2',add:'M5 8h14l-1 12H6zM9 8V6a3 3 0 0 1 6 0v2M12 11v6M9 14h6',check:'M5 12l5 5 9-10',x:'M6 6l12 12M18 6L6 18',trash:'M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13',bolt:'M13 2L5 14h6l-1 8 8-12h-6z',play:'M8 5l11 7-11 7z',down:'M12 4v11M7 11l5 5 5-5M5 20h14',lock:'M6 11h12v9H6zM9 11V8a3 3 0 0 1 6 0v3',right:'M9 5l7 7-7 7',back:'M19 12H5M11 6l-6 6 6 6',dn:'M6 9l6 6 6-6',film:'M4 5h16v14H4zM8 5v14M16 5v14M4 9.7h4M4 14.3h4M16 9.7h4M16 14.3h4',star:'M12 2.6l2.9 6 6.5.9-4.7 4.6 1.1 6.5L12 17.5l-5.8 3.1 1.1-6.5L2.6 9.5l6.5-.9z',split:'M9 7l-5 5 5 5M15 7l5 5-5 5'};
+const P={edit:'M4 20l1-5L16 4l4 4L9 19zM14 6l4 4',mail:'M3 6h18v12H3zM3 7l9 7 9-7',send:'M21 3L10 14M21 3l-7 18-4-7-7-4z',bag:'M5 8h14l-1 12H6zM9 8V6a3 3 0 0 1 6 0v2',add:'M5 8h14l-1 12H6zM9 8V6a3 3 0 0 1 6 0v2M12 11v6M9 14h6',check:'M5 12l5 5 9-10',x:'M6 6l12 12M18 6L6 18',trash:'M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13',bolt:'M13 2L5 14h6l-1 8 8-12h-6z',play:'M8 5l11 7-11 7z',down:'M12 4v11M7 11l5 5 5-5M5 20h14',lock:'M6 11h12v9H6zM9 11V8a3 3 0 0 1 6 0v3',right:'M9 5l7 7-7 7',back:'M19 12H5M11 6l-6 6 6 6',dn:'M6 9l6 6 6-6',pause:'M8.5 5v14M15.5 5v14',sound:'M4 9v6h4l5 4V5L8 9zM16.5 8.5a5 5 0 0 1 0 7',hush:'M4 9v6h4l5 4V5L8 9zM16.5 9.5l5 5M21.5 9.5l-5 5',full:'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5',film:'M4 5h16v14H4zM8 5v14M16 5v14M4 9.7h4M4 14.3h4M16 9.7h4M16 14.3h4',star:'M12 2.6l2.9 6 6.5.9-4.7 4.6 1.1 6.5L12 17.5l-5.8 3.1 1.1-6.5L2.6 9.5l6.5-.9z',split:'M9 7l-5 5 5 5M15 7l5 5-5 5'};
 const icon=n=>{const t=document.createElement('template');t.innerHTML=`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${P[n]}"/></svg>`;return t.content.firstChild};
 /* logos: Font Awesome Free, fontawesome.com, CC BY 4.0 */
 const L={instagram:['0 0 448 512','M224.3 141a115 115 0 1 0 -.6 230 115 115 0 1 0 .6-230zm-.6 40.4a74.6 74.6 0 1 1 .6 149.2 74.6 74.6 0 1 1 -.6-149.2zm93.4-45.1a26.8 26.8 0 1 1 53.6 0 26.8 26.8 0 1 1 -53.6 0zm129.7 27.2c-1.7-35.9-9.9-67.7-36.2-93.9-26.2-26.2-58-34.4-93.9-36.2-37-2.1-147.9-2.1-184.9 0-35.8 1.7-67.6 9.9-93.9 36.1s-34.4 58-36.2 93.9c-2.1 37-2.1 147.9 0 184.9 1.7 35.9 9.9 67.7 36.2 93.9s58 34.4 93.9 36.2c37 2.1 147.9 2.1 184.9 0 35.9-1.7 67.7-9.9 93.9-36.2 26.2-26.2 34.4-58 36.2-93.9 2.1-37 2.1-147.8 0-184.8zM399 388c-7.8 19.6-22.9 34.7-42.6 42.6-29.5 11.7-99.5 9-132.1 9s-102.7 2.6-132.1-9c-19.6-7.8-34.7-22.9-42.6-42.6-11.7-29.5-9-99.5-9-132.1s-2.6-102.7 9-132.1c7.8-19.6 22.9-34.7 42.6-42.6 29.5-11.7 99.5-9 132.1-9s102.7-2.6 132.1 9c19.6 7.8 34.7 22.9 42.6 42.6 11.7 29.5 9 99.5 9 132.1s2.7 102.7-9 132.1z'],
@@ -348,36 +357,64 @@ function like(id){
 
 /* films. YouTube is only loaded for the one being watched */
 let films=[],now=null,dwell,spot=0,came='/';
-const tube=(f,big)=>{const i=el('iframe'),q={autoplay:1,playsinline:1,rel:0,enablejsapi:1,origin:location.origin,...(big?{}:{mute:1,controls:0,loop:1,playlist:f.yt,disablekb:1,fs:0,iv_load_policy:3})};
- i.src=`https://www.youtube-nocookie.com/embed/${f.yt}?${new URLSearchParams(q)}`;i.allow='autoplay; encrypted-media; fullscreen; picture-in-picture';i.referrerPolicy='strict-origin-when-cross-origin';i.title=f.title;i.full=[f.tall?1080:1920,big];if(!big){i.tabIndex=-1;i.setAttribute('aria-hidden','true')}i.onload=()=>i.contentWindow?.postMessage('{"event":"listening","id":1,"channel":"widget"}','*');return i};
-/* YouTube has no quality setting anymore, it goes by how big the player is. So the player is laid out at 1080p size and scaled down into its box. Its buttons shrink with it, so a tall one with sound is kept a bit smaller, and phones are left alone to save data */
-function crisp(i){if(!i?.full)return;const b=i.parentNode,w=b.clientWidth,h=b.clientHeight,[full,big]=i.full,to=innerWidth>760?Math.max(w,big?Math.min(full,w/.55):full):w,k=w/to;
+const tube=(f,big)=>{const i=el('iframe'),q={autoplay:1,playsinline:1,rel:0,enablejsapi:1,origin:location.origin,controls:0,fs:0,iv_load_policy:3,...(big?{}:{mute:1,loop:1,playlist:f.yt,disablekb:1})};
+ i.src=`https://www.youtube-nocookie.com/embed/${f.yt}?${new URLSearchParams(q)}`;i.allow='autoplay; encrypted-media; fullscreen; picture-in-picture';i.referrerPolicy='strict-origin-when-cross-origin';i.title=f.title;i.full=f.tall?1080:1920;if(!big){i.tabIndex=-1;i.setAttribute('aria-hidden','true')}i.onload=()=>{const hi=()=>i.contentWindow?.postMessage('{"event":"listening","id":1,"channel":"widget"}','*');hi();let n=0;const t=setInterval(()=>i.ready||!i.isConnected||++n>20?clearInterval(t):hi(),250)};return i};
+/* YouTube has no quality setting anymore, it goes by how big the player is. So the player is laid out at 1080p size and scaled down into its box. Phones are left alone to save data */
+function crisp(i){if(!i?.full)return;const b=i.parentNode,w=b.clientWidth,h=b.clientHeight,to=innerWidth>760?Math.max(w,i.full):w,k=w/to;
  Object.assign(i.style,k<1?{width:to+'px',height:h/k+'px',transform:`scale(${k})`}:{width:'',height:'',transform:''})}
-addEventListener('resize',()=>document.querySelectorAll('.screen iframe').forEach(crisp));
+const refit=()=>document.querySelectorAll('.screen iframe').forEach(crisp);addEventListener('resize',refit);document.addEventListener('fullscreenchange',()=>requestAnimationFrame(refit));
 /* a film you uploaded: no logos, and it is only downloaded once it is in view */
 const clip=(f,big)=>{const v=el('video');Object.assign(v,{playsInline:true,autoplay:true,muted:!big,src:f.clip,onplaying:()=>v.closest('.screen')?.classList.add('live')});if(!big){v.loop=true;v.tabIndex=-1;v.setAttribute('aria-hidden','true');v.play().catch(()=>{})}return v};
 const gone=v=>{if(!v)return;if(v.tagName==='VIDEO'){v.pause();v.removeAttribute('src');v.load()}v.remove()};
 const sized=(x,f)=>{if(f.ratio)x.style.setProperty('--r',f.ratio);return x};
+/* the box and its controls travel together, so full screen shows both */
+const deck=s=>{const d=el('div','deck');d.append(s);return d};
 function screen(f){const s=el('div','screen'),i=el('img'),b=iconBtn('','play','Play '+f.title);i.src=f.poster;i.alt='';i.loading='lazy';b.onclick=()=>watch(f,s);s.append(i,b);return s}
-/* the poster stays until YouTube says the film is really playing, so nobody sees a loading box */
+/* the same few buttons drive a YouTube film (by message) and an uploaded one (directly) */
+const tell=(i,func,...args)=>i.contentWindow?.postMessage(JSON.stringify({event:'command',func,args}),'*');
+const remote=v=>v.pause?{play:()=>v.play().catch(()=>{}),pause:()=>v.pause(),seek:t=>v.currentTime=t,mute:m=>v.muted=m,vol:n=>v.volume=n/100}
+ :{play:()=>tell(v,'playVideo'),pause:()=>tell(v,'pauseVideo'),seek:t=>tell(v,'seekTo',t,true),mute:m=>tell(v,m?'mute':'unMute'),vol:n=>tell(v,'setVolume',n)};
+const clock=t=>{t=Math.max(0,Math.floor(t||0));const m=Math.floor(t/60),h=Math.floor(m/60);return(h?h+':'+String(m%60).padStart(2,'0'):m)+':'+String(t%60).padStart(2,'0')};
+let loud=100;
+function keys(f,s){const box=el('div','keys'),row=el('div'),k={t:0,d:0,on:false,mute:false,drag:false},btn=(n,label,fn,c)=>{const b=iconBtn(c||'',n,label);b.type='button';b.onclick=fn;return b};
+ const line=(label,c)=>{const i=el('input',c);i.type='range';i.min=0;i.max=c?100:1000;i.value=c?loud:0;i.setAttribute('aria-label',label);return i},paint=i=>i.style.setProperty('--v',i.value/i.max*100+'%');
+ const film=()=>remote(s.querySelector('iframe,video')),face=(b,n,label)=>{if(b.dataset.n===n)return;b.dataset.n=n;b.replaceChildren(icon(n));b.title=label;b.setAttribute('aria-label',label)};
+ const play=btn('pause','Pause',()=>{const on=k.on;k.used=true;set({on:!on});on?film().pause():film().play()},'solid'),bar=line('Move through the film'),time=el('time'),snd=btn('sound','Mute',()=>{const m=!k.mute;set({mute:m});film().mute(m)}),vol=line('Volume','vol');
+ const deck=()=>s.closest('.deck'),can=document.fullscreenEnabled||(f.clip&&'webkitEnterFullscreen'in HTMLVideoElement.prototype),big=btn('full','Full screen',()=>{if(document.fullscreenElement)document.exitFullscreen();else if(document.fullscreenEnabled)deck().requestFullscreen().catch(()=>{});else s.querySelector('video')?.webkitEnterFullscreen?.()});
+ const set=x=>{Object.assign(k,x);face(play,k.on?'pause':'play',k.on?'Pause':'Play');face(snd,k.mute?'hush':'sound',k.mute?'Unmute':'Mute');if(!k.drag&&k.d){bar.value=k.t/k.d*1000;paint(bar)}bar.setAttribute('aria-valuetext',clock(k.t)+' of '+clock(k.d));time.textContent=k.wait?'Tap the film to start it':k.d?clock(k.t)+' / '+clock(k.d):''};
+ bar.oninput=()=>{k.drag=true;set({t:bar.value/1000*k.d});paint(bar);clearTimeout(k.later);k.later=setTimeout(()=>film().seek(k.t),120)};bar.onchange=()=>{clearTimeout(k.later);film().seek(k.t);setTimeout(()=>k.drag=false,350)};
+ vol.oninput=()=>{loud=+vol.value;paint(vol);film().vol(loud);const m=!loud;if(m!==k.mute){set({mute:m});film().mute(m)}};paint(vol);
+ row.append(play,bar,time,snd,vol);if(can)row.append(big);box.append(row);box.set=set;box.k=k;set({});return box}
+/* YouTube reports back here. The poster stays until the film is really playing, so nobody sees a loading box */
 addEventListener('message',e=>{if(!/^https:\/\/www\.youtube(-nocookie)?\.com$/.test(e.origin)||!now)return;const s=now.screen,i=s.querySelector('iframe');if(!i||e.source!==i.contentWindow)return;
- let d;try{d=JSON.parse(e.data)}catch{return}const st=d.event==='onStateChange'?d.info:d.info?.playerState;if(st===0&&s.classList.contains('on')){still();near();return}if(st===1&&!s.going){s.going=true;setTimeout(()=>i.isConnected&&s.classList.add('live'),900)}});
-function still(){clearTimeout(dwell);if(!now)return;const s=now.screen;now=null;const loud=s.classList.contains('on');s.going=false;s.classList.remove('live','on');const i=s.querySelector('iframe,video');if(i){if(i.pause){i.onplaying=i.onended=null;i.controls=false;i.pause()}if(loud&&!i.pause)gone(i);else setTimeout(()=>gone(i),700)}}
+ let d;try{d=JSON.parse(e.data)}catch{return}if(i.todo&&d.event!=='onAutoplayBlocked'){const go=i.todo;i.todo=null;i.ready=true;go()}i.ready=true;
+ const x=d.info&&typeof d.info==='object'?d.info:{},st=d.event==='onStateChange'?d.info:x.playerState,on=s.classList.contains('on');
+ if(st===1){i.ran=true;if(!s.going){s.going=true;setTimeout(()=>i.isConnected&&s.classList.add('live'),on?250:900)}}
+ if(!on)return;if(st===0&&(i.ran||s.going)){finish();return}
+ const k={};if(st===1||st===3)Object.assign(k,{on:true,wait:false});if(st===2||st===5)k.on=false;if(x.currentTime>=0&&Date.now()>(i.calm||0))k.t=x.currentTime;if(x.duration>0)k.d=x.duration;if(typeof x.muted==='boolean'&&Date.now()>(i.calm||0))k.mute=x.muted;now.keys.set(k)});
+const finish=()=>{if(document.fullscreenElement)document.exitFullscreen();still();near()};
+function still(){clearTimeout(dwell);if(!now)return;const s=now.screen;now=null;const on=s.classList.contains('on'),bar=s.parentNode.querySelector('.keys');if(bar){bar.classList.remove('up');setTimeout(()=>bar.remove(),600)}s.going=false;s.classList.remove('live','on');const i=s.querySelector('iframe,video');if(i){if(i.pause){i.onplaying=i.onended=i.ontimeupdate=i.onplay=i.onpause=i.onvolumechange=i.onclick=null;i.pause()}if(on&&!i.pause)gone(i);else setTimeout(()=>gone(i),700)}}
 /* one that is playing with sound keeps going until it is mostly scrolled away */
-function near(){if(now?.screen.classList.contains('on')){const r=now.screen.getBoundingClientRect(),seen=Math.min(r.bottom,innerHeight)-Math.max(r.top,0);if(seen>Math.min(r.height,innerHeight)*.3)return;still()}
+function near(){if(document.fullscreenElement)return;if(now?.screen.classList.contains('on')){const r=now.screen.getBoundingClientRect(),seen=Math.min(r.bottom,innerHeight)-Math.max(r.top,0);if(seen>Math.min(r.height,innerHeight)*.3)return;still()}
  const all=$('page').querySelectorAll('#films .film');if(!all.length)return;
  let best,far=innerHeight*.42;for(const x of all){const r=x.screen.getBoundingClientRect(),d=Math.hypot(r.top+r.height/2-innerHeight/2,(r.left+r.width/2-innerWidth/2)*.2);if(d<far){far=d;best=x}}
  if(best===now)return;still();if(!best)return;now=best;glow(pic(best.film.poster));
  if(!calm&&!navigator.connection?.saveData)dwell=setTimeout(()=>{if(now===best&&best.isConnected){gone(best.screen.querySelector('iframe,video'));best.screen.querySelector('img').after(best.film.clip?clip(best.film):tube(best.film));crisp(best.screen.querySelector('iframe'))}},650)}
 addEventListener('scroll',()=>requestAnimationFrame(near),{passive:true});addEventListener('resize',()=>requestAnimationFrame(near));
 document.addEventListener('visibilitychange',()=>document.hidden?now?.screen.classList.contains('on')||still():near());
-/* a click plays it from the start with sound, right in its box */
+/* a click plays it from the start with sound, right in its box. If the quiet preview is already running, that same player is used, so there is no second wait */
 function watch(f,s){
- const x=s.closest('.film');let v=now===x&&f.clip?s.querySelector('video'):null;
- if(now!==x)still();clearTimeout(dwell);now=x;if(!v){s.querySelectorAll('iframe,video').forEach(gone);v=f.clip?clip(f,true):tube(f,true);s.querySelector('img').after(v);crisp(v)}
- s.classList.add('on');if($('films'))glow(pic(f.poster));
- if(!f.clip){s.classList.add('live');return}
- v.muted=v.loop=false;v.volume=1;v.controls=true;v.tabIndex=0;v.removeAttribute('aria-hidden');if(v.currentTime)v.currentTime=0;v.onended=()=>{still();near()};v.play().catch(()=>s.classList.add('live'));v.focus({preventScroll:true})}
+ const x=s.closest('.film');let v=now===x?s.querySelector('iframe,video'):null;
+ if(now!==x)still();clearTimeout(dwell);now=x;const old=!!v;
+ if(!v){s.querySelectorAll('iframe,video').forEach(gone);v=f.clip?clip(f,true):tube(f,true);s.querySelector('img').after(v);crisp(v)}
+ s.parentNode.querySelectorAll('.keys').forEach(b=>b.remove());x.keys=keys(f,s);s.after(x.keys);x.keys.offsetHeight;x.keys.classList.add('up');
+ s.classList.add('on');if($('films'))glow(pic(f.poster));v.tabIndex=0;v.removeAttribute('aria-hidden');
+ const go=remote(v),bar=x.keys,start=()=>{v.calm=Date.now()+700;go.vol(loud||100);go.mute(false);if(old)go.seek(0);go.play()};if(!loud)loud=100;bar.set({on:true,mute:false});
+ if(f.clip){v.loop=false;v.onended=finish;v.ontimeupdate=v.onloadedmetadata=()=>bar.set({t:v.currentTime,d:v.duration||0});v.onplay=()=>bar.set({on:true});v.onpause=()=>bar.set({on:false});v.onvolumechange=()=>bar.set({mute:v.muted});v.onclick=()=>v.paused?go.play():go.pause();if(v.duration)bar.set({d:v.duration});start();s.classList.add('live')}
+ else{if(v.ready)start();else v.todo=start;v.ran=false;
+  // iPhones can insist on a tap inside the player before there is sound
+  setTimeout(()=>{if(v.isConnected&&!bar.k.used&&(!bar.k.on||(!v.ran&&!s.going))){s.classList.add('live');bar.set({on:false,wait:true})}},3500)}
+ bar.querySelector('button').focus({preventScroll:true})}
 /* one preset under a film: opens its page, or goes straight in the bag */
 function use(p){const u=el('div','use'),a=el('a'),t=el('span');let i;a.href='/?p='+p.id;if(p.covers[0]){i=el('img');i.src=p.covers[0];i.alt='';a.append(i)}
  t.append(el('b','',p.title),el('span','',cost(p)));a.append(t);a.onclick=e=>{if(e.ctrlKey||e.metaKey||e.shiftKey)return;e.preventDefault();go(a.href)};
@@ -385,9 +422,9 @@ function use(p){const u=el('div','use'),a=el('a'),t=el('span');let i;a.href='/?p
  if(p.free)b.onclick=()=>gift(p);else{b.dataset.add=p.id;b.onclick=async()=>{if(cart.some(c=>c.id===p.id)){toggle(true);return}cart.push({id:p.id,title:p.title,price:p.price,cover:p.covers[0]});b.replaceChildren(icon('check'));await fly(i);keep()}}
  u.append(a,b);return u}
 function filmsPage(){const s=el('section');s.id='films';s.append(el('h1','','Films'));
- for(const f of films){const x=el('article','film rv'+(f.tall?' tall':'')),c=el('div','credit'),u=el('div','uses'),list=f.products.map(id=>all.find(p=>p.id===id)).filter(Boolean);x.film=f;sized(x,f);x.screen=screen(f);u.append(...list.map(use));c.append(el('h2','',f.title));if(list.length)c.append(u);x.append(x.screen,c);s.append(x)}return s}
+ for(const f of films){const x=el('article','film rv'+(f.tall?' tall':'')),c=el('div','credit'),u=el('div','uses'),list=f.products.map(id=>all.find(p=>p.id===id)).filter(Boolean);x.film=f;sized(x,f);x.screen=screen(f);u.append(...list.map(use));c.append(el('h2','',f.title));if(list.length)c.append(u);x.append(deck(x.screen),c);s.append(x)}return s}
 function made(id){const list=films.filter(f=>f.products.includes(id));if(!list.length)return '';const s=el('section'),row=el('div');s.id='made';
- for(const f of list.slice(0,8)){const x=el('article','film rv'+(f.tall?' tall':''));x.film=f;x.screen=screen(f);sized(x,f).append(x.screen,el('b','',f.title));row.append(x)}s.append(el('h2','rv','Films made with it'),row);return s}
+ for(const f of list.slice(0,8)){const x=el('article','film rv'+(f.tall?' tall':''));x.film=f;x.screen=screen(f);sized(x,f).append(deck(x.screen),el('b','',f.title));row.append(x)}s.append(el('h2','rv','Films made with it'),row);return s}
 
 /* reviews from buyers, newest first, six at a time */
 const stars=n=>{const s=el('span','stars'),top=el('span');s.setAttribute('role','img');s.setAttribute('aria-label',n+' out of 5 stars');s.style.setProperty('--n',n);for(const x of [s,top])for(let i=0;i<5;i++)x.append(icon('star'));s.append(top);return s};
