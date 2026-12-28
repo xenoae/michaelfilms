@@ -175,7 +175,7 @@ If the law where you live gives you other rights, you still have them.
 
 ## Privacy
 
-Payments go through Stripe, so I never see your card. I keep the email you use to send you your files. I only send news if you ask for it, and you can unsubscribe any time.
+Payments go through Stripe, so I never see your card. I keep the email you use to send you your files. Buying something doesn't sign you up for anything. If you get a free preset, I'll also email you about new releases, and you can unsubscribe any time.
 
 Visits are counted without cookies, and I don't store your IP address.`,
   contact_title: 'Say hi', contact_text: 'Questions about a preset, an order or working together. I read every message.',
@@ -197,6 +197,7 @@ if (fs.existsSync(SET)) {
   if (/^I'm Michael, and I live in Pennsylvania\.\s+I edited on TikTok for four years before photography\.[^]*Editing has always been my thing\.\s*$/.test(saved.about || '')) delete saved.about;
   // the first policy text had no privacy part. Untouched copies get the new one, edited ones are kept
   if (saved.policy && saved.policy.replace(/\r/g, '').trim() === settings.policy.split('\n\n## Privacy')[0].trim()) delete saved.policy;
+  if (saved.policy) saved.policy = saved.policy.replace('I only send news if you ask for it, and you can unsubscribe any time.', () => "Buying something doesn't sign you up for anything. If you get a free preset, I'll also email you about new releases, and you can unsubscribe any time.");
   settings = { ...settings, ...saved };
 }
 // every uploaded file the site still needs. Deleted products keep their preset files so past buyers can download, but not their covers
@@ -316,7 +317,7 @@ async function emailLink(o, once) {
     method: 'POST', signal: AbortSignal.timeout(15000),
     headers: { Authorization: 'Bearer ' + RESEND_API_KEY, 'Content-Type': 'application/json', ...(once && { 'Idempotency-Key': 'download/' + o.s.id }) },
     body: JSON.stringify({ from: CONTACT_FROM, to: [o.s.customer_details.email], ...(CONTACT_EMAIL && { reply_to: CONTACT_EMAIL }), subject: 'Your download from ' + settings.brand,
-      text: `Hi,\n\n${o.free ? 'Here is your free download' : 'Thanks for your order. Here is your download page'} for ${o.items.map(p => p.title).join(', ')}:\n\n${BASE_URL}/success?session_id=${o.s.id}\n\n${Number(settings.link_days) ? `The link works for ${settings.link_days} days. ` : ''}It's only for you, so please don't share it. If anything isn't working, reply to this email.\n\n${settings.brand}${o.free && o.lead.news ? `\n\nYou asked to hear about new releases. Stop any time: ${BASE_URL}/unsubscribe?t=${o.lead.token}` : ''}` })
+      text: `Hi,\n\n${o.free ? 'Here is your free download' : 'Thanks for your order. Here is your download page'} for ${o.items.map(p => p.title).join(', ')}:\n\n${BASE_URL}/success?session_id=${o.s.id}\n\n${Number(settings.link_days) ? `The link works for ${settings.link_days} days. ` : ''}It's only for you, so please don't share it. If anything isn't working, reply to this email.\n\n${settings.brand}${o.free && o.lead.news ? `\n\nYou'll also hear from me about new releases. Unsubscribe any time: ${BASE_URL}/unsubscribe?t=${o.lead.token}` : ''}` })
   });
   if (!r.ok) throw new Error(`Resend ${r.status}: ${await r.text()}`);
 }

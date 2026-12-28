@@ -203,9 +203,8 @@ main{transition:opacity .4s}.quick .rv{transition-duration:.6s,.75s,.4s,.4s}.qui
 <div class="foot"><p class="note" role="status"></p><button class="pay" id="send" aria-label="Send message" title="Send message"></button></div>
 </form><div class="done" role="status"><i></i><p></p><small>Don't see my reply? Check your spam folder too.</small></div></dialog>
 <dialog class="pop" id="gift" aria-labelledby="gift_title"><button class="round shut" aria-label="Close" title="Close"></button>
-<h2 id="gift_title"></h2><p>Free. Where should I send it?</p>
+<h2 id="gift_title"></h2><p>Enter your email to get it free and hear about new releases. Unsubscribe any time.</p>
 <form id="claim" novalidate><label>Email<input name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" maxlength="200" required></label>
-<label class="tick"><input type="checkbox" name="news"><span>Tell me when something new comes out too. Unsubscribe any time.</span></label>
 <label class="trap" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>
 <div class="foot"><p class="note" role="status"></p><button class="pay" aria-label="Send it to me" title="Send it to me"></button></div>
 </form><div class="done" role="status"><i></i><p></p><small></small></div></dialog>
@@ -421,7 +420,7 @@ function gift(p){giving=p.id;$('gift_title').textContent=p.title;popup($('gift')
 $('claim').onsubmit=async e=>{e.preventDefault();const f=e.target,d=$('gift'),b=f.querySelector('.pay'),say=t=>d.querySelector('.note').textContent=t,x=f.elements.email;say('');
  const bad=!x.value.trim()||!x.checkValidity();x.setAttribute('aria-invalid',bad);if(bad){say('Add an email I can send it to.');x.focus();return}
  b.disabled=true;
- try{const r=await fetch('/api/free',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:giving,email:x.value,news:f.elements.news.checked,website:f.elements.website.value})}),j=await r.json().catch(()=>({}));
+ try{const r=await fetch('/api/free',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:giving,email:x.value,news:true,website:f.elements.website.value})}),j=await r.json().catch(()=>({}));
   if(!r.ok||!j.ok)throw Error(j.error||'That did not work. Try again in a minute.');
   d.querySelector('.done p').textContent=(j.queued?'Got it. A lot of people are grabbing this, so it may take up to a day to reach ':'Sent to ')+x.value.trim();d.querySelector('.done small').textContent="Don't see it? Check your spam folder too.";
   d.classList.add('sent');f.reset();d.querySelector('.shut').focus()}
