@@ -140,7 +140,7 @@ dialog{width:min(380px,calc(100% - 32px));padding:28px;border:1px solid var(--li
 <section id="films" hidden><div class="top"><h1>Films</h1><a class="solid" href="#film/new"><b data-i="plus"></b>Add</a></div><p class="mute" id="filmhint"></p><div id="reel"></div></section>
 
 <form id="film" hidden novalidate><div class="top"><h1 id="filmtitle">Add film</h1></div><div class="cols"><div>
-<div class="card"><h2>Video</h2><p class="mute">Paste a link to the video file, like the one Catbox gives you. The picture and shape fill in by themselves. YouTube links work too.</p><label class="field">Video link<input name="link" type="url" inputmode="url" autocapitalize="off" autocomplete="off" placeholder="https://files.catbox.moe/abc123.mp4"></label><p class="mute why" id="ytsay" role="status"></p><div class="lab">Or upload it here <small>MP4, up to 95 MB</small></div><div class="single" data-one="f_clip"><label class="drop"><input type="file" name="f_clip" accept="video/mp4,video/webm"><b data-i="up"></b><span>Add the video</span></label><div class="shot" id="p-f_clip"></div><input type="checkbox" name="remove_f_clip" hidden></div><input type="hidden" name="ratio"><label class="field">Title<input name="title" maxlength="120" autocomplete="off"></label><div id="shapes"><div class="lab">Shape</div><div class="seg" role="radiogroup" aria-label="Shape"><label><input type="radio" name="shape" value="wide" checked><span>Wide</span></label><label><input type="radio" name="shape" value="tall"><span>Tall, like a Short</span></label></div></div></div>
+<div class="card"><h2>Video</h2><p class="mute">Paste a link to the video file, like the one Catbox gives you. 1080p is the most. The picture and shape fill in by themselves. YouTube links work too.</p><label class="field">Video link<input name="link" type="url" inputmode="url" autocapitalize="off" autocomplete="off" placeholder="https://files.catbox.moe/abc123.mp4"></label><p class="mute why" id="ytsay" role="status"></p><div class="lab">Or upload it here <small>MP4, 1080p, up to 95 MB</small></div><div class="single" data-one="f_clip"><label class="drop"><input type="file" name="f_clip" accept="video/mp4,video/webm"><b data-i="up"></b><span>Add the video</span></label><div class="shot" id="p-f_clip"></div><input type="checkbox" name="remove_f_clip" hidden></div><input type="hidden" name="ratio"><label class="field">Title<input name="title" maxlength="120" autocomplete="off"></label><div id="shapes"><div class="lab">Shape</div><div class="seg" role="radiogroup" aria-label="Shape"><label><input type="radio" name="shape" value="wide" checked><span>Wide</span></label><label><input type="radio" name="shape" value="tall"><span>Tall, like a Short</span></label></div></div></div>
 <div class="card"><h2>Presets used</h2><p class="mute">They show under the film with a buy button, and the film shows on their pages.</p><div id="uses"></div></div></div><div>
 <div class="card"><h2>Picture</h2><p class="mute">Shows before it plays. It fills in by itself, or use your own.</p><div class="single" data-one="f_poster"><label class="drop"><input type="file" name="f_poster" accept="image/jpeg,image/png,image/webp"><b data-i="up"></b><span>Use my own</span></label><div class="shot" id="p-f_poster"></div><input type="checkbox" name="remove_f_poster" hidden></div></div></div></div>
 <div class="save"><a class="quiet" href="#films">Cancel</a><button type="submit" class="solid"><b data-i="check"></b>Save</button></div></form>
@@ -353,7 +353,7 @@ async function route(){
  else if(view==='films')drawFilms();
  else if(cut){const f=$('film');f.reset();film=reel.find(x=>x.id===id)||null;$('filmtitle').textContent=film?'Edit film':'Add film';$('ytsay').textContent='';looked='';
   if(film){f.elements.link.value=looked=film.yt?(film.tall?'https://www.youtube.com/shorts/':'https://youtu.be/')+film.yt:film.clip?.startsWith('https')?film.clip:'';f.elements.title.value=film.title;f.elements.shape.value=film.tall?'tall':'wide'}
-  shot('f_poster',film?.poster);shot('f_clip',kept1('f_clip'));autopic=false;linkRatio=null;shapes();
+  shot('f_poster',film?.poster);shot('f_clip',kept1('f_clip'));autopic=false;linkRatio=null;tooBig='';shapes();
   $('uses').replaceChildren(...(list.length?list.map(p=>{const l=el('label'),c=el('input');c.type='checkbox';c.name='products';c.value=p.id;c.checked=!!film?.products.includes(p.id);if(p.covers[0]){const i=el('img');i.src=p.covers[0];i.alt='';l.append(i)}l.append(el('span','',p.title+(p.vis==='Visible'?'':' (not visible, so it won\'t show)')),c);return l}):[el('p','mute','Add a product first.')]))}
  else drawList();
  $('products').hidden=/^(home|sales|films|film)$/.test(view)||form;$('films').hidden=view!=='films';$('film').hidden=!cut;$('sales').hidden=view!=='sales';$('product').hidden=!form;$('home').hidden=view!=='home';$('back').hidden=$('brand').hidden=!form&&!cut;$('brand').hidden=form||cut;$('back').href=cut?'#films':'#products';
@@ -388,13 +388,15 @@ function drawFilms(){
   del.onclick=async()=>{if(!sure){del.classList.add('sure');del.textContent='Delete?';sure=setTimeout(()=>{sure=0;del.classList.remove('sure');del.replaceChildren(icon('trash'))},3500);return}clearTimeout(sure);del.disabled=true;await fetch('/admin/api/films/'+f.id,{method:'DELETE'});await route();say('Deleted. The video is still on YouTube.')};
   acts.append(e,del);r.append(grip,main,acts);movable(r,grip,()=>saveOrder('reel',reel,'/admin/api/films/order'));return r}))}
 // a pasted link gets checked with YouTube right away
-let looked='',typing,autopic=false,linkRatio=null;
+let looked='',typing,autopic=false,linkRatio=null,tooBig='';
 // the video's own size decides the shape, so the wide/tall choice is only for links
 const shapes=()=>{const f=$('film').elements;if(!f.f_clip.files.length)f.ratio.value=linkRatio??(film?.ratio||'');$('shapes').hidden=!!$('p-f_clip').children.length||(/\.(mp4|webm)$/i.test(f.link.value.trim())&&+f.ratio.value>0)};
 // opens a video off screen for its shape and a still from it
 async function sniff(src,cors){const v=el('video');v.muted=v.playsInline=true;v.preload='auto';if(cors)v.crossOrigin='anonymous';v.src=src;
  const on=n=>new Promise((ok,no)=>{v.addEventListener(n,ok,{once:true});v.onerror=no;setTimeout(no,20000)});
- try{await on('loadeddata');if(!v.videoWidth)throw 0;const out={ratio:(v.videoWidth/v.videoHeight).toFixed(4)};
+ try{await on('loadeddata');if(!v.videoWidth)throw 0;const w=v.videoWidth,h=v.videoHeight,out={ratio:(w/h).toFixed(4)};
+  // 1080p is the most, either way up. A few spare pixels are fine
+  if(Math.max(w,h)>1936||Math.min(w,h)>1096)return{...out,big:`That video is ${w} × ${h}. 1080p is the most, so export it at ${w>=h?'1920 wide':'1080 wide'} and add it again.`};
   try{v.currentTime=Math.min(1,v.duration/3);await on('seeked');const k=Math.min(1,1920/Math.max(v.videoWidth,v.videoHeight)),c=el('canvas');c.width=v.videoWidth*k;c.height=v.videoHeight*k;c.getContext('2d').drawImage(v,0,0,c.width,c.height);out.pic=await new Promise(r=>c.toBlob(r,'image/jpeg',.9))}catch{}
   return out}catch{return null}finally{v.removeAttribute('src');v.load()}}
 function usePic(b){if(!b||($('p-f_poster').children.length&&!autopic))return;const f=$('film').elements,t=new DataTransfer();t.items.add(new File([b],'frame.jpg',{type:'image/jpeg'}));f.f_poster.files=t.files;f.f_poster.dispatchEvent(new Event('change',{bubbles:true}));autopic=true}
@@ -404,12 +406,14 @@ $('film').elements.f_clip.addEventListener('change',async e=>{const i=e.target,f
  if(file.size>95e6)return stop('That video is over 95 MB. Export it a bit smaller. 1080p at 10 to 15 Mbps still looks great.');
  const got=await sniff(URL.createObjectURL(file));if(i.files[0]!==file)return;
  if(!got)return stop("This browser can't play that video. Export it as an MP4 with H.264.");
+ if(got.big)return stop(got.big);
  f.ratio.value=got.ratio;shapes();usePic(got.pic)});
 $('film').elements.link.addEventListener('input',()=>{clearTimeout(typing);typing=setTimeout(async()=>{const f=$('film').elements,link=f.link.value.trim();if(!link||link===looked)return;looked=link;$('ytsay').style.color='';$('ytsay').textContent='Checking...';
  try{const r=await fetch('/admin/api/youtube?link='+encodeURIComponent(link)),d=await r.json();if(f.link.value.trim()!==link)return;$('ytsay').textContent=r.ok?(d.clip?'':d.title?'Found it.':'YouTube did not answer, so type the title yourself.'):d.error;$('ytsay').style.color=r.ok?'':'#ff8a80';if(r.ok&&!d.clip){linkRatio=null;if(d.title)f.title.value=d.title;f.shape.value=d.tall?'tall':'wide';shapes()}
   if(d.clip){const same=()=>f.link.value.trim()===link;$('ytsay').textContent='Got it. Getting a picture from the video...';linkRatio='';shapes();
    let got=/^https:\/\/files\.catbox\.moe\//.test(link)?await sniff('/admin/api/peek?link='+encodeURIComponent(link)):null;if(!same())return;
-   if(!got?.pic)got=await sniff(link,true)||await sniff(link)||got;if(!same())return;
+   if(!got?.pic&&!got?.big)got=await sniff(link,true)||await sniff(link)||got;if(!same())return;
+   if(got?.big){tooBig=link;$('ytsay').style.color='#ff8a80';$('ytsay').textContent=got.big;return}
    if(got){linkRatio=got.ratio;shapes();usePic(got.pic)}
    const bad=!got;$('ytsay').style.color=bad?'#ff8a80':'';$('ytsay').textContent=bad?"This browser can't play that video. Check the link, and export it as an MP4 with H.264.":$('p-f_poster').children.length?'Found it. Just add a title.':'Found it, but no picture came through. Add one yourself.'}}catch{$('ytsay').textContent=''}},500)});
 
@@ -494,7 +498,7 @@ $('product').onsubmit=e=>{e.preventDefault();const f=e.target.elements;
  if(!!$('p-p_before').children.length!==!!$('p-p_after').children.length)return point($('c-slider'),'The slider needs both a before and an after.');
  if(!pick.files.length)return point($('c-files'),'Add at least one product file.');
  send(e.target,editing?'PUT':'POST','/admin/api/products'+(editing?'/'+editing.id:''),()=>{location.hash='products';setTimeout(()=>say('Saved.'),500)},addPicks)};
-$('film').onsubmit=e=>{e.preventDefault();const f=e.target.elements;if(!f.link.value.trim()&&!$('p-f_clip').children.length)return point(f.link,'Paste a link or add the video.');if(!f.title.value.trim())return point(f.title,'Add a title.');
+$('film').onsubmit=e=>{e.preventDefault();const f=e.target.elements;if(!f.link.value.trim()&&!$('p-f_clip').children.length)return point(f.link,'Paste a link or add the video.');if(tooBig&&f.link.value.trim()===tooBig&&!f.f_clip.files.length)return point(f.link,'That video is bigger than 1080p. Export it smaller first.');if(!f.title.value.trim())return point(f.title,'Add a title.');
  send(e.target,film?'PUT':'POST','/admin/api/films'+(film?'/'+film.id:''),()=>{location.hash='films';setTimeout(()=>say('Saved.'),500)})};
 $('home').onsubmit=e=>{e.preventDefault();const f=e.target.elements;
  for(const [m,i] of [['glow_mode','glow_image'],['name_mode','name_image']])if(f[m].value==='image'&&!$('p-'+i).children.length){tab('colors');return say('Choose an image for the '+(m==='glow_mode'?'background':'letters')+' first.')}
