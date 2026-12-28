@@ -42,6 +42,15 @@ h1{flex:1;min-width:0;margin:0;font-size:clamp(38px,6vw,64px);line-height:1;lett
 .acts{display:flex;gap:8px}.acts .sure{width:auto;padding:0 16px;border-radius:99px;background:#ff5a4f;color:#000;border-color:#0000;font-weight:600;font-size:15px}
 .none{display:grid;justify-items:center;gap:16px;padding:70px 20px;text-align:center}
 
+/* sales */
+#range{max-width:480px;margin-bottom:18px}
+#sums{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:12px}#sums div{padding:20px 22px;border:1px solid var(--line);border-radius:22px;background:#0d0d10e0;min-width:0}#sums b{display:block;font-size:clamp(26px,4.6vw,46px);font-weight:600;letter-spacing:-.05em;line-height:1.1}#sums span{color:var(--mute);font-size:15px}
+#best ol{margin:12px 0 0;padding:0;list-style:none}#best li{position:relative;display:flex;justify-content:space-between;gap:14px;padding:11px 0}#best li+li{border-top:1px solid var(--line)}#best li span:first-child{min-width:0;overflow-wrap:anywhere}#best li span+span{flex:none;color:var(--mute)}
+#findbox{margin:26px 0 12px;font-size:21px;font-weight:600;letter-spacing:-.03em}#findbox input{letter-spacing:0}
+#orders{display:grid;gap:10px}.order{display:flex;align-items:center;gap:16px;padding:16px 16px 16px 22px;border:1px solid var(--line);border-radius:22px;background:#0d0d10e0}.order .who{flex:1;min-width:0;overflow-wrap:anywhere}.order strong{display:block;font-weight:600;letter-spacing:-.015em}.order .who span{display:block;color:var(--mute);font-size:15px}.order .sum{text-align:right;font-weight:600;white-space:nowrap}.order .sum span{display:block;color:var(--mute);font-weight:400;font-size:14px}
+.acts .go{width:auto;padding:0 16px;border-radius:99px;background:#fff;color:#000;font-weight:600;font-size:15px}
+@media(max-width:700px){#sums{gap:8px}#sums div{padding:14px;border-radius:18px}#sums span{font-size:13px}.order{flex-wrap:wrap;gap:10px 14px;padding:16px}.order .acts{width:100%}.order .acts .round{flex:1;border-radius:99px;border-color:var(--line);background:#ffffff0d;color:#fff}}
+
 /* forms */
 .cols{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:18px;align-items:start}.cols>div{display:grid;gap:18px;min-width:0}.cols>div+div{position:sticky;top:96px}
 .field{display:block;font-weight:500;margin-top:18px}.field:first-child{margin-top:0}
@@ -105,9 +114,14 @@ dialog{width:min(380px,calc(100% - 32px));padding:28px;border:1px solid var(--li
 </style></head><body>
 <div id="glow"></div>
 <header><a href="#products" class="round" id="back" aria-label="Back to products" title="Back" hidden></a><a href="#products" id="brand">Michaelfilms</a>
-<nav aria-label="Admin"><a href="#products"><b data-i="grid"></b>Products</a><a href="#home"><b data-i="tune"></b>Home page</a><a href="/" target="_blank" rel="noopener"><b data-i="out"></b>Store</a></nav></header>
+<nav aria-label="Admin"><a href="#products"><b data-i="grid"></b>Products</a><a href="#sales"><b data-i="chart"></b>Sales</a><a href="#home"><b data-i="tune"></b>Home page</a><a href="/" target="_blank" rel="noopener"><b data-i="out"></b>Store</a></nav></header>
 <main>
 <section id="products" hidden><div class="top"><h1>Products</h1><a class="solid" href="#new"><b data-i="plus"></b>Add</a></div><p class="mute" id="listhint">Drag to change the order. The top one shows first on your store.</p><div id="list"></div></section>
+
+<section id="sales" hidden><div class="top"><h1>Sales</h1></div>
+<div class="seg" id="range" role="radiogroup" aria-label="Time range"><label><input type="radio" name="days" value="7"><span>7 days</span></label><label><input type="radio" name="days" value="30" checked><span>30 days</span></label><label><input type="radio" name="days" value="365"><span>Year</span></label><label><input type="radio" name="days" value="0"><span>All</span></label></div>
+<div id="sums"></div><div class="card" id="best" hidden><h2>Best sellers</h2><ol></ol></div>
+<label class="field" id="findbox">Orders<input id="find" type="search" placeholder="Search by email, name or product" autocomplete="off" autocapitalize="off"></label><div id="orders"></div></section>
 
 <form id="product" hidden novalidate><div class="top"><h1 id="title">Add product</h1></div>
 <div class="cols"><div>
@@ -131,7 +145,7 @@ dialog{width:min(380px,calc(100% - 32px));padding:28px;border:1px solid var(--li
 <div class="save"><a class="quiet" href="#products">Cancel</a><button type="submit" class="solid"><b data-i="check"></b>Save</button></div></form>
 
 <form id="home" hidden novalidate><div class="top"><h1>Home page</h1></div>
-<div id="tabs" role="navigation" aria-label="Home page sections"><a href="#home/opening">Opening</a><a href="#home/colors">Colors</a><a href="#home/stills">Stills</a><a href="#home/slider">Before/after</a><a href="#home/text">Text</a><a href="#home/about">About</a><a href="#home/contact">Contact</a><a href="#home/links">Links</a></div>
+<div id="tabs" role="navigation" aria-label="Home page sections"><a href="#home/opening">Opening</a><a href="#home/colors">Colors</a><a href="#home/stills">Stills</a><a href="#home/slider">Before/after</a><a href="#home/text">Text</a><a href="#home/about">About</a><a href="#home/contact">Contact</a><a href="#home/links">Links</a><a href="#home/policy">Policy</a></div>
 <div class="card pane" id="t-opening"><h2>Opening photo or clip</h2><p class="mute">Fills the screen behind your name, and the letters turn white. Use at least 2400 px wide, or a short MP4.</p><div class="single" data-one="hero"><label class="drop"><input type="file" name="hero" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" ><b data-i="up"></b><span>Choose a photo or clip</span></label><div class="shot" id="p-hero"></div><input type="checkbox" name="remove_hero" hidden></div></div>
 <div class="card pane" id="t-colors"><h2>Colors</h2><p class="mute">Where the background and the big letters get their color.</p><div id="try"><i></i><b></b></div>
 <div class="lab">Background</div><div class="seg long" role="radiogroup"><label><input type="radio" name="glow_mode" value="colors" checked><span>My colors</span></label><label><input type="radio" name="glow_mode" value="cover"><span>Covers</span></label><label><input type="radio" name="glow_mode" value="image"><span>My image</span></label><label><input type="radio" name="glow_mode" value="none"><span>Black</span></label></div>
@@ -146,6 +160,7 @@ dialog{width:min(380px,calc(100% - 32px));padding:28px;border:1px solid var(--li
 <div class="card pane" id="t-about"><h2>About me</h2><p class="mute">The first line shows large. Leave a blank line between paragraphs.</p><div class="single" data-one="photo"><label class="drop"><input type="file" name="photo" accept="image/jpeg,image/png,image/webp" ><b data-i="up"></b><span>Choose your photo</span></label><div class="shot" id="p-photo"></div><input type="checkbox" name="remove_photo" hidden></div><label class="field">Your story<textarea name="about" rows="10"></textarea></label></div>
 <div class="card pane" id="t-contact"><h2>Contact popup</h2><p class="mute" id="contact-state"></p><label class="field">Title<input name="contact_title" ></label><label class="field">Text under it<input name="contact_text" ></label></div>
 <div class="card pane" id="t-links"><h2>Links</h2><p class="mute">Leave one empty to hide its symbol.</p><label class="field">Instagram<input name="instagram" type="url" inputmode="url" autocapitalize="off" placeholder="https://"></label><label class="field">TikTok<input name="tiktok" type="url" inputmode="url" autocapitalize="off" placeholder="https://"></label><label class="field">YouTube<input name="youtube" type="url" inputmode="url" autocapitalize="off" placeholder="https://"></label><label class="field">Spotify<input name="spotify" type="url" inputmode="url" autocapitalize="off" placeholder="https://"></label><label class="field">My gear<input name="gear" type="url" inputmode="url" autocapitalize="off" placeholder="https://"></label></div>
+<div class="card pane" id="t-policy"><h2>License and refund policy</h2><p class="mute">Linked at the bottom of your store and shown at checkout. Start a line with ## for a heading or - for a bullet. Leave empty to remove the page.</p><label class="field">Policy<textarea name="policy" rows="16"></textarea></label><p style="margin:14px 2px 0"><a href="/policy" target="_blank" rel="noopener" style="text-decoration:underline;text-underline-offset:3px">See the page</a></p></div>
 <div class="save" id="homesave" hidden><button type="button" class="quiet" id="discard">Discard</button><button type="submit" class="solid"><b data-i="check"></b>Save</button></div></form>
 </main>
 <p id="msg" role="status"></p>
@@ -153,7 +168,7 @@ dialog{width:min(380px,calc(100% - 32px));padding:28px;border:1px solid var(--li
 <script>
 const $=id=>document.getElementById(id);
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x)e.textContent=x;return e};
-const P={grid:'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',tune:'M4 8h9M17 8h3M4 16h3M11 16h9M13 8a2 2 0 1 0 4 0a2 2 0 1 0-4 0M7 16a2 2 0 1 0 4 0a2 2 0 1 0-4 0',out:'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6',plus:'M12 5v14M5 12h14',up:'M12 16V4M7 9l5-5 5 5M4 16v4h16v-4',check:'M5 12l5 5 9-10',back:'M19 12H5M11 6l-6 6 6 6',edit:'M4 20l1-5L16 4l4 4L9 19zM14 6l4 4',trash:'M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13',eye:'M2 12s4-7 10-7s10 7 10 7s-4 7-10 7s-10-7-10-7M12 9a3 3 0 1 0 0 6a3 3 0 0 0 0-6',x:'M6 6l12 12M18 6L6 18'};
+const P={chart:'M4 20h16M7 16v-5M12 16V5M17 16v-8',mail:'M3 6h18v12H3zM3 7l9 7 9-7',link:'M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1',grid:'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',tune:'M4 8h9M17 8h3M4 16h3M11 16h9M13 8a2 2 0 1 0 4 0a2 2 0 1 0-4 0M7 16a2 2 0 1 0 4 0a2 2 0 1 0-4 0',out:'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6',plus:'M12 5v14M5 12h14',up:'M12 16V4M7 9l5-5 5 5M4 16v4h16v-4',check:'M5 12l5 5 9-10',back:'M19 12H5M11 6l-6 6 6 6',edit:'M4 20l1-5L16 4l4 4L9 19zM14 6l4 4',trash:'M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13',eye:'M2 12s4-7 10-7s10 7 10 7s-4 7-10 7s-10-7-10-7M12 9a3 3 0 1 0 0 6a3 3 0 0 0 0-6',x:'M6 6l12 12M18 6L6 18'};
 const icon=n=>{const t=document.createElement('template');t.innerHTML=`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${P[n]}"/></svg>`;return t.content.firstChild};
 document.querySelectorAll('[data-i]').forEach(b=>b.replaceWith(icon(b.dataset.i)));$('back').append(icon('back'));
 let hush;const say=(t,stay)=>{clearTimeout(hush);$('msg').textContent=t;if(t&&!stay)hush=setTimeout(()=>$('msg').textContent='',4000)};
@@ -301,16 +316,16 @@ async function route(){
  const [view,id]=(location.hash.slice(1)||'products').split('/');say('');at=location.hash;
  const s=await getSettings(),form=view==='new'||view==='edit';await getProducts();
  if(view==='home'){const f=$('home');f.reset();saved=s;
-  for(const k of ['brand','headline','sub','heading','wipe_text','contact_title','contact_text','about','instagram','tiktok','youtube','spotify','gear','glow_mode','product_glow','name_mode','color1','color2','color3'])f.elements[k].value=s[k];
+  for(const k of ['brand','headline','sub','heading','wipe_text','contact_title','contact_text','policy','about','instagram','tiktok','youtube','spotify','gear','glow_mode','product_glow','name_mode','color1','color2','color3'])f.elements[k].value=s[k];
   document.querySelectorAll('[data-one]').forEach(d=>shot(d.dataset.one,s[d.dataset.one]));looks();
   $('contact-state').textContent=s.contact?'It is on, and opens from the envelope next to the bag.':'It is hidden until RESEND_API_KEY and CONTACT_EMAIL are set in Railway.';kept=s.stills;fresh=[];drawStills();tab(id)}
  else if(form){const f=$('product');f.reset();editing=list.find(p=>p.id===id)||null;
   $('title').textContent=editing?'Edit product':'Add product';
   if(editing)for(const k of ['title','price','was','vis','video'])f.elements[k].value=editing[k]||'';
   pick.covers=(editing?.covers||[]).map((src,old)=>({src,old}));pick.files=(editing?.files||[]).map((f,old)=>({...f,old}));drawPick('covers');drawPick('files');setDesc(editing?.desc||'');sale();vis()}
- else drawList();
- $('products').hidden=view==='home'||form;$('product').hidden=!form;$('home').hidden=view!=='home';$('back').hidden=!form;$('brand').hidden=form;
- document.querySelectorAll('nav a').forEach(a=>a.hash==='#'+(view==='home'?'home':'products')?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
+ else if(view==='sales')drawSales();else drawList();
+ $('products').hidden=view==='home'||view==='sales'||form;$('sales').hidden=view!=='sales';$('product').hidden=!form;$('home').hidden=view!=='home';$('back').hidden=!form;$('brand').hidden=form;
+ document.querySelectorAll('nav a').forEach(a=>a.hash==='#'+(/^(home|sales)$/.test(view)?view:'products')?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
  settled();scrollTo(0,0)}
 async function getSettings(){const s=await (await fetch('/api/settings')).json();$('brand').textContent=s.brand;
  $('glow').style.background=blend(s.color1,s.color2,s.color3);$('glow').classList.add('on');return s}
@@ -329,6 +344,32 @@ function drawList(){
   acts.append(del);r.append(grip,main,acts);movable(r,grip);return r}));
  $('listhint').hidden=list.length<2;
  if(!list.length){const n=el('div','card none'),a=el('a','solid','Add your first product');a.href='#new';n.append(el('p','mute','Nothing here yet.'),a);$('list').append(n)}}
+
+// sales, read from Stripe
+let orders=[],canEmail=false,ask=0;
+const cash=(c,cur='usd')=>new Intl.NumberFormat('en-US',{style:'currency',currency:cur}).format(c/100);
+async function drawSales(){const now=++ask,days=document.querySelector('#range :checked').value;
+ $('sums').replaceChildren();$('best').hidden=true;$('orders').replaceChildren(el('p','mute','Loading from Stripe...'));
+ let d;try{const r=await fetch('/admin/api/sales?days='+days);d=await r.json();if(!r.ok)throw Error(d.error)}catch(x){if(now===ask)$('orders').replaceChildren(el('p','mute',x instanceof TypeError||x instanceof SyntaxError?'Sales could not load. Try again.':x.message));return}
+ if(now!==ask)return;orders=d.sales;canEmail=d.canEmail;
+ const net=orders.reduce((n,o)=>n+o.total-o.refunded,0),kept=orders.filter(o=>!o.total||o.refunded<o.total),box=(v,t)=>{const x=el('div');x.append(el('b','',v),el('span','',t));return x};
+ $('sums').append(box(cash(net),'before Stripe fees'),box(String(kept.length),kept.length===1?'order':'orders'),box(kept.length?cash(net/kept.length):'$0.00','per order'));
+ const by={};for(const o of kept)for(const i of o.items)(by[i.id]??={t:i.title,n:0}).n++;const top=Object.values(by).sort((a,b)=>b.n-a.n).slice(0,5);
+ $('best').hidden=!top.length;$('best').querySelector('ol').replaceChildren(...top.map(x=>{const l=el('li');l.append(el('span','',x.t),el('span','',x.n+' sold'));return l}));
+ drawOrders()}
+function drawOrders(){const q=$('find').value.trim().toLowerCase(),hits=orders.filter(o=>!q||[o.email,o.name,...o.items.map(i=>i.title)].join(' ').toLowerCase().includes(q));
+ $('findbox').hidden=!orders.length;
+ $('orders').replaceChildren(...hits.slice(0,200).map(o=>{const r=el('div','order'),who=el('div','who'),sum=el('div','sum',o.total?cash(o.total,o.currency):'Free'),acts=el('div','acts');
+  who.append(el('strong','',o.items.map(i=>i.title).join(', ')),el('span','',[o.name,o.email].filter(Boolean).join(', ')),el('span','',new Date(o.at).toLocaleString([],{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'})+(o.test?', test order':'')));
+  if(o.refunded)sum.append(el('span','',o.refunded>=o.total?'Refunded':cash(o.refunded,o.currency)+' refunded'));
+  const btn=(i,label,fn)=>{const b=el('button','round');b.type='button';b.title=label;b.setAttribute('aria-label',label);b.append(icon(i));b.onclick=()=>fn(b);acts.append(b)};
+  if(canEmail&&o.email)btn('mail','Email them the download link',async b=>{if(!b.sure){b.classList.add('go');b.textContent='Send?';b.sure=setTimeout(()=>{b.sure=0;b.classList.remove('go');b.replaceChildren(icon('mail'))},3500);return}
+   clearTimeout(b.sure);b.sure=0;b.disabled=true;b.textContent='Sending';try{const x=await fetch('/admin/api/sales/'+o.id+'/email',{method:'POST'}),d=await x.json();say(x.ok?'Sent to '+d.to:d.error)}catch{say('The email could not be sent. Try again.')}b.disabled=false;b.classList.remove('go');b.replaceChildren(icon('mail'))});
+  btn('link','Copy download link',async()=>{try{await navigator.clipboard.writeText(o.link);say('Download link copied.')}catch{prompt('Copy this link',o.link)}});
+  if(o.stripe){const a=el('a','round');a.href=o.stripe;a.target='_blank';a.rel='noopener';a.title='Open in Stripe';a.setAttribute('aria-label','Open in Stripe');a.append(icon('out'));acts.append(a)}
+  r.append(who,sum,acts);return r}));
+ if(!hits.length)$('orders').append(el('p','mute',orders.length?'No orders match that.':'No sales in this time yet.'))}
+$('range').addEventListener('change',drawSales);$('find').oninput=drawOrders;
 
 function send(form,method,url,done,extra){
  const b=form.querySelector('[type=submit]'),bar=b.parentElement,x=new XMLHttpRequest(),data=new FormData(form);

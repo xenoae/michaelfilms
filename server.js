@@ -1,5 +1,6 @@
 const express = require('express'), multer = require('multer'), fs = require('fs'), path = require('path'), crypto = require('crypto');
 const sanitize = require('sanitize-html'), { marked } = require('marked');
+let sharp; try { sharp = require('sharp'); } catch (e) { console.error('Link preview images are off:', e.message); }
 const { STRIPE_SECRET_KEY, ADMIN_PASSWORD, BASE_URL = 'http://localhost:3000', PORT = 3000, RESEND_API_KEY, CONTACT_EMAIL, CONTACT_FROM = 'Michaelfilms <contact@michaelfilmsx.com>' } = process.env;
 if (!ADMIN_PASSWORD) throw new Error('Set ADMIN_PASSWORD in .env');
 const stripe = STRIPE_SECRET_KEY ? require('stripe')(STRIPE_SECRET_KEY) : null;
@@ -114,7 +115,36 @@ app.put('/admin/api/products/:id', upload, (req, res) => {
 });
 
 const SET = data('settings.json');
-let settings = { brand: 'Michaelfilms', headline: '', sub: '', heading: '', before: '', after: '', hero: '', stills: [], photo: '/about.jpg', wipe_text: 'With Michaelfilms color', contact_title: 'Say hi', contact_text: 'Questions about a preset, an order or working together. I read every message.',
+let settings = { brand: 'Michaelfilms', headline: '', sub: '', heading: '', before: '', after: '', hero: '', stills: [], photo: '/about.jpg', wipe_text: 'With Michaelfilms color', policy: `## License
+
+When you buy something here, you can:
+
+- Use it in your own videos and in paid work for clients
+- Use it on as many projects as you like
+- Change it to fit your look
+
+You can't:
+
+- Resell, share or give away the files, changed or not
+- Include them in another pack, free or paid
+- Claim them as your own
+
+You're buying a license to use the files. I still own them.
+
+## Refunds
+
+These are digital files, so they can't be returned and sales are usually final. I'll fix it or refund you if:
+
+- A file is broken and I can't get it working for you
+- What you got isn't what the listing described
+- You were charged twice by mistake
+
+Message me within 14 days of buying and include the email you paid with.
+
+Please check the requirements in the listing before you buy, including your editing software and any plugins it needs.
+
+If the law where you live gives you other rights, you still have them.`,
+  contact_title: 'Say hi', contact_text: 'Questions about a preset, an order or working together. I read every message.',
   glow_mode: 'colors', product_glow: 'cover', name_mode: 'cover', glow_image: '', name_image: '', color1: '#7f9ca3', color2: '#2f5e3a', color3: '#1f4257',
   about: `I'm Michael, a photographer and filmmaker living in Pennsylvania.
 
@@ -177,7 +207,7 @@ app.post('/api/contact', express.json({ limit: '30kb' }), async (req, res) => {
 });
 app.put('/admin/api/settings', upload, (req, res) => {
   const before = inUse();
-  for (const k of ['brand', 'headline', 'sub', 'heading', 'wipe_text', 'contact_title', 'contact_text', 'about', 'instagram', 'tiktok', 'youtube', 'spotify', 'gear']) if (typeof req.body[k] === 'string') settings[k] = req.body[k];
+  for (const k of ['brand', 'headline', 'sub', 'heading', 'wipe_text', 'contact_title', 'contact_text', 'policy', 'about', 'instagram', 'tiktok', 'youtube', 'spotify', 'gear']) if (typeof req.body[k] === 'string') settings[k] = req.body[k];
   for (const k of ['before', 'after', 'hero', 'photo', 'glow_image', 'name_image']) {
     if (req.files?.[k]) settings[k] = '/uploads/' + req.files[k][0].filename;
     else if (req.body['remove_' + k]) settings[k] = '';
@@ -211,6 +241,7 @@ app.post('/api/checkout', express.json(), async (req, res) => {
       line_items: items.map(p => ({ quantity: 1, price_data: { currency: 'usd', unit_amount: Math.round(p.price * 100), product_data: { name: p.title } } })),
       metadata: { products: items.map(p => p.id).join(',') },
       allow_promotion_codes: true,
+      ...(settings.policy && { custom_text: { submit: { message: `License and refund policy: ${BASE_URL}/policy` } } }),
       success_url: `${BASE_URL}/success?session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${BASE_URL}/?cart=1`
     });
@@ -246,9 +277,97 @@ app.get('/download/:session/:product/:i', async (req, res) => {
   f ? res.download(data('files/' + f.stored), f.name) : res.sendStatus(403);
 });
 
+// ---- sales, read straight from Stripe. Only orders made by this store count, even if the Stripe account has others
+let salesCache = {};
+async function sales(days) {
+  const key = String(days), hit = salesCache[key];
+  if (hit && Date.now() - hit.at < 60e3) return hit.data;
+  const out = []; let seen = 0;
+  for await (const s of stripe.checkout.sessions.list({ limit: 100, status: 'complete', expand: ['data.payment_intent.latest_charge'], ...(days && { created: { gte: Math.floor(Date.now() / 1000) - days * 86400 } }) })) {
+    if (++seen > 5000) break;
+    const ids = (s.metadata?.products || '').split(',').filter(Boolean);
+    if (!ids.length || s.payment_status === 'unpaid') continue;
+    const pi = s.payment_intent, items = ids.map(id => products.find(p => p.id === id));
+    out.push({
+      id: s.id, at: s.created * 1000, email: s.customer_details?.email || '', name: s.customer_details?.name || '', currency: s.currency || 'usd',
+      total: s.amount_total || 0, refunded: pi?.latest_charge?.amount_refunded || 0, test: !s.livemode,
+      items: items.map((p, i) => ({ id: ids[i], title: p?.title || 'Deleted product' })),
+      link: `${BASE_URL}/success?session_id=${s.id}`, stripe: pi?.id ? `https://dashboard.stripe.com/${s.livemode ? '' : 'test/'}payments/${pi.id}` : ''
+    });
+  }
+  salesCache[key] = { at: Date.now(), data: out };
+  return out;
+}
+app.get('/admin/api/sales', async (req, res) => {
+  if (!stripe) return res.status(503).json({ error: 'STRIPE_SECRET_KEY is not set in Railway.' });
+  try { res.json({ sales: await sales(Math.max(0, parseInt(req.query.days) || 0)), canEmail: !!RESEND_API_KEY }); }
+  catch (e) { console.error('Sales:', e.message); res.status(500).json({ error: 'Stripe did not answer. Try again in a minute.' }); }
+});
+// emails a buyer their download page, always to the address they paid with
+app.post('/admin/api/sales/:id/email', async (req, res) => {
+  if (!RESEND_API_KEY || !stripe) return res.status(503).json({ error: 'Email is not set up yet.' });
+  try {
+    const items = await purchased(req.params.id);
+    if (!items.length) return res.status(404).json({ error: 'That order has no downloads.' });
+    const to = (await stripe.checkout.sessions.retrieve(req.params.id)).customer_details?.email;
+    if (!to) return res.status(400).json({ error: 'That order has no email address.' });
+    const r = await fetch('https://api.resend.com/emails', {
+      method: 'POST', signal: AbortSignal.timeout(15000), headers: { Authorization: 'Bearer ' + RESEND_API_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ from: CONTACT_FROM, to: [to], ...(CONTACT_EMAIL && { reply_to: CONTACT_EMAIL }), subject: 'Your download from ' + settings.brand, text: `Hi,\n\nHere is your download page for ${items.map(p => p.title).join(', ')}:\n\n${BASE_URL}/success?session_id=${req.params.id}\n\nThe link is only for you, so please don't share it. If anything isn't working, reply to this email.\n\n${settings.brand}` })
+    });
+    if (!r.ok) throw new Error(`Resend ${r.status}: ${await r.text()}`);
+    res.json({ ok: true, to });
+  } catch (e) { console.error('Download email:', e.message); res.status(500).json({ error: 'The email could not be sent. Try again in a minute.' }); }
+});
+
+// ---- license and refund policy
+app.get('/policy', (req, res) => {
+  if (!settings.policy) return res.redirect('/');
+  res.send(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>License and refunds, ${esc(settings.brand)}</title><link rel="icon" href="/favicon.ico?v=1"><link rel="apple-touch-icon" href="/icon.png?v=1">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap" rel="stylesheet">
+<style>body{margin:0;background:#000;color:#c9c9cf;font:17px/1.7 Geist,system-ui,sans-serif}body::before{content:"";position:fixed;inset:-20%;z-index:-1;opacity:.3;filter:blur(100px) saturate(1.5);background:radial-gradient(circle at 18% 25%,${settings.color1},#0000 58%),radial-gradient(circle at 85% 35%,${settings.color2},#0000 58%),radial-gradient(circle at 50% 95%,${settings.color3},#0000 62%)}
+header{padding:22px max(4vw,20px)}header a{color:#f4f4f5;font-weight:600;font-size:18px;letter-spacing:-.03em;text-decoration:none}main{max-width:660px;margin:auto;padding:6vh 20px 120px;animation:in 1.2s cubic-bezier(.16,.84,.3,1)}
+h1{color:#f4f4f5;font-size:clamp(40px,8vw,68px);line-height:1;letter-spacing:-.055em;margin:0 0 48px}h2,h3{color:#f4f4f5;font-size:28px;letter-spacing:-.04em;line-height:1.2;margin:56px 0 14px}h3{font-size:21px;margin-top:36px}p{margin:0 0 16px}p:empty{display:none}ul,ol{margin:0 0 20px;padding-left:1.3em}li{margin:6px 0}li::marker,strong,main a{color:#f4f4f5}
+.back{display:inline-block;margin-top:40px;padding:13px 24px;border:1px solid #ffffff30;border-radius:99px;text-decoration:none}@keyframes in{from{opacity:0;translate:0 20px}}@media(prefers-reduced-motion:reduce){main{animation:none}}</style></head>
+<body><header><a href="/">${esc(settings.brand)}</a></header><main><h1>License and refunds</h1>${describe(settings.policy)}<a class="back" href="/${RESEND_API_KEY && CONTACT_EMAIL ? '?contact=1">Message me' : '">Back to the store'}</a></main></body></html>`);
+});
+
+// ---- link previews: what shows when a page is shared in a message or post
+const previews = new Map();
+app.get('/preview/:id.jpg', async (req, res) => {
+  const p = req.params.id === 'home' ? products.find(p => !p.deleted && p.vis === 'Visible' && p.covers[0]) : find(req.params.id);
+  if (p?.vis === 'Invisible') return res.sendStatus(404);
+  const src = p?.covers[0] ? data(p.covers[0].slice(1)) : dir('about.jpg');
+  try {
+    if (!sharp) return res.sendFile(src);
+    if (!previews.has(src)) {
+      if (previews.size > 60) previews.clear();
+      // the whole cover, uncropped, over a blurred copy of itself
+      const W = 1200, H = 630, back = await sharp(src).resize(W, H, { fit: 'cover' }).blur(38).modulate({ brightness: .55 }).flatten({ background: '#000' }).toBuffer();
+      const front = await sharp(src).resize(W - 100, H - 60, { fit: 'inside' }).toBuffer();
+      previews.set(src, await sharp(back).composite([{ input: front, gravity: 'centre' }]).jpeg({ quality: 84 }).toBuffer());
+    }
+    res.set('Cache-Control', 'public, max-age=86400').type('jpg').send(previews.get(src));
+  } catch (e) { console.error('Preview:', e.message); res.sendFile(dir('about.jpg')); }
+});
+const plain = html => sanitize(html.replace(/<\/(p|li|h\d|blockquote)>/g, ' '), { allowedTags: [], allowedAttributes: {} }).replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/\s+/g, ' ').trim();
+const shorten = t => t.length > 180 ? t.slice(0, 177).replace(/\s+\S*$/, '') + '...' : t;
+const PAGE = fs.readFileSync(dir('index.html'), 'utf8');
+function page(req, res) {
+  const p = typeof req.query.p === 'string' && find(req.query.p), shown = p && p.vis !== 'Invisible' ? p : null;
+  const title = shown ? shown.title : settings.brand, url = BASE_URL + (shown ? '/?p=' + shown.id : '/');
+  const about = shorten(shown ? `$${shown.price}${shown.was ? ` (was $${shown.was})` : ''}. ${plain(describe(shown.desc))}`.trim() : settings.headline || settings.sub || 'After Effects and DaVinci Resolve presets.');
+  const cover = shown?.covers[0] || products.find(p => !p.deleted && p.vis === 'Visible' && p.covers[0])?.covers[0] || '0', image = `${BASE_URL}/preview/${shown ? shown.id : 'home'}.jpg?v=${path.basename(cover).slice(0, 8)}`;
+  const tag = (k, v, a = 'property') => `<meta ${a}="${k}" content="${esc(String(v))}">`;
+  res.set('Cache-Control', 'no-cache').type('html').send(PAGE.replace('<title>Michaelfilms</title>', () => [`<title>${esc(shown ? shown.title + ', ' + settings.brand : settings.brand)}</title>`,
+    tag('description', about, 'name'), `<link rel="canonical" href="${esc(url)}">`, shown?.vis === 'Unlisted' ? tag('robots', 'noindex', 'name') : '', tag('theme-color', '#000000', 'name'),
+    tag('og:site_name', settings.brand), tag('og:type', shown ? 'product' : 'website'), tag('og:title', title), tag('og:description', about), tag('og:url', url), tag('og:image', image), tag('og:image:width', 1200), tag('og:image:height', 630), tag('og:image:alt', title),
+    shown ? tag('product:price:amount', shown.price) + tag('product:price:currency', 'USD') : '', tag('twitter:card', 'summary_large_image', 'name')].join('')));
+}
+
 app.use('/uploads', express.static(data('uploads')));
 for (const f of ['favicon.ico', 'icon.png']) app.get('/' + f, (req, res) => res.sendFile(dir(f)));
 app.get('/about.jpg', (req, res) => res.sendFile(dir('about.jpg')));
-app.get(['/', '/index.html'], (req, res) => res.sendFile(dir('index.html')));
+app.get(['/', '/index.html'], page);
 app.use((err, req, res, next) => { console.error(err); res.status(500).json({ error: 'Something went wrong. Try again.' }); });
 app.listen(PORT, () => console.log('http://localhost:' + PORT));
