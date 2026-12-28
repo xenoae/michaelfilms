@@ -1,4 +1,5 @@
 const express = require('express'), multer = require('multer'), fs = require('fs'), path = require('path'), crypto = require('crypto');
+const sanitize = require('sanitize-html'), { marked } = require('marked');
 const { STRIPE_SECRET_KEY, ADMIN_PASSWORD, BASE_URL = 'http://localhost:3000', PORT = 3000 } = process.env;
 if (!ADMIN_PASSWORD) throw new Error('Set ADMIN_PASSWORD in .env');
 const stripe = STRIPE_SECRET_KEY ? require('stripe')(STRIPE_SECRET_KEY) : null;
@@ -12,12 +13,24 @@ const DB = data('products.json');
 let products = fs.existsSync(DB) ? JSON.parse(fs.readFileSync(DB)) : [];
 const save = () => { fs.writeFileSync(DB + '.tmp', JSON.stringify(products, null, 2)); fs.renameSync(DB + '.tmp', DB); };
 const find = id => products.find(p => p.id === id && !p.deleted);
-const view = ({ files, ...p }) => ({ ...p, files: files.map(f => {
+// descriptions are saved as cleaned-up HTML. Older ones are plain text with **stars** and get converted when shown
+const COLOR = [/^#[0-9a-f]{3,8}$/i, /^rgba?\([\d\s.,%]+\)$/, /^[a-z]+$/i];
+const clean = html => sanitize(html, {
+  allowedTags: ['p', 'br', 'strong', 'b', 'em', 'i', 'u', 's', 'h2', 'h3', 'h4', 'ul', 'ol', 'li', 'blockquote', 'a', 'img', 'iframe', 'hr', 'span', 'code', 'pre'],
+  allowedAttributes: { a: ['href', 'target', 'rel'], img: ['src', 'alt'], iframe: ['src', 'allowfullscreen'], '*': ['style'], p: ['class'], h2: ['class'], h3: ['class'], h4: ['class'], blockquote: ['class'] },
+  allowedClasses: { '*': ['ql-indent-*'] },
+  allowedStyles: { '*': { color: COLOR, 'background-color': COLOR, 'text-align': [/^(left|center|right|justify)$/] } },
+  allowedSchemes: ['http', 'https', 'mailto'], allowedIframeHostnames: ['www.youtube.com', 'www.youtube-nocookie.com', 'player.vimeo.com'],
+  exclusiveFilter: f => f.tag === 'img' && !/^\/uploads\/[\w.-]+$/.test(f.attribs.src || ''),
+  transformTags: { a: sanitize.simpleTransform('a', { target: '_blank', rel: 'noopener' }) }
+}).trim();
+const describe = d => !d || /^\s*</.test(d) ? clean(d || '') : clean(marked.parse(d.replace(/\r/g, ''), { breaks: true })).replace(/<\/(p|ul|ol|h[2-4])>\s*(?=<)/g, (m, t) => /^(p|ul|ol)$/.test(t) ? `</${t}><p></p>` : `</${t}>`).replace(/(<li>(?:(?!<\/li>).)*)<p><\/p>/gs, '$1');
+const view = ({ files, ...p }) => ({ ...p, desc: describe(p.desc), files: files.map(f => {
   let size = 0; try { size = fs.statSync(data('files/' + f.stored)).size; } catch {}
   return { ext: path.extname(f.name).slice(1).toUpperCase() || 'FILE', size };
 }) });
 
-const MEDIA = ['covers', 'before', 'after', 'hero', 'stills', 'photo', 'glow_image', 'name_image'];
+const MEDIA = ['covers', 'before', 'after', 'hero', 'stills', 'photo', 'glow_image', 'name_image', 'desc_image'];
 const IMG = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp' };
 const VID = { 'video/mp4': '.mp4', 'video/webm': '.webm' };
 const upload = multer({
@@ -27,7 +40,7 @@ const upload = multer({
   }),
   fileFilter: (req, f, cb) => cb(null, !MEDIA.includes(f.fieldname) || f.mimetype in IMG || (f.fieldname === 'hero' && f.mimetype in VID)),
   limits: { fileSize: 5 * 1024 ** 3 }
-}).fields([{ name: 'files', maxCount: 20 }, { name: 'covers', maxCount: 9 }, { name: 'before', maxCount: 1 }, { name: 'after', maxCount: 1 }, { name: 'hero', maxCount: 1 }, { name: 'photo', maxCount: 1 }, { name: 'stills', maxCount: 20 }, { name: 'glow_image', maxCount: 1 }, { name: 'name_image', maxCount: 1 }]);
+}).fields([{ name: 'files', maxCount: 20 }, { name: 'covers', maxCount: 9 }, { name: 'before', maxCount: 1 }, { name: 'after', maxCount: 1 }, { name: 'hero', maxCount: 1 }, { name: 'photo', maxCount: 1 }, { name: 'stills', maxCount: 20 }, { name: 'glow_image', maxCount: 1 }, { name: 'name_image', maxCount: 1 }, { name: 'desc_image', maxCount: 1 }]);
 
 // the admin sends the order as "old:2,new:0,..." so existing and new uploads can be mixed, moved and removed
 const arrange = (order, old, fresh) => typeof order !== 'string' ? (fresh.length ? fresh : old)
@@ -46,6 +59,13 @@ app.use('/admin', (req, res, next) => {
   next();
 });
 app.get('/admin', (req, res) => res.sendFile(dir('admin.html')));
+// the description editor, loaded only by the admin page
+for (const f of ['quill/dist/quill.js', 'quill/dist/quill.snow.css', 'marked/lib/marked.umd.js'])
+  app.get('/admin/lib/' + path.basename(f), (req, res) => res.sendFile(dir('node_modules/' + f)));
+app.post('/admin/api/image', upload, (req, res) => {
+  const f = req.files?.desc_image?.[0];
+  f ? res.json({ url: '/uploads/' + f.filename }) : res.status(400).json({ error: 'Use a JPG, PNG or WebP.' });
+});
 app.get('/admin/api/products', (req, res) => res.json(products.filter(p => !p.deleted).map(p => {
   const v = view(p); return { ...v, files: v.files.map((f, i) => ({ ...f, name: p.files[i].name })) };
 })));
@@ -54,7 +74,7 @@ app.post('/admin/api/products', upload, (req, res) => {
   const files = arrange(req.body.file_order, [], filesOf(req));
   if (!title || !(Number(price) >= 0.5) || !files.length) return res.status(400).json({ error: 'Title, a file and a price of at least $0.50 are required.' });
   products.push({
-    id: crypto.randomUUID(), title, price: Number(price).toFixed(2), was: Number(was) > Number(price) ? Number(was).toFixed(2) : '', desc, video,
+    id: crypto.randomUUID(), title, price: Number(price).toFixed(2), was: Number(was) > Number(price) ? Number(was).toFixed(2) : '', desc: clean(desc), video,
     vis: ['Visible', 'Invisible', 'Unlisted'].includes(vis) ? vis : 'Invisible',
     covers: arrange(req.body.cover_order, [], coversOf(req)).slice(0, 9),
     files
@@ -68,7 +88,7 @@ app.put('/admin/api/products/:id', upload, (req, res) => {
   if (!title || !(Number(price) >= 0.5)) return res.status(400).json({ error: 'Title and a price of at least $0.50 are required.' });
   const files = arrange(req.body.file_order, p.files, filesOf(req));
   if (!files.length) return res.status(400).json({ error: 'Keep or add at least one product file.' });
-  Object.assign(p, { files, covers: arrange(req.body.cover_order, p.covers, coversOf(req)).slice(0, 9), title, price: Number(price).toFixed(2), was: Number(was) > Number(price) ? Number(was).toFixed(2) : '', desc, video });
+  Object.assign(p, { files, covers: arrange(req.body.cover_order, p.covers, coversOf(req)).slice(0, 9), title, price: Number(price).toFixed(2), was: Number(was) > Number(price) ? Number(was).toFixed(2) : '', desc: clean(desc), video });
   if (['Visible', 'Invisible', 'Unlisted'].includes(vis)) p.vis = vis;
   save(); tidy(before); res.json({ ok: true });
 });
@@ -96,7 +116,7 @@ if (fs.existsSync(SET)) {
 // every uploaded file the site still needs. Deleted products keep their preset files so past buyers can download, but not their covers
 const inUse = () => new Set([
   ...['before', 'after', 'hero', 'photo', 'glow_image', 'name_image'].map(k => settings[k]), ...settings.stills,
-  ...products.flatMap(p => [...(p.deleted ? [] : p.covers), ...p.files.map(f => '/files/' + f.stored)])
+  ...products.flatMap(p => [...(p.deleted ? [] : [...p.covers, ...(p.desc || '').match(/\/uploads\/[\w.-]+/g) || []]), ...p.files.map(f => '/files/' + f.stored)])
 ].filter(x => /^\/(uploads|files)\/[\w.-]+$/.test(x || '')));
 const drop = x => fs.unlink(data(x.slice(1)), e => e && e.code !== 'ENOENT' && console.error(e.message));
 // delete what was in use before a change and is not any more

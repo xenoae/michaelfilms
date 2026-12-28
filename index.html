@@ -73,7 +73,13 @@ h1{font-weight:600;letter-spacing:-.05em;line-height:1}
 .actions .round{width:58px;height:58px}
 .pay{display:flex;flex:1;align-items:center;justify-content:center;gap:10px;height:58px;border-radius:99px;background:#fff;color:#000;font-weight:600;font-size:17px;transition:background .4s}
 .pay:hover{background:#d9d9dd}.pay:disabled{opacity:.6;cursor:wait}
-.desc{white-space:pre-wrap;color:#c9c9cf;margin:30px 0}.desc p{margin:0 0 1.6em}.desc b{color:#fff;font-weight:600}
+.desc{color:#c9c9cf;margin:30px 0;overflow-wrap:anywhere}.desc p{margin:.5em 0;min-height:1lh}.desc p:empty{min-height:.8em;margin:0}
+.desc strong,.desc b,.desc h2,.desc h3,.desc h4{color:#fff;font-weight:600}
+.desc h2{font-size:26px;line-height:1.2;letter-spacing:-.03em;margin:.9em 0 .4em}.desc h3{font-size:21px;line-height:1.25;letter-spacing:-.02em;margin:.9em 0 .4em}.desc h4{font-size:17px;margin:.9em 0 .4em}
+.desc ul,.desc ol{margin:.5em 0;padding-left:1.7em}.desc li{margin:.25em 0;padding-left:.2em}.desc li::marker{color:#fff}
+.desc blockquote{margin:1em 0;padding-left:16px;border-left:3px solid #ffffff40}.desc a{color:#fff;text-decoration:underline;text-underline-offset:3px}
+.desc img{display:block;max-width:100%;height:auto;border-radius:12px}.desc iframe{display:block;width:100%;aspect-ratio:16/9;border:0;border-radius:12px;margin:1em 0}.desc hr{border:0;border-top:1px solid var(--line);margin:1.6em 0}.desc pre{white-space:pre-wrap}
+.desc .ql-indent-1{padding-left:2em}.desc .ql-indent-2{padding-left:4em}.desc .ql-indent-3{padding-left:6em}.desc .ql-indent-4{padding-left:8em}.desc .ql-indent-5{padding-left:10em}.desc .ql-indent-6{padding-left:12em}.desc .ql-indent-7{padding-left:14em}.desc .ql-indent-8{padding-left:16em}
 .files{display:flex;flex-wrap:wrap;gap:10px;border-top:1px solid var(--line);padding-top:20px}
 .files span{display:flex;gap:8px;align-items:center;border:1px solid var(--line);border-radius:99px;padding:6px 14px;color:var(--mute);font-size:13px}
 
@@ -285,7 +291,7 @@ function product(p){
   $('open').animate({scale:[1,1.16,1]},{duration:calm?0:700,easing:'ease'})};
  add.dataset.add=p.id;actions.append(add,buy);
  if(/^https?:\/\//.test(p.video)){const v=el('a','round');v.href=p.video;v.target='_blank';v.rel='noopener';v.title='Watch preview';v.setAttribute('aria-label','Watch preview');v.append(icon('play'));actions.append(v)}
- const d=el('div','desc');p.desc.replace(/\r/g,'').replace(/\n{3,}/g,'\n\n').split('\n\n').forEach(x=>{const q=el('p','rv');x.split(/\*\*(.+?)\*\*/s).forEach((t,i)=>q.append(i%2?el('b','',t):t));d.append(q)});
+ const d=el('div','desc');d.innerHTML=p.desc;for(const x of d.children)x.classList.add('rv');
  const files=el('div','files');for(const f of p.files){const t=el('span');t.append(icon('down'),`${f.ext} ${f.size<1e6?Math.ceil(f.size/1e3)+' KB':Math.round(f.size/1e6)+' MB'}`);files.append(t)}
  info.append(el('h1','',p.title),price,actions,d,files);
  for(const e of [back,info.firstChild,price,actions,files])e.classList.add('rv');
