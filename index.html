@@ -407,7 +407,7 @@ function clockFor(p){const c=el('div','count'),parts=['days','hours','minutes','
 const timed=p=>(p.until=Date.now()+p.wait,p);
 async function opened(){const [list,next]=await Promise.all([get('/api/products'),get('/api/drops')]).catch(()=>[]);if(!list)return setTimeout(opened,5000);all=list;drops=(next||[]).map(timed);drawCart();render()}
 const notify=p=>{const b=el('button','pay');b.append(icon('mail'),'Tell me when');b.setAttribute('aria-label','Email me when '+p.title+' drops');b.onclick=()=>gift(p,true);return b};
-const firstIn=p=>p.early?`Bought from me before? Use the same email and you'll get in ${p.early} hours early.`:'';
+const firstIn=p=>p.early?`Bought from me before? Use the same email and you'll get in ${p.early} hour${p.early===1?'':'s'} early.`:'';
 function dropPanel(p){const s=el('section','drop rv'),a=el('a','pic'),t=el('div'),h=el('h2'),l=el('a','',p.title);a.href=l.href='/?p='+p.id;a.onclick=l.onclick=e=>{if(e.ctrlKey||e.metaKey||e.shiftKey)return;e.preventDefault();go(a.href)};
  if(p.covers[0]){const i=el('img');i.src=p.covers[0];i.alt=p.title;a.append(i)}h.append(l);t.append(h,el('p','day',long(p.until)),clockFor(p),notify(p));if(firstIn(p))t.append(el('p','soft',firstIn(p)));s.append(a,t);return s}
 

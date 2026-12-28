@@ -94,7 +94,7 @@ const arrange = (order, old, fresh) => typeof order !== 'string' ? (fresh.length
 // a drop is a product with a future release time (drop, in ms) and maybe early hours for past buyers
 const released = p => !p.drop || Date.now() >= p.drop;
 const dropOf = (req, p = {}) => {
-  const at = Math.round(Number(req.body.drop)) || 0, early = [0, 24, 48].includes(Number(req.body.early)) ? Number(req.body.early) : 0;
+  const at = Math.round(Number(req.body.drop)) || 0, early = Math.min(720, Math.max(0, Math.round(Number(req.body.early)) || 0));
   if (at > Date.now()) return { drop: at, early };
   return p.drop ? { drop: Math.min(p.drop, Date.now()), early: p.early || 0 } : { drop: 0, early: 0 }; // taken off the calendar means it is out now
 };
@@ -168,7 +168,7 @@ app.put('/admin/api/products/:id', upload, (req, res) => {
 });
 
 const SET = data('settings.json');
-let settings = { brand: 'Michaelfilms', headline: '', sub: '', heading: '', before: '', after: '', hero: '', stills: [], photo: '/about.jpg', wipe_text: 'With Michaelfilms color', link_days: '30', review_days: '7', bundle_min: '2', bundle_pct: '10', all_pct: '30', up_id: 'auto', up_pct: '40', address: '', policy: `## License
+let settings = { brand: 'Michaelfilms', headline: '', sub: '', heading: '', before: '', after: '', hero: '', stills: [], photo: '/about.jpg', wipe_text: 'With Michaelfilms color', link_days: '30', max_downloads: '10', review_days: '7', bundle_min: '2', bundle_pct: '10', all_pct: '30', up_id: 'auto', up_pct: '40', address: '', policy: `## License
 
 When you buy something here, you can:
 
@@ -272,8 +272,13 @@ app.put('/admin/api/settings', upload, (req, res) => {
     if (req.files?.[k]) settings[k] = '/uploads/' + req.files[k][0].filename;
     else if (req.body['remove_' + k]) settings[k] = '';
   }
-  for (const [k, ok] of Object.entries({ glow_mode: ['cover', 'colors', 'image', 'none'], product_glow: ['cover', 'home'], name_mode: ['cover', 'colors', 'image', 'white'], link_days: ['30', '365', '0'], review_days: ['0', '7', '14'], bundle_min: ['2', '3', '4'], bundle_pct: ['0', '5', '10', '15', '20', '25'], all_pct: ['0', '25', '30', '35', '40', '50'], up_pct: ['20', '30', '40', '50'] }))
+  for (const [k, ok] of Object.entries({ glow_mode: ['cover', 'colors', 'image', 'none'], product_glow: ['cover', 'home'], name_mode: ['cover', 'colors', 'image', 'white'] }))
     if (ok.includes(req.body[k])) settings[k] = req.body[k];
+  // numbers typed in admin: [lowest, highest, decimals]
+  for (const [k, [low, high, dec]] of Object.entries({ bundle_pct: [0, 90, 1], all_pct: [0, 90, 1], up_pct: [0, 90, 1], bundle_min: [2, 50, 0], link_days: [0, 3650, 0], review_days: [0, 60, 0], max_downloads: [1, 1000, 0] })) {
+    const raw = String(req.body[k] ?? '').trim(), n = Number(raw);
+    if (raw && n >= low && n <= high && Number(n.toFixed(dec)) === n) settings[k] = String(n);
+  }
   if (typeof req.body.up_id === 'string' && (['auto', 'off'].includes(req.body.up_id) || find(req.body.up_id))) settings.up_id = req.body.up_id;
   if (typeof req.body.address === 'string') settings.address = req.body.address.replace(/\r/g, '').trim().slice(0, 300);
   for (const k of ['color1', 'color2', 'color3']) if (/^#[0-9a-f]{6}$/i.test(req.body[k])) settings[k] = req.body[k];
@@ -444,7 +449,7 @@ app.post('/api/checkout', express.json(), async (req, res) => {
 });
 
 // ---- download links. What each order has used is kept in orders.json: { off, from, emailed, tries, files: { product/file: times } }
-const MAX = 10, ORDERS = data('orders.json');
+const maxDownloads = () => Number(settings.max_downloads), ORDERS = data('orders.json');
 let orders = fs.existsSync(ORDERS) ? JSON.parse(fs.readFileSync(ORDERS)) : {};
 const note = (id, change) => { orders[id] = { ...orders[id], ...change }; fs.writeFileSync(ORDERS + '.tmp', JSON.stringify(orders)); fs.renameSync(ORDERS + '.tmp', ORDERS); };
 const refundedAll = s => { const c = s.payment_intent?.latest_charge; return !!c && c.amount_refunded > 0 && c.amount_refunded >= s.amount_total; };
@@ -469,7 +474,7 @@ const quiet = res => res.set({ 'X-Robots-Tag': 'noindex, nofollow', 'Referrer-Po
 
 async function emailLink(o, once) {
   await mail({ to: [o.s.customer_details.email], ...(CONTACT_EMAIL && { reply_to: CONTACT_EMAIL }), subject: 'Your download from ' + settings.brand,
-      text: `Hi,\n\n${o.free ? 'Here is your free download' : 'Thanks for your order. Here is your download page'} for ${o.items.map(p => p.title).join(', ')}:\n\n${BASE_URL}/success?session_id=${o.s.id}\n\n${Number(settings.link_days) ? `The link works for ${settings.link_days} days. ` : ''}It's only for you, so please don't share it. If anything isn't working, reply to this email.\n\n${settings.brand}${o.free && o.lead.news ? `\n\nYou'll also hear from me about new releases. Unsubscribe any time: ${BASE_URL}/unsubscribe?t=${o.lead.token}` : ''}` }, once && 'download/' + o.s.id);
+      text: `Hi,\n\n${o.free ? 'Here is your free download' : 'Thanks for your order. Here is your download page'} for ${o.items.map(p => p.title).join(', ')}:\n\n${BASE_URL}/success?session_id=${o.s.id}\n\n${Number(settings.link_days) ? `The link works for ${settings.link_days} day${+settings.link_days === 1 ? '' : 's'}. ` : ''}It's only for you, so please don't share it. If anything isn't working, reply to this email.\n\n${settings.brand}${o.free && o.lead.news ? `\n\nYou'll also hear from me about new releases. Unsubscribe any time: ${BASE_URL}/unsubscribe?t=${o.lead.token}` : ''}` }, once && 'download/' + o.s.id);
 }
 // every paid order gets its link once, even if the buyer closes the tab before it loads
 const sending = new Set();
@@ -771,7 +776,7 @@ app.get('/success', async (req, res) => {
 main{width:min(440px,100% - 32px);text-align:center;padding:40px 0}i{display:inline-grid;place-items:center;width:64px;height:64px;border-radius:50%;background:#fff;color:#000}
 h2{font-size:15px;font-weight:500;margin:32px 0 12px}a{display:flex;justify-content:space-between;gap:12px;align-items:center;text-align:left;overflow-wrap:anywhere;color:inherit;text-decoration:none;border:1px solid #ffffff24;border-radius:14px;padding:16px 18px;margin-top:10px}
 a:hover{background:#fff;color:#000}.help{display:inline-block;border:0;padding:10px 14px;margin-top:4px;text-decoration:underline;text-underline-offset:4px}.help:hover{background:none;color:#fff}.yes{display:block;margin:18px auto 0;font:inherit;font-weight:500;color:inherit;background:none;border:1px solid #ffffff30;border-radius:99px;padding:12px 22px;cursor:pointer;transition:background .4s,color .4s}.yes:not(:disabled):hover{background:#fff;color:#000}.yes:disabled{cursor:default;color:#94949c}svg{flex:none}p{color:#94949c;margin-top:32px}main>*{animation:in 1.3s cubic-bezier(.16,.84,.3,1) backwards}main>:nth-child(2){animation-delay:.25s}main>:nth-child(n+3){animation-delay:.45s}@keyframes in{from{opacity:0;translate:0 24px}}@media(prefers-reduced-motion:reduce){@keyframes in{from{opacity:0}}}</style>
-<main><i>${icon(why ? 'M6 11h12v9H6zM9 11V8a3 3 0 0 1 6 0v3' : 'M5 12l5 5 9-10')}</i>${why ? `<h2>${why}</h2><a href="/${hasContact ? '?contact=1" data-contact><span>Message me for help' : '"><span>Back to the store'}</span>${icon('M9 5l7 7-7 7')}</a>` : `${links}<p>${o.free ? 'You can come back to this page from the email.' : RESEND_API_KEY ? 'This page is on its way to your email too. Check spam if you don\'t see it.' : 'Bookmark this page to download again.'}${Number(settings.link_days) ? ` The link works for ${settings.link_days} days.` : ''}</p>${hasContact ? '<a class="help" href="/?contact=1" data-contact>Need help? Message me</a>' : ''}${RESEND_API_KEY && o.s.customer_details?.email && !newsList().has(o.s.customer_details.email.trim().toLowerCase()) ? `<button id="yes" class="yes">Email me about new drops</button>` : ''}`}</main>${contactPop(/^(cs|free)_\w{1,200}$/.test(id) ? id : '')}${why ? '' : "<script>localStorage.removeItem('cart');const y=document.getElementById('yes');if(y)y.onclick=async()=>{y.disabled=true;try{const r=await fetch('/api/news',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({session_id:new URLSearchParams(location.search).get('session_id')})});if(!r.ok)throw 0;y.textContent=\"Done. You'll hear from me when something drops.\"}catch{y.disabled=false;y.textContent='That did not work. Try again'}}</script>"}`);
+<main><i>${icon(why ? 'M6 11h12v9H6zM9 11V8a3 3 0 0 1 6 0v3' : 'M5 12l5 5 9-10')}</i>${why ? `<h2>${why}</h2><a href="/${hasContact ? '?contact=1" data-contact><span>Message me for help' : '"><span>Back to the store'}</span>${icon('M9 5l7 7-7 7')}</a>` : `${links}<p>${o.free ? 'You can come back to this page from the email.' : RESEND_API_KEY ? 'This page is on its way to your email too. Check spam if you don\'t see it.' : 'Bookmark this page to download again.'}${Number(settings.link_days) ? ` The link works for ${settings.link_days} day${+settings.link_days === 1 ? '' : 's'}.` : ''}</p>${hasContact ? '<a class="help" href="/?contact=1" data-contact>Need help? Message me</a>' : ''}${RESEND_API_KEY && o.s.customer_details?.email && !newsList().has(o.s.customer_details.email.trim().toLowerCase()) ? `<button id="yes" class="yes">Email me about new drops</button>` : ''}`}</main>${contactPop(/^(cs|free)_\w{1,200}$/.test(id) ? id : '')}${why ? '' : "<script>localStorage.removeItem('cart');const y=document.getElementById('yes');if(y)y.onclick=async()=>{y.disabled=true;try{const r=await fetch('/api/news',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({session_id:new URLSearchParams(location.search).get('session_id')})});if(!r.ok)throw 0;y.textContent=\"Done. You'll hear from me when something drops.\"}catch{y.disabled=false;y.textContent='That did not work. Try again'}}</script>"}`);
 });
 const STAR = '<svg viewBox="0 0 24 24"><path d="M12 2.6l2.9 6 6.5.9-4.7 4.6 1.1 6.5L12 17.5l-5.8 3.1 1.1-6.5L2.6 9.5l6.5-.9z"/></svg>';
 app.get('/review', async (req, res) => {
@@ -812,7 +817,7 @@ app.get('/download/:session/:product/:i', async (req, res) => {
   if (req.method === 'HEAD' || isAdmin(req)) return res.download(file, f.name);
   const key = product + '/' + i, who = [session, key, req.get('cf-connecting-ip') || req.ip].join(), used = orders[session]?.files?.[key] || 0;
   if (!(Date.now() - recent.get(who) < 6e5)) {
-    if (used >= MAX) return res.status(403).type('html').send(`<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><title>Download limit</title><link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap" rel="stylesheet"><body style="margin:0;background:#000;color:#f4f4f5;font:17px/1.6 Geist,system-ui,sans-serif;display:grid;place-items:center;min-height:90vh;text-align:center;padding:24px"><p>This file has been downloaded ${MAX} times, which is the limit for one order.<br>${hasContact ? '<a style="color:#fff" href="/?contact=1" data-contact>Message me</a> if you need it again.' : ''}</p>${contactPop(session)}`);
+    if (used >= maxDownloads()) return res.status(403).type('html').send(`<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><title>Download limit</title><link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap" rel="stylesheet"><body style="margin:0;background:#000;color:#f4f4f5;font:17px/1.6 Geist,system-ui,sans-serif;display:grid;place-items:center;min-height:90vh;text-align:center;padding:24px"><p>This file has been downloaded ${maxDownloads()} times, which is the limit for one order.<br>${hasContact ? '<a style="color:#fff" href="/?contact=1" data-contact>Message me</a> if you need it again.' : ''}</p>${contactPop(session)}`);
     if (recent.size > 5000) recent.clear();
     recent.set(who, Date.now());
     note(session, { files: { ...orders[session]?.files, [key]: used + 1 } });
@@ -845,8 +850,8 @@ async function sales(days) {
 app.get('/admin/api/sales', async (req, res) => {
   if (!stripe) return res.status(503).json({ error: 'STRIPE_SECRET_KEY is not set in Railway.' });
   try { const list = (await sales(Math.max(0, parseInt(req.query.days) || 0))).map(({ created, amount_total, payment_intent, ...x }) => ({
-    ...x, state: linkState({ id: x.id, created, amount_total, payment_intent }), emailed: orders[x.id]?.emailed || 0, downloads: Object.values(orders[x.id]?.files || {}).reduce((a, b) => a + b, 0), full: Object.values(orders[x.id]?.files || {}).some(n => n >= MAX) }));
-    res.json({ sales: list, canEmail: !!RESEND_API_KEY, days: settings.link_days, max: MAX }); }
+    ...x, state: linkState({ id: x.id, created, amount_total, payment_intent }), emailed: orders[x.id]?.emailed || 0, downloads: Object.values(orders[x.id]?.files || {}).reduce((a, b) => a + b, 0), full: Object.values(orders[x.id]?.files || {}).some(n => n >= maxDownloads()) }));
+    res.json({ sales: list, canEmail: !!RESEND_API_KEY, days: settings.link_days, max: maxDownloads() }); }
   catch (e) { console.error('Sales:', e.message); res.status(500).json({ error: 'Stripe did not answer. Try again in a minute.' }); }
 });
 // turn one order's link off or back on
