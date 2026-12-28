@@ -44,7 +44,8 @@ h1{font-weight:600;letter-spacing:-.05em;line-height:1}
 .card img{display:block;width:auto;height:auto;max-height:58vh;max-width:82vw;border-radius:12px;box-shadow:0 30px 70px #000c;transition:translate .8s var(--slow),box-shadow .8s,filter .8s}
 @media(hover:hover){.card.mid:hover img{translate:0 -12px;filter:brightness(1.07);box-shadow:0 44px 90px #000e,0 0 70px #ffffff2b}}
 .card .noimg{height:60vh;width:42vh;display:grid;place-items:center;border:1px solid var(--line);border-radius:12px;padding:20px}
-.tag{margin-top:18px;padding:4px 18px;border-radius:99px;background:#fff;color:#000;font-weight:600}
+.title{width:0;min-width:100%;margin-top:20px;text-align:center;font-size:19px;font-weight:500;letter-spacing:-.02em;line-height:1.25;text-wrap:balance}
+.tag{margin-top:10px;padding:4px 18px;border-radius:99px;background:#fff;color:#000;font-weight:600}
 .nav{display:flex;justify-content:center;gap:14px;margin-top:20px}
 
 .wipe{position:relative;--x:50%;max-width:960px;margin:14vh auto 0;border-radius:18px;overflow:hidden}
@@ -251,6 +252,7 @@ onresize=()=>{center(focus);reel();fit()};
 function card(p,n){
  const a=el('a','card'),pose=el('span','pose');a.href='/?p='+p.id;a.title=p.title;a.setAttribute('aria-label',`${p.title}, ${money(p.price)}`);
  if(p.covers[0]){const i=el('img');i.onload=settle;i.src=p.covers[0];i.alt=p.title;pose.append(i)}else pose.append(el('span','noimg',p.title));
+ if(p.covers[0])pose.append(el('span','title',p.title));
  pose.append(el('span','tag',money(p.price)));a.append(pose);
  a.onclick=e=>{if(e.ctrlKey||e.metaKey)return;e.preventDefault();
   if(n!==focus){touched=true;center(n,true);return}
