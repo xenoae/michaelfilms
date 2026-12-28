@@ -140,10 +140,13 @@ h1{font-weight:600;letter-spacing:-.05em;line-height:1}
 .review{padding:22px;border:1px solid var(--line);border-radius:18px;background:#0b0b0d99}.review p{margin:12px 0 0;color:#dcdce0;white-space:pre-line;overflow-wrap:anywhere}.review b{display:block;margin-top:14px;font-weight:500;overflow-wrap:anywhere}.review small{color:var(--mute);font-size:14px}
 #reviews .round{margin:22px auto 0}@media(max-width:760px){#reviews{margin-top:12vh}}
 
+/* a film's box has the shape of its picture, and eases into the shape of the video once that plays */
+@property --r{syntax:'<number>';inherits:true;initial-value:1.7778}
+.film.rv{transition:opacity 1.2s ease,translate 1.4s var(--slow),--r 1.3s cubic-bezier(.6,0,.2,1)}
 /* films: each one fits the screen, plays quietly while it is in the middle, and opens big on click */
 #films{display:flex;flex-wrap:wrap;justify-content:center;gap:13vh 34px;margin:0 calc(50% - 50vw);padding:0 max(20px,4vw)}
 #films h1{width:100%;margin:5vh 0 -4vh;text-align:center;font-size:clamp(76px,17vw,250px);letter-spacing:-.065em;line-height:.95;animation:title 1.8s var(--slow) backwards}
-.film{--r:1.7778;width:min(1440px,100%,calc((100svh - 250px)*var(--r)))}.film.tall{--r:.5625;width:min(400px,100%,calc((100svh - 250px)*var(--r)))}
+.film{--r:var(--pic,1.7778);width:min(1440px,100%,calc((100svh - 250px)*var(--r)))}.film:has(.screen.live){--r:var(--film,1.7778)}.film.tall{width:min(400px,100%,calc((100svh - 250px)*var(--r)))}
 .screen{position:relative;aspect-ratio:var(--r);border-radius:18px;overflow:hidden;background:#0b0b0d;box-shadow:0 50px 120px -20px #000}
 .screen :is(img,iframe,video){position:absolute;inset:0;width:100%;height:100%;border:0}.screen img{object-fit:cover;transition:scale 1.6s var(--slow)}.screen video{inset:-1px;width:calc(100% + 2px);height:calc(100% + 2px)}.screen iframe{transform-origin:0 0}.screen :is(iframe,video){pointer-events:none;object-fit:cover;opacity:0;transition:opacity 1.2s}.screen.live :is(iframe,video){opacity:1}.screen.on video,.screen.tap iframe{pointer-events:auto}.screen.on{cursor:pointer}.screen.on video{background:#000;outline:0}.screen.on button{display:none}
 .screen button{position:absolute;inset:0;width:100%;display:grid;place-items:center;border-radius:18px}.screen button:focus-visible{outline-offset:-5px}
@@ -195,7 +198,7 @@ main{transition:opacity .4s}.quick .rv{transition-duration:.6s,.75s,.4s,.4s}.out
 @keyframes drift{from{transform:translate(-7%,-5%) scale(1.1)}to{transform:translate(7%,6%) scale(1.3) rotate(8deg)}}
 @keyframes grain{0%{transform:translate(0,0)}14%{transform:translate(-60px,40px)}28%{transform:translate(50px,-70px)}42%{transform:translate(-90px,-30px)}56%{transform:translate(80px,60px)}70%{transform:translate(-30px,90px)}84%{transform:translate(40px,-20px)}}
 /* people who turn off motion in their system still get the fades, without movement */
-@media(prefers-reduced-motion:reduce){#glow,body::before{animation:none}.rv{translate:none!important}#cart{transition:none}.pop{translate:none!important}#name span,#name.window span{animation:fade 2s backwards}#down{animation:none}#stills{overflow-x:auto}#stills div{animation:none}}
+@media(prefers-reduced-motion:reduce){.film.rv{transition:opacity 1.2s}#glow,body::before{animation:none}.rv{translate:none!important}#cart{transition:none}.pop{translate:none!important}#name span,#name.window span{animation:fade 2s backwards}#down{animation:none}#stills{overflow-x:auto}#stills div{animation:none}}
 </style></head><body>
 <div id="glow"><i></i><i></i></div>
 <header><a href="/" id="brand">Michaelfilms</a><div class="tools"><a class="round" id="watch" href="/films" aria-label="Films" title="Films" hidden></a><button class="round" id="mail" aria-label="Contact" title="Contact" hidden></button><button class="round" id="open" aria-label="Cart" title="Cart"><span id="count"></span></button></div></header>
@@ -366,14 +369,15 @@ function crisp(i){if(!i?.full)return;const b=i.parentNode,w=b.clientWidth,h=b.cl
  Object.assign(i.style,k<1?{width:to+'px',height:h/k+'px',transform:`scale(${k})`}:{width:'',height:'',transform:''})}
 const refit=()=>document.querySelectorAll('.screen iframe').forEach(crisp);addEventListener('resize',refit);document.addEventListener('fullscreenchange',()=>requestAnimationFrame(refit));
 /* a film you uploaded: no logos, and it is only downloaded once it is in view */
-const clip=(f,big)=>{const v=el('video');Object.assign(v,{playsInline:true,autoplay:true,muted:!big,src:f.clip,onplaying:()=>v.closest('.screen')?.classList.add('live')});if(!big){v.loop=true;v.tabIndex=-1;v.setAttribute('aria-hidden','true');v.play().catch(()=>{})}return v};
+const clip=(f,big)=>{const v=el('video');Object.assign(v,{playsInline:true,autoplay:true,muted:!big,src:f.clip,onplaying:()=>v.closest('.screen')?.classList.add('live')});v.addEventListener('loadedmetadata',()=>v.videoWidth&&v.closest('.film')?.style.setProperty('--film',v.videoWidth/v.videoHeight));if(!big){v.loop=true;v.tabIndex=-1;v.setAttribute('aria-hidden','true');v.play().catch(()=>{})}return v};
 const gone=v=>{if(!v)return;if(v.tagName==='VIDEO'){v.pause();v.removeAttribute('src');v.load()}v.remove()};
-const sized=(x,f)=>{if(f.ratio)x.style.setProperty('--r',f.ratio);return x};
+const sized=(x,f)=>{const film=f.ratio||(f.tall?.5625:1.7778),pic=f.pic&&Math.abs(f.pic/film-1)>.015?f.pic:film;x.style.setProperty('--film',film);x.style.setProperty('--pic',pic);return x};
+const follow=new ResizeObserver(list=>list.forEach(e=>crisp(e.target.querySelector('iframe'))));
 /* the box and its controls travel together, so full screen shows both */
 const deck=s=>{const d=el('div','deck');d.append(s);return d};
 function screen(f){const s=el('div','screen'),i=el('img'),b=iconBtn('','play','Play '+f.title);i.src=f.poster;i.alt='';i.loading='lazy';b.onclick=e=>{e.stopPropagation();watch(f,s)};
  /* the mouse never reaches YouTube's player, so its own big buttons stay away. A click on the film is handled here instead */
- s.onclick=()=>{if(s.classList.contains('on')&&!f.clip)s.parentNode.querySelector('.keys.up button')?.click()};s.append(i,b);return s}
+ s.onclick=()=>{if(s.classList.contains('on')&&!f.clip)s.parentNode.querySelector('.keys.up button')?.click()};s.append(i,b);follow.observe(s);return s}
 /* the same few buttons drive a YouTube film (by message) and an uploaded one (directly) */
 const tell=(i,func,...args)=>i.contentWindow?.postMessage(JSON.stringify({event:'command',func,args}),'*');
 const remote=v=>v.pause?{play:()=>v.play().catch(()=>{}),pause:()=>v.pause(),seek:t=>v.currentTime=t,mute:m=>v.muted=m,vol:n=>v.volume=n/100}
@@ -402,6 +406,8 @@ function still(){clearTimeout(dwell);if(!now)return;const s=now.screen;now=null;
 function near(){if(document.fullscreenElement)return;if(now?.screen.classList.contains('on')){const r=now.screen.getBoundingClientRect(),seen=Math.min(r.bottom,innerHeight)-Math.max(r.top,0);if(seen>Math.min(r.height,innerHeight)*.3)return;still()}
  const all=$('page').querySelectorAll('#films .film');if(!all.length)return;
  let best,far=innerHeight*.42;for(const x of all){const r=x.screen.getBoundingClientRect(),d=Math.hypot(r.top+r.height/2-innerHeight/2,(r.left+r.width/2-innerWidth/2)*.2);if(d<far){far=d;best=x}}
+ // the box changing shape moves things a little, which alone should not hand over to the next film
+ if(now?.isConnected&&best&&best!==now){const r=now.screen.getBoundingClientRect();if(Math.abs(r.top+r.height/2-innerHeight/2)<far+innerHeight*.09&&Math.abs(r.top+r.height/2-innerHeight/2)<innerHeight*.42&&Math.abs(r.top-best.screen.getBoundingClientRect().top)>40)return}
  if(best===now)return;still();if(!best)return;now=best;glow(pic(best.film.poster));
  if(!calm&&!navigator.connection?.saveData)dwell=setTimeout(()=>{if(now===best&&best.isConnected){gone(best.screen.querySelector('iframe,video'));best.screen.querySelector('img').after(best.film.clip?clip(best.film):tube(best.film));crisp(best.screen.querySelector('iframe'))}},650)}
 addEventListener('scroll',()=>requestAnimationFrame(near),{passive:true});addEventListener('resize',()=>requestAnimationFrame(near));

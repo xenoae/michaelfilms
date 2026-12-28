@@ -283,7 +283,20 @@ const direct = link => { try { const u = new URL(String(link || '').trim()); ret
 const catbox = link => /^https:\/\/files\.catbox\.moe\//.test(link);
 // what visitors see: films that have something to play
 const playable = () => films.filter(f => f.yt || f.clip);
-app.get('/api/films', (req, res) => res.json(playable().map(f => ({ ...f, products: f.products.filter(id => find(id)?.vis === 'Visible') }))));
+// the shape of each film's picture, so the page can show it whole without jumping when it loads
+const shapes = new Map();
+async function shapeOf(f) {
+  if (!sharp || !f.poster) return 0;
+  if (!shapes.has(f.poster)) try {
+    const m = await sharp(data(f.poster.slice(1))).metadata(), turned = m.orientation >= 5;
+    shapes.set(f.poster, turned ? [m.height, m.width] : [m.width, m.height]);
+  } catch { return 0; }
+  const [w, h] = shapes.get(f.poster);
+  // YouTube's own thumbnails have bars baked in when the shape differs, so those keep being trimmed
+  if (f.yt && (['640x480', '480x360'].includes(w + 'x' + h) || (f.tall && w === 1280 && h === 720))) return 0;
+  return Math.round(w / h * 1e4) / 1e4;
+}
+app.get('/api/films', async (req, res) => res.json(await Promise.all(playable().map(async f => ({ ...f, pic: await shapeOf(f), products: f.products.filter(id => find(id)?.vis === 'Visible') })))));
 // asks YouTube for the title and shape. Private, deleted and no-embedding videos are caught here, before they end up as a black box on the site
 async function lookUp(link) {
   const yt = YT.exec(link || '')?.[1], short = /\/shorts\//.test(link || '');
