@@ -145,7 +145,7 @@ h1{font-weight:600;letter-spacing:-.05em;line-height:1}
 #films h1{width:100%;margin:5vh 0 -4vh;text-align:center;font-size:clamp(76px,17vw,250px);letter-spacing:-.065em;line-height:.95;animation:title 1.8s var(--slow) backwards}
 .film{--r:1.7778;width:min(1440px,100%,calc((100svh - 250px)*var(--r)))}.film.tall{--r:.5625;width:min(400px,100%,calc((100svh - 250px)*var(--r)))}
 .screen{position:relative;aspect-ratio:var(--r);border-radius:18px;overflow:hidden;background:#0b0b0d;box-shadow:0 50px 120px -20px #000}
-.screen :is(img,iframe,video){position:absolute;inset:0;width:100%;height:100%;border:0}.screen img{object-fit:cover;transition:scale 1.6s var(--slow)}.screen :is(iframe,video){pointer-events:none;object-fit:cover;opacity:0;transition:opacity 1.2s}.screen.live :is(iframe,video){opacity:1}.screen.on :is(iframe,video){pointer-events:auto}.screen.on video{background:#000;outline:0}.screen.on button{display:none}
+.screen :is(img,iframe,video){position:absolute;inset:0;width:100%;height:100%;border:0}.screen img{object-fit:cover;transition:scale 1.6s var(--slow)}.screen iframe{transform-origin:0 0}.screen :is(iframe,video){pointer-events:none;object-fit:cover;opacity:0;transition:opacity 1.2s}.screen.live :is(iframe,video){opacity:1}.screen.on :is(iframe,video){pointer-events:auto}.screen.on video{background:#000;outline:0}.screen.on button{display:none}
 .screen button{position:absolute;inset:0;width:100%;display:grid;place-items:center;border-radius:18px}.screen button:focus-visible{outline-offset:-5px}
 .screen button svg{width:76px;height:76px;padding:25px;border-radius:50%;background:#0007;border:1px solid #ffffff40;fill:#fff;stroke:#fff;backdrop-filter:blur(12px);transition:background .4s,opacity .8s,scale .6s var(--slow)}.screen button path{translate:1px 0}.screen.live button svg{opacity:0}
 @media(hover:hover){.screen:hover img{scale:1.025}.screen:hover button svg{opacity:1;scale:1.08}}
@@ -349,7 +349,11 @@ function like(id){
 /* films. YouTube is only loaded for the one being watched */
 let films=[],now=null,dwell,spot=0,came='/';
 const tube=(f,big)=>{const i=el('iframe'),q={autoplay:1,playsinline:1,rel:0,enablejsapi:1,origin:location.origin,...(big?{}:{mute:1,controls:0,loop:1,playlist:f.yt,disablekb:1,fs:0,iv_load_policy:3})};
- i.src=`https://www.youtube-nocookie.com/embed/${f.yt}?${new URLSearchParams(q)}`;i.allow='autoplay; encrypted-media; fullscreen; picture-in-picture';i.referrerPolicy='strict-origin-when-cross-origin';i.title=f.title;if(!big){i.tabIndex=-1;i.setAttribute('aria-hidden','true');i.onload=()=>i.contentWindow?.postMessage('{"event":"listening","id":1,"channel":"widget"}','*')}return i};
+ i.src=`https://www.youtube-nocookie.com/embed/${f.yt}?${new URLSearchParams(q)}`;i.allow='autoplay; encrypted-media; fullscreen; picture-in-picture';i.referrerPolicy='strict-origin-when-cross-origin';i.title=f.title;i.full=[f.tall?1080:1920,big];if(!big){i.tabIndex=-1;i.setAttribute('aria-hidden','true')}i.onload=()=>i.contentWindow?.postMessage('{"event":"listening","id":1,"channel":"widget"}','*');return i};
+/* YouTube has no quality setting anymore, it goes by how big the player is. So the player is laid out at 1080p size and scaled down into its box. Its buttons shrink with it, so a tall one with sound is kept a bit smaller, and phones are left alone to save data */
+function crisp(i){if(!i?.full)return;const b=i.parentNode,w=b.clientWidth,h=b.clientHeight,[full,big]=i.full,to=innerWidth>760?Math.max(w,big?Math.min(full,w/.55):full):w,k=w/to;
+ Object.assign(i.style,k<1?{width:to+'px',height:h/k+'px',transform:`scale(${k})`}:{width:'',height:'',transform:''})}
+addEventListener('resize',()=>document.querySelectorAll('.screen iframe').forEach(crisp));
 /* a film you uploaded: no logos, and it is only downloaded once it is in view */
 const clip=(f,big)=>{const v=el('video');Object.assign(v,{playsInline:true,autoplay:true,muted:!big,src:f.clip,onplaying:()=>v.closest('.screen')?.classList.add('live')});if(!big){v.loop=true;v.tabIndex=-1;v.setAttribute('aria-hidden','true');v.play().catch(()=>{})}return v};
 const gone=v=>{if(!v)return;if(v.tagName==='VIDEO'){v.pause();v.removeAttribute('src');v.load()}v.remove()};
@@ -364,13 +368,13 @@ function near(){if(now?.screen.classList.contains('on')){const r=now.screen.getB
  const all=$('page').querySelectorAll('#films .film');if(!all.length)return;
  let best,far=innerHeight*.42;for(const x of all){const r=x.screen.getBoundingClientRect(),d=Math.hypot(r.top+r.height/2-innerHeight/2,(r.left+r.width/2-innerWidth/2)*.2);if(d<far){far=d;best=x}}
  if(best===now)return;still();if(!best)return;now=best;glow(pic(best.film.poster));
- if(!calm&&!navigator.connection?.saveData)dwell=setTimeout(()=>{if(now===best&&best.isConnected){gone(best.screen.querySelector('iframe,video'));best.screen.querySelector('img').after(best.film.clip?clip(best.film):tube(best.film))}},650)}
+ if(!calm&&!navigator.connection?.saveData)dwell=setTimeout(()=>{if(now===best&&best.isConnected){gone(best.screen.querySelector('iframe,video'));best.screen.querySelector('img').after(best.film.clip?clip(best.film):tube(best.film));crisp(best.screen.querySelector('iframe'))}},650)}
 addEventListener('scroll',()=>requestAnimationFrame(near),{passive:true});addEventListener('resize',()=>requestAnimationFrame(near));
 document.addEventListener('visibilitychange',()=>document.hidden?now?.screen.classList.contains('on')||still():near());
 /* a click plays it from the start with sound, right in its box */
 function watch(f,s){
  const x=s.closest('.film');let v=now===x&&f.clip?s.querySelector('video'):null;
- if(now!==x)still();clearTimeout(dwell);now=x;if(!v){s.querySelectorAll('iframe,video').forEach(gone);v=f.clip?clip(f,true):tube(f,true);s.querySelector('img').after(v)}
+ if(now!==x)still();clearTimeout(dwell);now=x;if(!v){s.querySelectorAll('iframe,video').forEach(gone);v=f.clip?clip(f,true):tube(f,true);s.querySelector('img').after(v);crisp(v)}
  s.classList.add('on');if($('films'))glow(pic(f.poster));
  if(!f.clip){s.classList.add('live');return}
  v.muted=v.loop=false;v.volume=1;v.controls=true;v.tabIndex=0;v.removeAttribute('aria-hidden');if(v.currentTime)v.currentTime=0;v.onended=()=>{still();near()};v.play().catch(()=>s.classList.add('live'));v.focus({preventScroll:true})}
