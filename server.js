@@ -17,7 +17,7 @@ const view = ({ files, ...p }) => ({ ...p, files: files.map(f => {
   return { ext: path.extname(f.name).slice(1).toUpperCase() || 'FILE', size };
 }) });
 
-const MEDIA = ['covers', 'before', 'after', 'hero', 'stills', 'photo'];
+const MEDIA = ['covers', 'before', 'after', 'hero', 'stills', 'photo', 'glow_image', 'name_image'];
 const IMG = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp' };
 const VID = { 'video/mp4': '.mp4', 'video/webm': '.webm' };
 const upload = multer({
@@ -27,7 +27,7 @@ const upload = multer({
   }),
   fileFilter: (req, f, cb) => cb(null, !MEDIA.includes(f.fieldname) || f.mimetype in IMG || (f.fieldname === 'hero' && f.mimetype in VID)),
   limits: { fileSize: 5 * 1024 ** 3 }
-}).fields([{ name: 'files', maxCount: 20 }, { name: 'covers', maxCount: 9 }, { name: 'before', maxCount: 1 }, { name: 'after', maxCount: 1 }, { name: 'hero', maxCount: 1 }, { name: 'photo', maxCount: 1 }, { name: 'stills', maxCount: 20 }]);
+}).fields([{ name: 'files', maxCount: 20 }, { name: 'covers', maxCount: 9 }, { name: 'before', maxCount: 1 }, { name: 'after', maxCount: 1 }, { name: 'hero', maxCount: 1 }, { name: 'photo', maxCount: 1 }, { name: 'stills', maxCount: 20 }, { name: 'glow_image', maxCount: 1 }, { name: 'name_image', maxCount: 1 }]);
 
 const app = express();
 const hash = s => crypto.createHash('sha256').update(s).digest();
@@ -67,6 +67,7 @@ app.put('/admin/api/products/:id', upload, (req, res) => {
 
 const SET = data('settings.json');
 let settings = { brand: 'Michaelfilms', headline: '', sub: '', heading: '', before: '', after: '', hero: '', stills: [], photo: '/about.jpg',
+  glow_mode: 'colors', product_glow: 'cover', name_mode: 'cover', glow_image: '', name_image: '', color1: '#7f9ca3', color2: '#2f5e3a', color3: '#1f4257',
   about: `I'm Michael, a photographer and filmmaker living in Pennsylvania.
 
 These days I shoot on a Sony A7C II, and I absolutely love it. I take it everywhere I can, for photos and for video. Quiet landscapes, busy city streets, whatever the light is doing that day.
@@ -87,10 +88,13 @@ if (fs.existsSync(SET)) {
 app.get('/api/settings', (req, res) => res.json(settings));
 app.put('/admin/api/settings', upload, (req, res) => {
   for (const k of ['brand', 'headline', 'sub', 'heading', 'about', 'instagram', 'tiktok', 'youtube', 'spotify', 'gear']) if (typeof req.body[k] === 'string') settings[k] = req.body[k];
-  for (const k of ['before', 'after', 'hero', 'photo']) {
+  for (const k of ['before', 'after', 'hero', 'photo', 'glow_image', 'name_image']) {
     if (req.files?.[k]) settings[k] = '/uploads/' + req.files[k][0].filename;
     else if (req.body['remove_' + k]) settings[k] = '';
   }
+  for (const [k, ok] of Object.entries({ glow_mode: ['cover', 'colors', 'image', 'none'], product_glow: ['cover', 'home'], name_mode: ['cover', 'colors', 'image', 'white'] }))
+    if (ok.includes(req.body[k])) settings[k] = req.body[k];
+  for (const k of ['color1', 'color2', 'color3']) if (/^#[0-9a-f]{6}$/i.test(req.body[k])) settings[k] = req.body[k];
   if (typeof req.body.keep_stills === 'string') {
     const keep = req.body.keep_stills.split('|');
     settings.stills = settings.stills.filter(x => keep.includes(x));

@@ -97,7 +97,7 @@ h1{font-weight:600;letter-spacing:-.05em;line-height:1}
 #hero .shade{position:absolute;inset:0;background:linear-gradient(#000c 70%,#0000)}#hero .media~.shade{background:radial-gradient(#0005,#0000 70%)}
 #name{position:relative;margin:0;padding:.12em .06em;white-space:nowrap;font-size:14vw;line-height:1;letter-spacing:-.055em;will-change:transform}
 #name span{display:block;padding:.1em .06em;margin:-.1em -.06em;color:#fff;animation:title 2.6s var(--slow) backwards}
-#name.window span{color:#0000;background:linear-gradient(#ffffff26,#ffffff26),var(--art) 50% 0/100% 230%;filter:brightness(1.45) saturate(1.25);-webkit-background-clip:text;background-clip:text;animation:title 2.6s var(--slow) backwards,pan 24s ease-in-out infinite alternate}
+#name.window span{color:#0000;background:linear-gradient(#ffffff26,#ffffff26),var(--art) 50% 0/100% 230%;filter:brightness(var(--lift,1.45)) saturate(1.25);-webkit-background-clip:text;background-clip:text;animation:title 2.6s var(--slow) backwards,pan 24s ease-in-out infinite alternate}
 @keyframes pan{from{background-position:0 0,50% 0}to{background-position:0 0,50% 100%}}
 #down{position:absolute;bottom:34px;left:50%;margin-left:-24px;border-color:#0000;background:none;animation:fade 1.5s 2s backwards,nudge 2.8s ease-in-out infinite}
 @keyframes nudge{50%{translate:0 9px}}
@@ -190,9 +190,12 @@ function drawCart(){
  if(!cart.length){const e=el('div','empty');e.title='Your cart is empty';e.append(icon('bag'));$('items').append(e)}}
 
 /* cover colours cross-fade instead of cutting */
+const pic=src=>src?`center/cover url("${src}")`:'';
+let look={};
+const homeGlow=cover=>({cover:pic(cover),image:pic(look.glow_image),none:'',colors:`radial-gradient(circle at 18% 25%,${look.color1},#0000 58%),radial-gradient(circle at 85% 35%,${look.color2},#0000 58%),radial-gradient(circle at 50% 95%,${look.color3},#0000 62%)`})[look.glow_mode];
 function glow(src=''){if(src===glowing)return;glowing=src;
  const [a,b]=$('glow').children,next=a.classList.contains('on')?b:a,old=next===a?b:a;
- old.classList.remove('on');if(src){next.style.backgroundImage=`url("${src}")`;next.classList.add('on')}}
+ old.classList.remove('on');if(src){next.style.background=src;next.classList.add('on')}}
 
 /* things fade in one after another as they come on screen */
 const seen=new IntersectionObserver(list=>{let n=0;for(const e of list)if(e.isIntersecting){
@@ -229,7 +232,7 @@ function reel(){
   if(Math.abs(d)<min){min=Math.abs(d);best=c;focus=n}});
  cards().forEach(c=>c.classList.toggle('mid',c===best));
  $('grid').parentElement.style.setProperty('--roll',-g.scrollLeft*.6);
- glow(best?.querySelector('img')?.getAttribute('src')||'')}
+ glow(homeGlow(best?.querySelector('img')?.getAttribute('src')))}
 function center(n,smooth){const g=$('grid'),c=cards()[n];if(!c)return;
  const to=c.offsetLeft-g.offsetLeft-(g.clientWidth-c.offsetWidth)/2,from=g.scrollLeft;cancelAnimationFrame(raf);
  if(!smooth||calm){g.scrollTo({left:to,behavior:'instant'});return}
@@ -294,7 +297,7 @@ async function render(first){
  $('home').hidden=!!id;$('page').replaceChildren();scrollTo({top:0,behavior:'instant'});
  document.querySelectorAll('.rv').forEach(e=>{seen.unobserve(e);e.classList.remove('in')});
  let main;
- if(id){last=id;$('page').append(p?product(p):el('p','muted','That product is not available.'));glow(p?.covers[0]);main=$('page').querySelector('.cover')}
+ if(id){last=id;$('page').append(p?product(p):el('p','muted','That product is not available.'));glow(look.product_glow==='home'?homeGlow(p?.covers[0]):pic(p?.covers[0]));main=$('page').querySelector('.cover')}
  else{
   const n=all.findIndex(p=>p.id===last);touched=false;want=focus=n<0?Math.floor((all.length-1)/2):n;
   $('grid').replaceChildren(...(all.length?all.map(card):[el('p','muted','New presets are on the way.')]));
@@ -315,14 +318,15 @@ onkeydown=e=>{if(e.key==='Escape')toggle(false);
 (async()=>{
  const [s,list]=await Promise.all([get('/api/settings'),get('/api/products')]);all=list;
  for(const k of ['headline','sub','heading'])$(k).textContent=s[k];
- $('brand').textContent=document.title=s.brand;
+ look=s;$('brand').textContent=document.title=s.brand;
  if(s.before&&s.after){$('before').src=s.before;$('after').src=s.after;$('wipe').hidden=false}
  cart=cart.filter(c=>all.some(p=>p.id===c.id)).map(c=>{const p=all.find(p=>p.id===c.id);return{id:p.id,title:p.title,price:p.price,cover:p.covers[0]}});
  keep();
  $('name').setAttribute('aria-label',s.brand);$('name').firstChild.textContent=s.brand;
  const art=all[Math.floor((all.length-1)/2)]?.covers[0];
  if(s.hero){const v=/\.(mp4|webm)$/.test(s.hero),m=el(v?'video':'img','media');if(v)Object.assign(m,{muted:true,loop:true,autoplay:!calm,playsInline:true});else m.alt='';m.src=s.hero;$('hero').prepend(m)}
- else if(art){$('name').style.setProperty('--art',`url("${art}")`);$('name').classList.add('window')}
+ else{const soft=c=>`color-mix(in srgb,${c} 82%,#fff)`,fill={cover:art&&`url("${art}")`,image:s.name_image&&`url("${s.name_image}")`,colors:`linear-gradient(115deg,${[s.color1,s.color2,s.color3,s.color1].map(soft)})`}[s.name_mode];
+  if(fill){$('name').style.setProperty('--art',fill);if(s.name_mode!=='cover')$('name').style.setProperty('--lift',1);$('name').classList.add('window')}}
  if(s.stills.length){const row=$('stills').firstChild;let set=[];while(set.length<8)set=set.concat(s.stills);
   for(const src of [...set,...set]){const i=el('img');i.src=src;i.alt='';row.append(i)}$('stills').style.setProperty('--t',set.length*9+'s');$('stills').hidden=false}
  for(const t of s.about.replace(/\r/g,'').split(/\n{2,}/).filter(Boolean))$('bio').append(el('p','rv',t));

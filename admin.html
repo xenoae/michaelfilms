@@ -20,9 +20,10 @@ a.primary:hover{background:#fff;color:#000}
 .cols{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;align-items:start}
 label{display:block;font-weight:500;margin-bottom:14px}
 label small,.mute{color:var(--mute);font-weight:400}
-input:not([type=file]):not([type=checkbox]),textarea,select{display:block;width:100%;margin-top:6px;background:#000;border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+input:not([type=file]):not([type=checkbox]):not([type=color]),textarea,select{display:block;width:100%;margin-top:6px;background:#000;border:1px solid var(--line);border-radius:8px;padding:10px 12px}
 input[type=file]{display:block;width:100%;margin-top:6px;border:1px dashed #3a3a41;border-radius:10px;padding:22px 12px;color:var(--mute)}
 .thumbs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}.thumbs img{max-width:100%;max-height:220px;border-radius:8px}
+.swatches{display:flex;gap:10px;margin-top:8px}.swatches input{width:64px;height:44px;padding:0;border:1px solid var(--line);border-radius:8px;background:none;cursor:pointer}#try{height:140px;border-radius:10px;background-color:#000;margin-bottom:14px}
 .thumbs video{max-width:100%;max-height:220px;border-radius:8px}.thumbs figure{position:relative;margin:0}.thumbs figure img{height:120px}.thumbs figure button{position:absolute;top:6px;right:6px;padding:0;width:26px;height:26px;border-radius:50%}
 .row{display:flex;gap:14px;align-items:center;padding:12px;border-bottom:1px solid var(--line)}.row:last-child{border:0}
 .row img{width:88px;height:auto;border-radius:6px}.row .grow{flex:1;min-width:0;overflow-wrap:anywhere}
@@ -44,7 +45,13 @@ input[type=file]{display:block;width:100%;margin-top:6px;border:1px dashed #3a3a
 <button>Save product</button></div></div></form>
 
 <form id="home" hidden><div class="top"><h1>Home page</h1><button>Save changes</button></div>
-<div class="box"><label>Opening photo or clip <small>full screen behind your name. Use at least 2400 px wide, or a short MP4. With none, your cover shows through the letters.</small><input type="file" name="hero" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm"></label><div class="thumbs" id="p-hero"></div><label><input type="checkbox" name="remove_hero"> Remove opening photo or clip</label></div>
+<div class="box"><label>Opening photo or clip <small>full screen behind your name. Use at least 2400 px wide, or a short MP4. The letters turn white when this is set.</small><input type="file" name="hero" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm"></label><div class="thumbs" id="p-hero"></div><label><input type="checkbox" name="remove_hero"> Remove opening photo or clip</label></div>
+<div class="box" id="looks"><label>Background color comes from<select name="glow_mode"><option value="colors">My own colors</option><option value="cover">Product covers</option><option value="image">An image I upload</option><option value="none">Nothing, plain black</option></select></label>
+<div data-if="glow_mode=image"><label>Background image <small>it gets blurred, only its colors show</small><input type="file" name="glow_image" accept="image/jpeg,image/png,image/webp"></label><div class="thumbs" id="p-glow_image"></div></div>
+<label>Product pages use<select name="product_glow"><option value="cover">Colors from that product's cover</option><option value="home">Same background as the home page</option></select></label>
+<label>Big letters are filled with<select name="name_mode"><option value="cover">Product cover</option><option value="image">An image I upload</option><option value="colors">My own colors</option><option value="white">Plain white</option></select></label>
+<div data-if="name_mode=image"><label>Letters image<input type="file" name="name_image" accept="image/jpeg,image/png,image/webp"></label><div class="thumbs" id="p-name_image"></div></div>
+<div data-if="glow_mode=colors,name_mode=colors"><label>My colors<span class="swatches"><input type="color" name="color1" aria-label="Color 1"><input type="color" name="color2" aria-label="Color 2"><input type="color" name="color3" aria-label="Color 3"></span></label><div id="try"></div></div></div>
 <div class="box"><label>Stills <small>up to 20, they drift past under the opening and are never cropped</small><input type="file" id="stills" accept="image/jpeg,image/png,image/webp" multiple></label><div class="thumbs" id="p-stills"></div></div>
 <div class="box"><label>Store name<input name="brand"></label><label>Headline<input name="headline"></label><label>Subheading<input name="sub"></label><label>Products title<input name="heading"></label></div>
 <div class="box"><p class="mute">The before and after slider shows once both images are set. Use two shots the same size.</p>
@@ -60,9 +67,15 @@ const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x)e.t
 const say=t=>$('msg').textContent=t;
 let list=[],editing=null;
 const pics=(box,srcs)=>$(box).replaceChildren(...srcs.filter(Boolean).map(src=>{const v=src.vid||/\.(mp4|webm)$/.test(src),i=el(v?'video':'img');i.src=src.url||src;if(v)i.muted=i.autoplay=i.loop=true;else i.alt='';return i}));
-for(const [name,box] of [['covers','p-covers'],['before','p-before'],['after','p-after'],['hero','p-hero'],['photo','p-photo']])
+for(const [name,box] of [['covers','p-covers'],['before','p-before'],['after','p-after'],['hero','p-hero'],['photo','p-photo'],['glow_image','p-glow_image'],['name_image','p-name_image']])
  document.querySelector(`[name=${name}]`).onchange=e=>pics(box,[...e.target.files].map(f=>({url:URL.createObjectURL(f),vid:f.type.startsWith('video/')})));
 document.querySelector('[name=files]').onchange=e=>$('p-files').textContent=[...e.target.files].map(f=>f.name).join(', ');
+
+// only show the fields that match the choices, and preview the colors
+function looks(){const f=$('home').elements;
+ document.querySelectorAll('[data-if]').forEach(d=>d.hidden=!d.dataset.if.split(',').some(x=>{const [k,v]=x.split('=');return f[k].value===v}));
+ $('try').style.backgroundImage=`radial-gradient(circle at 18% 25%,${f.color1.value}99,#0000 58%),radial-gradient(circle at 85% 35%,${f.color2.value}99,#0000 58%),radial-gradient(circle at 50% 95%,${f.color3.value}99,#0000 62%)`}
+$('looks').oninput=looks;
 
 // stills: old ones are kept or dropped by address, new ones are shrunk to 2000 px wide before upload
 let kept=[],fresh=[];
@@ -81,8 +94,8 @@ async function route(){
  $('products').hidden=view!=='products';$('product').hidden=view!=='new'&&view!=='edit';$('home').hidden=view!=='home';
  document.querySelectorAll('nav a').forEach(a=>a.hash==='#'+(view==='home'?'home':'products')?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
  if(view==='home'){const s=await (await fetch('/api/settings')).json(),f=$('home');f.reset();
-  for(const k of ['brand','headline','sub','heading','about','instagram','tiktok','youtube','spotify','gear'])f.elements[k].value=s[k];
-  pics('p-before',[s.before]);pics('p-after',[s.after]);pics('p-hero',[s.hero]);pics('p-photo',[s.photo]);kept=s.stills;fresh=[];drawStills();return}
+  for(const k of ['brand','headline','sub','heading','about','instagram','tiktok','youtube','spotify','gear','glow_mode','product_glow','name_mode','color1','color2','color3'])f.elements[k].value=s[k];
+  pics('p-before',[s.before]);pics('p-after',[s.after]);pics('p-hero',[s.hero]);pics('p-photo',[s.photo]);pics('p-glow_image',[s.glow_image]);pics('p-name_image',[s.name_image]);looks();kept=s.stills;fresh=[];drawStills();return}
  list=await (await fetch('/admin/api/products')).json();
  if(view==='new'||view==='edit'){const f=$('product');f.reset();editing=list.find(p=>p.id===id)||null;
   $('title').textContent=editing?'Edit product':'Add product';
@@ -108,6 +121,8 @@ function send(form,method,url,done,extra){
 $('product').onsubmit=e=>{e.preventDefault();
  if(!editing&&!e.target.elements.files.files.length)return say('Add at least one product file.');
  send(e.target,editing?'PUT':'POST','/admin/api/products'+(editing?'/'+editing.id:''),()=>location.hash='products')};
-$('home').onsubmit=e=>{e.preventDefault();send(e.target,'PUT','/admin/api/settings',async()=>{await route();say('Saved.')},d=>{d.append('keep_stills',kept.join('|'));fresh.forEach(x=>d.append('stills',x.blob,'still.jpg'))})};
+$('home').onsubmit=e=>{e.preventDefault();const f=e.target.elements;
+ for(const [m,i] of [['glow_mode','glow_image'],['name_mode','name_image']])if(f[m].value==='image'&&!f[i].files.length&&!$('p-'+i).children.length)return say('Choose an image for the '+(m==='glow_mode'?'background':'letters')+' first.');
+ send(e.target,'PUT','/admin/api/settings',async()=>{await route();say('Saved.')},d=>{d.append('keep_stills',kept.join('|'));fresh.forEach(x=>d.append('stills',x.blob,'still.jpg'))})};
 onhashchange=route;route();
 </script></body></html>
