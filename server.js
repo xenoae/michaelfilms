@@ -1,6 +1,6 @@
 const express = require('express'), multer = require('multer'), fs = require('fs'), path = require('path'), crypto = require('crypto');
 const sanitize = require('sanitize-html'), { marked } = require('marked');
-const { STRIPE_SECRET_KEY, ADMIN_PASSWORD, BASE_URL = 'http://localhost:3000', PORT = 3000, RESEND_API_KEY, CONTACT_EMAIL, CONTACT_FROM = 'Michaelfilms <onboarding@resend.dev>' } = process.env;
+const { STRIPE_SECRET_KEY, ADMIN_PASSWORD, BASE_URL = 'http://localhost:3000', PORT = 3000, RESEND_API_KEY, CONTACT_EMAIL, CONTACT_FROM = 'Michaelfilms <contact@michaelfilmsx.com>' } = process.env;
 if (!ADMIN_PASSWORD) throw new Error('Set ADMIN_PASSWORD in .env');
 const stripe = STRIPE_SECRET_KEY ? require('stripe')(STRIPE_SECRET_KEY) : null;
 const dir = p => path.join(__dirname, p);
