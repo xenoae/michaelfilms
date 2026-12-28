@@ -145,7 +145,7 @@ h1{font-weight:600;letter-spacing:-.05em;line-height:1}
 #films h1{width:100%;margin:5vh 0 -4vh;text-align:center;font-size:clamp(76px,17vw,250px);letter-spacing:-.065em;line-height:.95;animation:title 1.8s var(--slow) backwards}
 .film{--r:1.7778;width:min(1440px,100%,calc((100svh - 250px)*var(--r)))}.film.tall{--r:.5625;width:min(400px,100%,calc((100svh - 250px)*var(--r)))}
 .screen{position:relative;aspect-ratio:var(--r);border-radius:18px;overflow:hidden;background:#0b0b0d;box-shadow:0 50px 120px -20px #000}
-.screen :is(img,iframe,video){position:absolute;inset:0;width:100%;height:100%;border:0}.screen img{object-fit:cover;transition:scale 1.6s var(--slow)}.screen iframe{transform-origin:0 0}.screen :is(iframe,video){pointer-events:none;object-fit:cover;opacity:0;transition:opacity 1.2s}.screen.live :is(iframe,video){opacity:1}.screen.on video,.screen.tap iframe{pointer-events:auto}.screen.on{cursor:pointer}.screen.on video{background:#000;outline:0}.screen.on button{display:none}
+.screen :is(img,iframe,video){position:absolute;inset:0;width:100%;height:100%;border:0}.screen img{object-fit:cover;transition:scale 1.6s var(--slow)}.screen video{inset:-1px;width:calc(100% + 2px);height:calc(100% + 2px)}.screen iframe{transform-origin:0 0}.screen :is(iframe,video){pointer-events:none;object-fit:cover;opacity:0;transition:opacity 1.2s}.screen.live :is(iframe,video){opacity:1}.screen.on video,.screen.tap iframe{pointer-events:auto}.screen.on{cursor:pointer}.screen.on video{background:#000;outline:0}.screen.on button{display:none}
 .screen button{position:absolute;inset:0;width:100%;display:grid;place-items:center;border-radius:18px}.screen button:focus-visible{outline-offset:-5px}
 .screen button svg{width:76px;height:76px;padding:25px;border-radius:50%;background:#0007;border:1px solid #ffffff40;fill:#fff;stroke:#fff;backdrop-filter:blur(12px);transition:background .4s,opacity .8s,scale .6s var(--slow)}.screen button path{translate:1px 0}.screen.live button svg{opacity:0}
 @media(hover:hover){.screen:hover img{scale:1.025}.screen:hover button svg{opacity:1;scale:1.08}}
@@ -293,7 +293,9 @@ const seen=new IntersectionObserver(list=>{let n=0;for(const e of list)if(e.isIn
  if(t.classList.contains('wipe'))sweep(t);
  t.style.transitionDelay=n++*(document.body.classList.contains('quick')?60:130)+'ms';t.classList.add('in');setTimeout(()=>t.style.transitionDelay='',2200)}},{rootMargin:'0px 0px -6% 0px'});
 function reveal(){
- document.querySelectorAll('.rv').forEach(e=>seen.observe(e));}
+ document.querySelectorAll('.rv').forEach(e=>seen.observe(e));
+ // the title, price and buy button never wait for a scroll, even when they sit at the very bottom of a phone screen
+ document.querySelectorAll('.rv[data-now]').forEach((e,i)=>{seen.unobserve(e);e.style.transitionDelay=i*90+'ms';e.classList.add('in');setTimeout(()=>e.style.transitionDelay='',2200)})}
 
 /* the divider moves once by itself so people know they can drag it */
 function sweep(w){if(calm)return;let t0;for(const e of ['pointerdown','input'])w.addEventListener(e,()=>w.held=true,{once:true});
@@ -461,7 +463,7 @@ function product(p){
  if(!p.free&&deal.pct&&all.filter(x=>!x.free).length>=deal.min){const t=el('p','deal rv',`${deal.pct}% off when you buy ${deal.min} or more.`);info.append(t)}
  info.append(d,files);
  if(p.reviews?.length){const t=el('button','rate rv');t.append(stars(score(p)),`${score(p)} (${p.reviews.length})`);t.setAttribute('aria-label',`${score(p)} out of 5, see ${many(p.reviews.length)}`);t.onclick=()=>$('reviews').scrollIntoView({behavior:calm?'instant':'smooth'});info.firstChild.after(t)}
- for(const e of [back,info.firstChild,price,actions,files])e.classList.add('rv');
+ for(const e of [back,info.firstChild,price,actions,files])e.classList.add('rv');for(const e of info.querySelectorAll('h1,.rate,.price,.actions'))e.dataset.now=1;
  a.append(left,info,more);wrap.append(back,a);return wrap}
 
 /* fade to black, swap the page, fade back in */
