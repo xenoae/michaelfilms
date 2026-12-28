@@ -86,6 +86,7 @@ input[type=file]{display:block;width:100%;margin-top:6px;border:1px dashed #3a3a
 <label>Before image<input type="file" name="before" accept="image/jpeg,image/png,image/webp"></label><div class="thumbs" id="p-before"></div><label><input type="checkbox" name="remove_before"> Remove before image</label>
 <label>After image<input type="file" name="after" accept="image/jpeg,image/png,image/webp"></label><div class="thumbs" id="p-after"></div><label><input type="checkbox" name="remove_after"> Remove after image</label></div>
 <div class="box"><label>About me<textarea name="about" rows="10"></textarea></label><label>About photo<input type="file" name="photo" accept="image/jpeg,image/png,image/webp"></label><div class="thumbs" id="p-photo"></div></div>
+<div class="box"><p class="mute" id="contact-state"></p><label>Contact title<input name="contact_title"></label><label>Contact text<input name="contact_text"></label></div>
 <div class="box"><p class="mute">Leave a link empty to hide its symbol.</p><label>Instagram<input name="instagram" type="url"></label><label>TikTok<input name="tiktok" type="url"></label><label>YouTube<input name="youtube" type="url"></label><label>Spotify<input name="spotify" type="url"></label><label>My gear<input name="gear" type="url"></label></div></form>
 <p id="msg" role="status"></p>
 </main>
@@ -205,8 +206,8 @@ async function route(){
  $('products').hidden=view!=='products';$('product').hidden=view!=='new'&&view!=='edit';$('home').hidden=view!=='home';
  document.querySelectorAll('nav a').forEach(a=>a.hash==='#'+(view==='home'?'home':'products')?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
  if(view==='home'){const s=await (await fetch('/api/settings')).json(),f=$('home');f.reset();
-  for(const k of ['brand','headline','sub','heading','wipe_text','about','instagram','tiktok','youtube','spotify','gear','glow_mode','product_glow','name_mode','color1','color2','color3'])f.elements[k].value=s[k];
-  pics('p-before',[s.before]);pics('p-after',[s.after]);pics('p-hero',[s.hero]);pics('p-photo',[s.photo]);pics('p-glow_image',[s.glow_image]);pics('p-name_image',[s.name_image]);looks();kept=s.stills;fresh=[];drawStills();return}
+  for(const k of ['brand','headline','sub','heading','wipe_text','contact_title','contact_text','about','instagram','tiktok','youtube','spotify','gear','glow_mode','product_glow','name_mode','color1','color2','color3'])f.elements[k].value=s[k];
+  pics('p-before',[s.before]);pics('p-after',[s.after]);pics('p-hero',[s.hero]);pics('p-photo',[s.photo]);pics('p-glow_image',[s.glow_image]);pics('p-name_image',[s.name_image]);looks();$('contact-state').textContent=s.contact?'The contact form is on. It shows under your about me.':'The contact form is hidden until RESEND_API_KEY and CONTACT_EMAIL are set in Railway.';kept=s.stills;fresh=[];drawStills();return}
  list=await (await fetch('/admin/api/products')).json();
  if(view==='new'||view==='edit'){const f=$('product');f.reset();editing=list.find(p=>p.id===id)||null;
   $('title').textContent=editing?'Edit product':'Add product';

@@ -1,6 +1,6 @@
 const express = require('express'), multer = require('multer'), fs = require('fs'), path = require('path'), crypto = require('crypto');
 const sanitize = require('sanitize-html'), { marked } = require('marked');
-const { STRIPE_SECRET_KEY, ADMIN_PASSWORD, BASE_URL = 'http://localhost:3000', PORT = 3000 } = process.env;
+const { STRIPE_SECRET_KEY, ADMIN_PASSWORD, BASE_URL = 'http://localhost:3000', PORT = 3000, RESEND_API_KEY, CONTACT_EMAIL, CONTACT_FROM = 'Michaelfilms <onboarding@resend.dev>' } = process.env;
 if (!ADMIN_PASSWORD) throw new Error('Set ADMIN_PASSWORD in .env');
 const stripe = STRIPE_SECRET_KEY ? require('stripe')(STRIPE_SECRET_KEY) : null;
 const dir = p => path.join(__dirname, p);
@@ -51,6 +51,7 @@ const coversOf = req => (req.files?.covers || []).map(f => '/uploads/' + f.filen
 const filesOf = req => (req.files?.files || []).map(f => ({ stored: f.filename, name: Buffer.from(f.originalname, 'latin1').toString() }));
 
 const app = express();
+app.set('trust proxy', 1); // Railway sits in front, so this gives each visitor's own address
 const hash = s => crypto.createHash('sha256').update(s).digest();
 app.use('/admin', (req, res, next) => {
   const pass = Buffer.from((req.headers.authorization || '').split(' ')[1] || '', 'base64').toString().split(':').slice(1).join(':');
@@ -103,7 +104,7 @@ app.put('/admin/api/products/:id', upload, (req, res) => {
 });
 
 const SET = data('settings.json');
-let settings = { brand: 'Michaelfilms', headline: '', sub: '', heading: '', before: '', after: '', hero: '', stills: [], photo: '/about.jpg', wipe_text: 'With Michaelfilms color',
+let settings = { brand: 'Michaelfilms', headline: '', sub: '', heading: '', before: '', after: '', hero: '', stills: [], photo: '/about.jpg', wipe_text: 'With Michaelfilms color', contact_title: 'Say hi', contact_text: 'Questions about a preset, an order or working together. I read every message.',
   glow_mode: 'colors', product_glow: 'cover', name_mode: 'cover', glow_image: '', name_image: '', color1: '#7f9ca3', color2: '#2f5e3a', color3: '#1f4257',
   about: `I'm Michael, a photographer and filmmaker living in Pennsylvania.
 
@@ -136,10 +137,37 @@ if (fs.existsSync(DB) && fs.existsSync(SET)) {
   for (const d of ['uploads', 'files']) for (const n of fs.readdirSync(data(d)))
     if (/^[0-9a-f]{8}-[0-9a-f-]{27}(\.\w+)?$/.test(n) && !now.has(`/${d}/${n}`) && Date.now() - fs.statSync(data(`${d}/${n}`)).mtimeMs > 36e5) drop(`/${d}/${n}`);
 }
-app.get('/api/settings', (req, res) => res.json(settings));
+app.get('/api/settings', (req, res) => res.json({ ...settings, contact: !!(RESEND_API_KEY && CONTACT_EMAIL) }));
+
+// contact form: emails you, with the visitor as the reply address
+const sent = new Map(); let today = '', count = 0;
+app.post('/api/contact', express.json({ limit: '30kb' }), async (req, res) => {
+  const { name, email, message, website } = req.body || {};
+  if (website) return res.json({ ok: true }); // hidden field, only bots fill it in
+  const who = String(name || '').replace(/\s+/g, ' ').trim(), from = String(email || '').trim(), text = String(message || '').trim();
+  if (!who || who.length > 80) return res.status(400).json({ error: 'Add your name.' });
+  if (from.length > 200 || !/^[^\s@<>",;]+@[^\s@<>",;]+\.[^\s@<>",;]{2,}$/.test(from)) return res.status(400).json({ error: 'That email address does not look right.' });
+  if (!text) return res.status(400).json({ error: 'Write a message first.' });
+  if (text.length > 5000) return res.status(400).json({ error: 'Keep the message under 5000 characters.' });
+  if (!RESEND_API_KEY || !CONTACT_EMAIL) return res.status(503).json({ error: 'The contact form is not set up yet.' });
+  // at most 5 an hour from one visitor and 80 a day overall, so nobody can flood the inbox
+  const now = Date.now(), day = new Date().toDateString(), mine = (sent.get(req.ip) || []).filter(t => now - t < 36e5);
+  if (day !== today) { today = day; count = 0; sent.clear(); }
+  if (mine.length >= 5 || count >= 80) return res.status(429).json({ error: 'Too many messages right now. Try again later.' });
+  sent.set(req.ip, [...mine, now]); count++;
+  try {
+    const r = await fetch('https://api.resend.com/emails', {
+      method: 'POST', signal: AbortSignal.timeout(15000),
+      headers: { Authorization: 'Bearer ' + RESEND_API_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ from: CONTACT_FROM, to: [CONTACT_EMAIL], reply_to: from, subject: `Message from ${who}`, text: `${text}\n\n${who}\n${from}\n\nSent from your website. Hit reply to answer ${who}.` })
+    });
+    if (!r.ok) throw new Error(`Resend ${r.status}: ${await r.text()}`);
+    res.json({ ok: true });
+  } catch (e) { console.error('Contact form:', e.message); res.status(502).json({ error: 'Your message could not be sent. Try again in a minute.' }); }
+});
 app.put('/admin/api/settings', upload, (req, res) => {
   const before = inUse();
-  for (const k of ['brand', 'headline', 'sub', 'heading', 'wipe_text', 'about', 'instagram', 'tiktok', 'youtube', 'spotify', 'gear']) if (typeof req.body[k] === 'string') settings[k] = req.body[k];
+  for (const k of ['brand', 'headline', 'sub', 'heading', 'wipe_text', 'contact_title', 'contact_text', 'about', 'instagram', 'tiktok', 'youtube', 'spotify', 'gear']) if (typeof req.body[k] === 'string') settings[k] = req.body[k];
   for (const k of ['before', 'after', 'hero', 'photo', 'glow_image', 'name_image']) {
     if (req.files?.[k]) settings[k] = '/uploads/' + req.files[k][0].filename;
     else if (req.body['remove_' + k]) settings[k] = '';
