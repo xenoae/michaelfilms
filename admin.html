@@ -207,7 +207,7 @@ async function route(){
  document.querySelectorAll('nav a').forEach(a=>a.hash==='#'+(view==='home'?'home':'products')?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
  if(view==='home'){const s=await (await fetch('/api/settings')).json(),f=$('home');f.reset();
   for(const k of ['brand','headline','sub','heading','wipe_text','contact_title','contact_text','about','instagram','tiktok','youtube','spotify','gear','glow_mode','product_glow','name_mode','color1','color2','color3'])f.elements[k].value=s[k];
-  pics('p-before',[s.before]);pics('p-after',[s.after]);pics('p-hero',[s.hero]);pics('p-photo',[s.photo]);pics('p-glow_image',[s.glow_image]);pics('p-name_image',[s.name_image]);looks();$('contact-state').textContent=s.contact?'The contact form is on. It shows under your about me.':'The contact form is hidden until RESEND_API_KEY and CONTACT_EMAIL are set in Railway.';kept=s.stills;fresh=[];drawStills();return}
+  pics('p-before',[s.before]);pics('p-after',[s.after]);pics('p-hero',[s.hero]);pics('p-photo',[s.photo]);pics('p-glow_image',[s.glow_image]);pics('p-name_image',[s.name_image]);looks();$('contact-state').textContent=s.contact?'The contact form is on. It opens from the envelope next to the bag.':'The contact form is hidden until RESEND_API_KEY and CONTACT_EMAIL are set in Railway.';kept=s.stills;fresh=[];drawStills();return}
  list=await (await fetch('/admin/api/products')).json();
  if(view==='new'||view==='edit'){const f=$('product');f.reset();editing=list.find(p=>p.id===id)||null;
   $('title').textContent=editing?'Edit product':'Add product';
