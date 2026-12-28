@@ -159,7 +159,7 @@ app.get('/success', async (req, res) => {
   if (!items.length) return res.status(403).send('Payment not found.');
   const icon = d => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
   const links = items.map(p => `<h2>${esc(p.title)}</h2>` + p.files.map((f, i) => `<a href="/download/${encodeURIComponent(id)}/${p.id}/${i}"><span>${esc(f.name)}</span>${icon('M12 4v11M7 11l5 5 5-5M5 20h14')}</a>`).join('')).join('');
-  res.send(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Your downloads</title>
+  res.send(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Your downloads</title><link rel="icon" href="/favicon.ico?v=1"><link rel="apple-touch-icon" href="/icon.png?v=1">
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap" rel="stylesheet">
 <style>body{margin:0;background:#000;color:#f4f4f5;font:15px/1.5 Geist,system-ui,sans-serif;display:grid;place-items:center;min-height:100vh}
 main{width:min(440px,100% - 32px);text-align:center;padding:40px 0}i{display:inline-grid;place-items:center;width:64px;height:64px;border-radius:50%;background:#fff;color:#000}
@@ -173,6 +173,7 @@ app.get('/download/:session/:product/:i', async (req, res) => {
 });
 
 app.use('/uploads', express.static(data('uploads')));
+for (const f of ['favicon.ico', 'icon.png']) app.get('/' + f, (req, res) => res.sendFile(dir(f)));
 app.get('/about.jpg', (req, res) => res.sendFile(dir('about.jpg')));
 app.get(['/', '/index.html'], (req, res) => res.sendFile(dir('index.html')));
 app.use((err, req, res, next) => { console.error(err); res.status(500).json({ error: 'Something went wrong. Try again.' }); });
