@@ -32,19 +32,21 @@ const view = ({ files, ...p }) => ({ ...p, desc: describe(p.desc), files: files.
 
 const MEDIA = ['covers', 'before', 'after', 'hero', 'stills', 'photo', 'glow_image', 'name_image', 'desc_image'];
 const IMG = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp' };
+const GIF = ['covers', 'desc_image']; // these can also be animated GIFs
 const VID = { 'video/mp4': '.mp4', 'video/webm': '.webm' };
 const upload = multer({
   storage: multer.diskStorage({
     destination: (req, f, cb) => cb(null, data(MEDIA.includes(f.fieldname) ? 'uploads' : 'files')),
-    filename: (req, f, cb) => cb(null, crypto.randomUUID() + (MEDIA.includes(f.fieldname) ? IMG[f.mimetype] || VID[f.mimetype] : ''))
+    filename: (req, f, cb) => cb(null, crypto.randomUUID() + (MEDIA.includes(f.fieldname) ? IMG[f.mimetype] || VID[f.mimetype] || '.gif' : ''))
   }),
-  fileFilter: (req, f, cb) => cb(null, !MEDIA.includes(f.fieldname) || f.mimetype in IMG || (f.fieldname === 'hero' && f.mimetype in VID)),
+  fileFilter: (req, f, cb) => cb(null, !MEDIA.includes(f.fieldname) || f.mimetype in IMG || (GIF.includes(f.fieldname) && f.mimetype === 'image/gif') || (f.fieldname === 'hero' && f.mimetype in VID)),
   limits: { fileSize: 5 * 1024 ** 3 }
 }).fields([{ name: 'files', maxCount: 20 }, { name: 'covers', maxCount: 9 }, { name: 'before', maxCount: 1 }, { name: 'after', maxCount: 1 }, { name: 'hero', maxCount: 1 }, { name: 'photo', maxCount: 1 }, { name: 'stills', maxCount: 20 }, { name: 'glow_image', maxCount: 1 }, { name: 'name_image', maxCount: 1 }, { name: 'desc_image', maxCount: 1 }]);
 
 // the admin sends the order as "old:2,new:0,..." so existing and new uploads can be mixed, moved and removed
 const arrange = (order, old, fresh) => typeof order !== 'string' ? (fresh.length ? fresh : old)
   : [...new Set(order.split(','))].map(x => { const [k, i] = x.split(':'); return (k === 'new' ? fresh : k === 'old' ? old : [])[i]; }).filter(Boolean);
+const badSale = (was, price) => Number(was) > 0 && Number(was) <= Number(price) && 'The original price has to be higher than the price buyers pay now.';
 const coversOf = req => (req.files?.covers || []).map(f => '/uploads/' + f.filename);
 const filesOf = req => (req.files?.files || []).map(f => ({ stored: f.filename, name: Buffer.from(f.originalname, 'latin1').toString() }));
 
@@ -64,7 +66,7 @@ for (const f of ['quill/dist/quill.js', 'quill/dist/quill.snow.css', 'marked/lib
   app.get('/admin/lib/' + path.basename(f), (req, res) => res.sendFile(dir('node_modules/' + f)));
 app.post('/admin/api/image', upload, (req, res) => {
   const f = req.files?.desc_image?.[0];
-  f ? res.json({ url: '/uploads/' + f.filename }) : res.status(400).json({ error: 'Use a JPG, PNG or WebP.' });
+  f ? res.json({ url: '/uploads/' + f.filename }) : res.status(400).json({ error: 'Use a JPG, PNG, WebP or GIF.' });
 });
 app.get('/admin/api/products', (req, res) => res.json(products.filter(p => !p.deleted).map(p => {
   const v = view(p); return { ...v, files: v.files.map((f, i) => ({ ...f, name: p.files[i].name })) };
@@ -73,6 +75,7 @@ app.post('/admin/api/products', upload, (req, res) => {
   const { title, price, was, desc = '', video = '', vis } = req.body;
   const files = arrange(req.body.file_order, [], filesOf(req));
   if (!title || !(Number(price) >= 0.5) || !files.length) return res.status(400).json({ error: 'Title, a file and a price of at least $0.50 are required.' });
+  if (badSale(was, price)) return res.status(400).json({ error: badSale(was, price) });
   products.push({
     id: crypto.randomUUID(), title, price: Number(price).toFixed(2), was: Number(was) > Number(price) ? Number(was).toFixed(2) : '', desc: clean(desc), video,
     vis: ['Visible', 'Invisible', 'Unlisted'].includes(vis) ? vis : 'Invisible',
@@ -88,6 +91,7 @@ app.put('/admin/api/products/:id', upload, (req, res) => {
   if (!title || !(Number(price) >= 0.5)) return res.status(400).json({ error: 'Title and a price of at least $0.50 are required.' });
   const files = arrange(req.body.file_order, p.files, filesOf(req));
   if (!files.length) return res.status(400).json({ error: 'Keep or add at least one product file.' });
+  if (badSale(was, price)) return res.status(400).json({ error: badSale(was, price) });
   Object.assign(p, { files, covers: arrange(req.body.cover_order, p.covers, coversOf(req)).slice(0, 9), title, price: Number(price).toFixed(2), was: Number(was) > Number(price) ? Number(was).toFixed(2) : '', desc: clean(desc), video });
   if (['Visible', 'Invisible', 'Unlisted'].includes(vis)) p.vis = vis;
   save(); tidy(before); res.json({ ok: true });

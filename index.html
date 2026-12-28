@@ -46,6 +46,7 @@ h1{font-weight:600;letter-spacing:-.05em;line-height:1}
 .card .noimg{height:60vh;width:42vh;display:grid;place-items:center;border:1px solid var(--line);border-radius:12px;padding:20px}
 .title{width:0;min-width:100%;margin-top:20px;text-align:center;font-size:19px;font-weight:500;letter-spacing:-.02em;line-height:1.25;text-wrap:balance}
 .tag{margin-top:10px;padding:4px 18px;border-radius:99px;background:#fff;color:#000;font-weight:600}
+.tag s{margin-right:8px;font-weight:400;opacity:.5}
 .nav{display:flex;justify-content:center;gap:14px;margin-top:20px}
 
 .wipe{position:relative;--x:50%;max-width:960px;margin:14vh auto 0;border-radius:18px;overflow:hidden}
@@ -199,7 +200,10 @@ function drawCart(){
  if(!cart.length){const e=el('div','empty');e.title='Your cart is empty';e.append(icon('bag'));$('items').append(e)}}
 
 /* cover colours cross-fade instead of cutting */
-const pic=src=>src?`center/cover url("${src}")`:'';
+/* a GIF cover lends its first frame to the background, so the blur is not redrawn on every frame */
+const frames={};
+const freeze=src=>!/\.gif$/.test(src||'')||frames[src]?null:new Promise(done=>{const i=new Image();i.onload=()=>{const c=el('canvas');c.width=c.height=64;c.getContext('2d').drawImage(i,0,0,64,64);frames[src]=c.toDataURL('image/jpeg',.9);done()};i.onerror=done;i.src=src});
+const pic=src=>/\.gif$/.test(src||'')?frames[src]?`center/cover url("${frames[src]}")`:'':src?`center/cover url("${src}")`:'';
 let look={};
 const homeGlow=cover=>({cover:pic(cover),image:pic(look.glow_image),none:'',colors:`radial-gradient(circle at 18% 25%,${look.color1},#0000 58%),radial-gradient(circle at 85% 35%,${look.color2},#0000 58%),radial-gradient(circle at 50% 95%,${look.color3},#0000 62%)`})[look.glow_mode];
 function glow(src=''){if(src===glowing)return;glowing=src;
@@ -261,7 +265,7 @@ function card(p,n){
  const a=el('a','card'),pose=el('span','pose');a.href='/?p='+p.id;a.title=p.title;a.setAttribute('aria-label',`${p.title}, ${money(p.price)}`);
  if(p.covers[0]){const i=el('img');i.onload=settle;i.src=p.covers[0];i.alt=p.title;pose.append(i)}else pose.append(el('span','noimg',p.title));
  if(p.covers[0])pose.append(el('span','title',p.title));
- pose.append(el('span','tag',money(p.price)));a.append(pose);
+ const tag=el('span','tag',money(p.price));if(p.was)tag.prepend(el('s','',money(p.was)));pose.append(tag);a.append(pose);
  a.onclick=e=>{if(e.ctrlKey||e.metaKey)return;e.preventDefault();
   if(n!==focus){touched=true;center(n,true);return}
   go(a.href)};
@@ -302,7 +306,7 @@ async function render(first){
  const now=++turn,id=new URLSearchParams(location.search).get('p');
  const load=id?get('/api/products/'+encodeURIComponent(id)).catch(()=>null):null;
  if(!first){document.body.classList.add('out','quick');await wait(410)}
- const p=await load;if(now!==turn)return;
+ const p=await load;if(p?.covers[0])await Promise.race([freeze(p.covers[0]),wait(1500)]);if(now!==turn)return;
  $('home').hidden=!!id;$('page').replaceChildren();scrollTo({top:0,behavior:'instant'});
  document.querySelectorAll('.rv').forEach(e=>{seen.unobserve(e);e.classList.remove('in')});
  let main;
@@ -328,7 +332,7 @@ onkeydown=e=>{if(e.key==='Escape')toggle(false);
 (async()=>{
  const [s,list]=await Promise.all([get('/api/settings'),get('/api/products')]);all=list;
  for(const k of ['headline','sub','heading'])$(k).textContent=s[k];
- look=s;$('brand').textContent=document.title=s.brand;
+ look=s;Promise.all(all.map(p=>freeze(p.covers[0]))).then(()=>reel());$('brand').textContent=document.title=s.brand;
  if(s.before&&s.after){$('before').src=s.before;$('after').src=s.after;$('wipe').hidden=false;$('wipe_text').textContent=s.wipe_text;$('wipe_text').hidden=!s.wipe_text}
  cart=cart.filter(c=>all.some(p=>p.id===c.id)).map(c=>{const p=all.find(p=>p.id===c.id);return{id:p.id,title:p.title,price:p.price,cover:p.covers[0]}});
  keep();

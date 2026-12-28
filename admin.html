@@ -42,7 +42,7 @@ input[type=file]{display:block;width:100%;margin-top:6px;border:1px dashed #3a3a
 .file{display:flex;gap:12px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:8px;background:#000;cursor:grab}.file>span{flex:1;min-width:0;overflow-wrap:anywhere}.file .moves{margin:0}.over{outline:2px solid #fff}
 .row{display:flex;gap:14px;align-items:center;padding:12px;border-bottom:1px solid var(--line)}.row:last-child{border:0}
 .row img{width:88px;height:auto;border-radius:6px}.row .grow{flex:1;min-width:0;overflow-wrap:anywhere}
-#msg{min-height:20px}
+#msg{min-height:20px}#msg:not(:empty){position:fixed;z-index:9;left:50%;bottom:24px;translate:-50% 0;margin:0;background:#f2f2f3;color:#000;border-radius:99px;padding:10px 20px;font-weight:500}#sale{margin:-4px 0 0;font-size:13px}#sale:empty{display:none}
 @media(max-width:760px){body{display:block}nav{flex-direction:row;flex-wrap:wrap;border:0;padding:12px}nav b{display:none}main{padding:16px}.cols{grid-template-columns:1fr}}
 </style></head><body>
 <nav><b>Michaelfilms</b><a href="#products">Products</a><a href="#home">Home page</a><a href="/" target="_blank">View store</a></nav>
@@ -62,10 +62,10 @@ input[type=file]{display:block;width:100%;margin-top:6px;border:1px dashed #3a3a
 <span class="ql-formats"><button class="ql-link" title="Link"></button><button class="ql-image" title="Image"></button><button class="ql-video" title="YouTube or Vimeo"></button></span>
 <span class="ql-formats"><button class="ql-divider" title="Line"><svg viewBox="0 0 18 18"><line class="ql-stroke" x1="3" x2="15" y1="9" y2="9"></line></svg></button><button class="ql-clean" title="Clear formatting"></button></span></div>
 <div id="editor"></div></div>
-<div class="box"><label>Covers <small>up to 9. The first shows everywhere, the rest only on the product page, under it in this order</small><input type="file" id="add-covers" accept="image/jpeg,image/png,image/webp" multiple></label><div class="thumbs tiles" id="p-covers"></div></div>
+<div class="box"><label>Covers <small>up to 9, GIFs work too. The first shows everywhere, the rest only on the product page, under it in this order</small><input type="file" id="add-covers" accept="image/jpeg,image/png,image/webp,image/gif" multiple></label><div class="thumbs tiles" id="p-covers"></div></div>
 <div class="box"><label>Product files <small>up to 20, any type, buyers get all of them</small><input type="file" id="add-files" multiple></label><div id="p-files"></div></div>
 </div><div>
-<div class="box"><label>Price (USD)<input name="price" type="number" min="0.5" step="0.01" required></label><label>Original price <small>shows a sale</small><input name="was" type="number" min="0" step="0.01"></label></div>
+<div class="box"><label>Price <small>what buyers pay now, USD</small><input name="price" type="number" min="0.5" step="0.01" required></label><label>Original price <small>before the sale, shown crossed out. Leave empty for no sale</small><input name="was" type="number" min="0" step="0.01"></label><p id="sale" class="mute" role="status"></p></div>
 <div class="box"><label>Visibility<select name="vis"><option>Visible</option><option>Unlisted</option><option>Invisible</option></select></label><label>Preview video link<input name="video" type="url"></label></div>
 <button>Save product</button></div></div></form>
 
@@ -106,9 +106,9 @@ async function addImage(files){for(const file of files){const d=new FormData();d
  const r=await fetch('/admin/api/image',{method:'POST',body:d}),j=await r.json();if(!r.ok){say(j.error);continue}
  const at=(quill.getSelection(true)||{index:quill.getLength()-1}).index;quill.insertEmbed(at,'image',j.url,'user');quill.setSelection(at+1);say('')}}
 const quill=new Quill('#editor',{theme:'snow',modules:{
- uploader:{mimetypes:['image/png','image/jpeg','image/webp'],handler:(range,files)=>addImage(files)},
+ uploader:{mimetypes:['image/png','image/jpeg','image/webp','image/gif'],handler:(range,files)=>addImage(files)},
  toolbar:{container:'#bar',handlers:{
-  image(){const i=el('input');i.type='file';i.accept='image/png,image/jpeg,image/webp';i.onchange=()=>addImage(i.files);i.click()},
+  image(){const i=el('input');i.type='file';i.accept='image/png,image/jpeg,image/webp,image/gif';i.onchange=()=>addImage(i.files);i.click()},
   divider(){const at=quill.getSelection(true).index;quill.insertEmbed(at,'divider',true,'user');quill.setSelection(at+1)}}}}});
 // pasted text keeps bold, lists, headings and links, but not the other site's colors, fonts or images
 quill.clipboard.addMatcher(Node.ELEMENT_NODE,(node,delta)=>{
@@ -131,6 +131,11 @@ quill.root.addEventListener('paste',e=>{const c=e.clipboardData;if(!c||(c.files.
 const setDesc=h=>{quill.setContents(quill.clipboard.convert({html:h.replace(/<p><\/p>/g,'<p><br></p>')}),'silent');quill.history.clear()};
 const getDesc=()=>quill.getText().trim()||quill.root.querySelector('img,iframe')?quill.getSemanticHTML().replace(/&nbsp;|\u00a0/g,' '):'';
 
+// says what the two prices will look like before saving
+function sale(){const f=$('product').elements,n=+f.price.value,w=+f.was.value;
+ $('sale').textContent=!w?'':w>n?`Shows as $${n.toFixed(2)}, was $${w.toFixed(2)}, −${Math.round((1-n/w)*100)}%`:'This has to be higher than the price above.';$('sale').style.color=w&&w<=n?'#ff8a80':'';return!w||w>n}
+$('product').addEventListener('input',e=>{if(/^(price|was)$/.test(e.target.name))sale()});
+
 // covers and files: each entry is an uploaded one ("old") or one picked just now ("new")
 const pick={covers:[],files:[]},most={covers:9,files:20};
 const size=n=>n<1e6?Math.ceil(n/1e3)+' KB':n<1e9?(n/1e6).toFixed(1)+' MB':(n/1e9).toFixed(2)+' GB';
@@ -142,14 +147,14 @@ function drawPick(k){const a=pick[k];
   if(k==='covers'){const m=el('img');m.src=x.src;m.alt='';m.draggable=false;box.append(m);bar.append(el('span','',i?String(i+1):'Main'))}
   else box.append(el('span','',x.name+' ('+size(x.size)+')'));
   btn('↑','Move earlier',!i,()=>a.splice(i-1,0,a.splice(i,1)[0]));btn('↓','Move later',i===a.length-1,()=>a.splice(i+1,0,a.splice(i,1)[0]));btn('×','Remove',false,()=>a.splice(i,1));
-  box.append(bar);box.draggable=true;
+  box.append(bar);box.draggable=true;box.onpointerdown=e=>box.draggable=!e.target.closest('button');
   box.ondragstart=()=>held={k,i};box.ondragend=()=>held=null;
   box.ondragover=e=>{if(held?.k===k){e.preventDefault();box.classList.add('over')}};box.ondragleave=()=>box.classList.remove('over');
   box.ondrop=e=>{if(held?.k!==k)return;e.preventDefault();a.splice(i,0,a.splice(held.i,1)[0]);held=null;drawPick(k)};
   return box}))}
 for(const k of ['covers','files'])$('add-'+k).onchange=e=>{
  for(const f of [...e.target.files]){
-  if(k==='covers'&&!/^image\/(jpeg|png|webp)$/.test(f.type)){say(f.name+' is not a JPG, PNG or WebP.');continue}
+  if(k==='covers'&&!/^image\/(jpeg|png|webp|gif)$/.test(f.type)){say(f.name+' is not a JPG, PNG, WebP or GIF.');continue}
   if(pick[k].length>=most[k]){say(`${most[k]} ${k} is the most.`);break}
   pick[k].push({file:f,name:f.name,size:f.size,src:k==='covers'?URL.createObjectURL(f):''})}
  e.target.value='';drawPick(k)};
@@ -185,11 +190,11 @@ async function route(){
  if(view==='new'||view==='edit'){const f=$('product');f.reset();editing=list.find(p=>p.id===id)||null;
   $('title').textContent=editing?'Edit product':'Add product';
   if(editing)for(const k of ['title','price','was','vis','video'])f.elements[k].value=editing[k]||'';
-  pick.covers=(editing?.covers||[]).map((src,old)=>({src,old}));pick.files=(editing?.files||[]).map((f,old)=>({...f,old}));drawPick('covers');drawPick('files');setDesc(editing?.desc||'');return}
+  pick.covers=(editing?.covers||[]).map((src,old)=>({src,old}));pick.files=(editing?.files||[]).map((f,old)=>({...f,old}));drawPick('covers');drawPick('files');setDesc(editing?.desc||'');sale();return}
  $('list').replaceChildren(...list.map(p=>{
   const r=el('div','row'),info=el('div','grow'),edit=el('a','','Edit'),del=el('button','ghost','Delete');
   if(p.covers[0]){const i=el('img');i.src=p.covers[0];i.alt='';r.append(i)}
-  info.append(el('div','',p.title),el('div','mute',`$${p.price}, ${p.vis}`));edit.href='#edit/'+p.id;
+  info.append(el('div','',p.title),el('div','mute',`$${p.price}${p.was?' (was $'+p.was+')':''}, ${p.vis}`));edit.href='#edit/'+p.id;
   del.onclick=async()=>{if(del.textContent==='Delete'){del.textContent='Confirm delete';return}await fetch('/admin/api/products/'+p.id,{method:'DELETE'});route()};
   r.append(info,edit,del);return r}));
  if(!list.length)$('list').append(el('p','mute','No products yet.'))}
@@ -203,6 +208,7 @@ function send(form,method,url,done,extra){
   let m='Save failed. Try again.';try{m=JSON.parse(x.responseText).error||m}catch{}say(m)};
  x.send(data)}
 $('product').onsubmit=e=>{e.preventDefault();
+ if(!sale()){$('product').elements.was.focus();return say('The original price has to be higher than the price buyers pay now.')}
  if(!pick.files.length)return say('Add at least one product file.');
  send(e.target,editing?'PUT':'POST','/admin/api/products'+(editing?'/'+editing.id:''),()=>location.hash='products',addPicks)};
 $('home').onsubmit=e=>{e.preventDefault();const f=e.target.elements;
