@@ -12,7 +12,10 @@ const DB = data('products.json');
 let products = fs.existsSync(DB) ? JSON.parse(fs.readFileSync(DB)) : [];
 const save = () => { fs.writeFileSync(DB + '.tmp', JSON.stringify(products, null, 2)); fs.renameSync(DB + '.tmp', DB); };
 const find = id => products.find(p => p.id === id && !p.deleted);
-const view = ({ files, ...p }) => p;
+const view = ({ files, ...p }) => ({ ...p, files: files.map(f => {
+  let size = 0; try { size = fs.statSync(data('files/' + f.stored)).size; } catch {}
+  return { ext: path.extname(f.name).slice(1).toUpperCase() || 'FILE', size };
+}) });
 
 const IMG = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp' };
 const upload = multer({
@@ -37,11 +40,11 @@ app.use('/admin', (req, res, next) => {
 app.get('/admin', (req, res) => res.sendFile(dir('admin.html')));
 app.get('/admin/api/products', (req, res) => res.json(products.filter(p => !p.deleted).map(view)));
 app.post('/admin/api/products', upload, (req, res) => {
-  const { title, price, desc = '', video = '', vis } = req.body;
+  const { title, price, was, desc = '', video = '', vis } = req.body;
   const files = req.files?.files || [];
   if (!title || !(Number(price) >= 0.5) || !files.length) return res.status(400).json({ error: 'Title, a file and a price of at least $0.50 are required.' });
   products.push({
-    id: crypto.randomUUID(), title, price: Number(price).toFixed(2), desc, video,
+    id: crypto.randomUUID(), title, price: Number(price).toFixed(2), was: Number(was) > Number(price) ? Number(was).toFixed(2) : '', desc, video,
     vis: ['Visible', 'Invisible', 'Unlisted'].includes(vis) ? vis : 'Invisible',
     covers: (req.files.covers || []).map(f => '/uploads/' + f.filename),
     files: files.map(f => ({ stored: f.filename, name: Buffer.from(f.originalname, 'latin1').toString() }))
