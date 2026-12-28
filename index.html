@@ -390,7 +390,7 @@ onkeydown=e=>{if(e.key==='Escape')toggle(false);
 (async()=>{
  const [s,list]=await Promise.all([get('/api/settings'),get('/api/products')]);all=list;
  for(const k of ['headline','sub','heading'])$(k).textContent=s[k];
- look=s;$('manage').hidden=!s.admin;Promise.all(all.map(p=>freeze(p.covers[0]))).then(()=>reel());$('brand').textContent=document.title=s.brand;
+ look=s;{let mine=s.admin;try{mine||=+localStorage.getItem('owner')>Date.now()}catch{}$('manage').hidden=!mine}Promise.all(all.map(p=>freeze(p.covers[0]))).then(()=>reel());$('brand').textContent=document.title=s.brand;
  if(s.before&&s.after){$('before').src=s.before;$('after').src=s.after;$('wipe').hidden=false;$('wipe_text').textContent=s.wipe_text;$('wipe_text').hidden=!s.wipe_text}
  cart=cart.filter(c=>all.some(p=>p.id===c.id)).map(c=>{const p=all.find(p=>p.id===c.id);return{id:p.id,title:p.title,price:p.price,cover:p.covers[0]}});
  keep();

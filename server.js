@@ -65,7 +65,10 @@ app.use('/admin', (req, res, next) => {
     return res.set('WWW-Authenticate', 'Basic realm="admin"').status(401).send('Login required');
   const o = req.headers.origin;
   if (o && new URL(o).host !== req.headers.host) return res.sendStatus(403);
-  if (!isAdmin(req)) res.cookie('owner', badge(Date.now() + 30 * 864e5), { maxAge: 30 * 864e5, httpOnly: true, sameSite: 'lax', secure: req.secure });
+  // always load admin fresh, and share the cookie between the plain and www. address
+  const site = new URL(BASE_URL).hostname.replace(/^www\./, ''), ours = site.includes('.') && (req.hostname === site || req.hostname.endsWith('.' + site));
+  res.set('Cache-Control', 'no-store');
+  res.cookie('owner', badge(Date.now() + 30 * 864e5), { maxAge: 30 * 864e5, httpOnly: true, sameSite: 'lax', secure: req.secure, ...(ours && { domain: site }) });
   next();
 });
 app.get('/admin', (req, res) => res.sendFile(dir('admin.html')));

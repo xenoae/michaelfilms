@@ -294,7 +294,9 @@ $('stills').onchange=async e=>{const files=[...e.target.files];e.target.value=''
 const TABS=[...document.querySelectorAll('.pane')].map(p=>p.id.slice(2));
 function tab(t){t=TABS.includes(t)?t:TABS[0];for(const k of TABS)$('t-'+k).hidden=k!==t;
  document.querySelectorAll('#tabs a').forEach(a=>{const on=a.hash==='#home/'+t;on?a.setAttribute('aria-current','true'):a.removeAttribute('aria-current');if(on)$('tabs').scrollTo({left:a.offsetLeft-$('tabs').clientWidth/2+a.offsetWidth/2,behavior:'smooth'})})}
-const getProducts=async()=>list=await (await fetch('/admin/api/products')).json();
+const getProducts=async()=>{list=await (await fetch('/admin/api/products')).json();
+ // lets the store on this browser show its edit button
+ try{localStorage.setItem('owner',Date.now()+30*864e5)}catch{}};
 async function route(){
  const [view,id]=(location.hash.slice(1)||'products').split('/');say('');at=location.hash;
  const s=await getSettings(),form=view==='new'||view==='edit';await getProducts();
