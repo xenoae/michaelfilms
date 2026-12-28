@@ -14,6 +14,18 @@ const DB = data('products.json');
 let products = fs.existsSync(DB) ? JSON.parse(fs.readFileSync(DB)) : [];
 const save = () => { fs.writeFileSync(DB + '.tmp', JSON.stringify(products, null, 2)); fs.renameSync(DB + '.tmp', DB); };
 const find = id => products.find(p => p.id === id && !p.deleted);
+// every email goes through here, so the day's total is known. Resend's free plan stops at 100 a day, counted in UTC
+const EMAILS_A_DAY = Number(process.env.EMAILS_A_DAY) || 100, MAILED = data('mailed.json');
+let mailed = fs.existsSync(MAILED) ? JSON.parse(fs.readFileSync(MAILED)) : { day: '', n: 0 };
+const mailedToday = () => mailed.day === new Date().toISOString().slice(0, 10) ? mailed.n : 0;
+const countMail = (n = mailedToday() + 1) => { mailed = { day: new Date().toISOString().slice(0, 10), n }; fs.writeFileSync(MAILED, JSON.stringify(mailed)); };
+const mail = async (body, key) => {
+  const r = await fetch('https://api.resend.com/emails', { method: 'POST', signal: AbortSignal.timeout(15000), headers: { Authorization: 'Bearer ' + RESEND_API_KEY, 'Content-Type': 'application/json', ...(key && { 'Idempotency-Key': key }) }, body: JSON.stringify({ from: CONTACT_FROM, ...body }) });
+  if (r.ok) return countMail();
+  const why = await r.text();
+  if (r.status === 429 && /quota/i.test(why)) countMail(EMAILS_A_DAY); // the day is used up, whatever our own count says
+  throw Object.assign(new Error(`Resend ${r.status}: ${why}`), { busy: r.status === 429 });
+};
 // the films page. films.json holds { id, yt, clip, ratio, title, tall, poster, products }
 const FILMS = data('films.json');
 let films = fs.existsSync(FILMS) ? JSON.parse(fs.readFileSync(FILMS)) : [];
@@ -79,6 +91,13 @@ function count(req, kind, id, from) {
 }
 const arrange = (order, old, fresh) => typeof order !== 'string' ? (fresh.length ? fresh : old)
   : [...new Set(order.split(','))].map(x => { const [k, i] = x.split(':'); return (k === 'new' ? fresh : k === 'old' ? old : [])[i]; }).filter(Boolean);
+// a drop is a product with a future release time (drop, in ms) and maybe early hours for past buyers
+const released = p => !p.drop || Date.now() >= p.drop;
+const dropOf = (req, p = {}) => {
+  const at = Math.round(Number(req.body.drop)) || 0, early = [0, 24, 48].includes(Number(req.body.early)) ? Number(req.body.early) : 0;
+  if (at > Date.now()) return { drop: at, early };
+  return p.drop ? { drop: Math.min(p.drop, Date.now()), early: p.early || 0 } : { drop: 0, early: 0 }; // taken off the calendar means it is out now
+};
 const badSale = (was, price) => Number(was) > 0 && Number(was) <= Number(price) && 'The original price has to be higher than the price buyers pay now.';
 // a product's own before and after: a new upload replaces, remove_ clears, otherwise it stays
 const pair = (req, p = {}) => Object.fromEntries(['before', 'after'].map(k => [k, req.files?.['p_' + k] ? '/uploads/' + req.files['p_' + k][0].filename : req.body['remove_p_' + k] ? '' : p[k] || '']));
@@ -123,7 +142,7 @@ app.post('/admin/api/products', upload, (req, res) => {
   if (!title || !(free || Number(price) >= 0.5) || !files.length) return res.status(400).json({ error: 'Title, a file and a price of at least $0.50 are required.' });
   if (badSale(was, price)) return res.status(400).json({ error: badSale(was, price) });
   products.push({
-    id: crypto.randomUUID(), free, title, price: Number(price).toFixed(2), was: Number(was) > Number(price) ? Number(was).toFixed(2) : '', desc: clean(desc), video,
+    id: crypto.randomUUID(), free, title, price: Number(price).toFixed(2), was: Number(was) > Number(price) ? Number(was).toFixed(2) : '', desc: clean(desc), video, ...dropOf(req),
     vis: ['Visible', 'Invisible', 'Unlisted'].includes(vis) ? vis : 'Invisible',
     covers: arrange(req.body.cover_order, [], coversOf(req)).slice(0, 9), ...pair(req),
     files
@@ -143,13 +162,13 @@ app.put('/admin/api/products/:id', upload, (req, res) => {
   const files = arrange(req.body.file_order, p.files, filesOf(req));
   if (!files.length) return res.status(400).json({ error: 'Keep or add at least one product file.' });
   if (badSale(was, price)) return res.status(400).json({ error: badSale(was, price) });
-  Object.assign(p, { files, covers: arrange(req.body.cover_order, p.covers, coversOf(req)).slice(0, 9), ...pair(req, p), free, title, price: Number(price).toFixed(2), was: Number(was) > Number(price) ? Number(was).toFixed(2) : '', desc: clean(desc), video });
+  Object.assign(p, { files, covers: arrange(req.body.cover_order, p.covers, coversOf(req)).slice(0, 9), ...pair(req, p), free, title, price: Number(price).toFixed(2), was: Number(was) > Number(price) ? Number(was).toFixed(2) : '', desc: clean(desc), video, ...dropOf(req, p) });
   if (['Visible', 'Invisible', 'Unlisted'].includes(vis)) p.vis = vis;
   save(); tidy(before); res.json({ ok: true });
 });
 
 const SET = data('settings.json');
-let settings = { brand: 'Michaelfilms', headline: '', sub: '', heading: '', before: '', after: '', hero: '', stills: [], photo: '/about.jpg', wipe_text: 'With Michaelfilms color', link_days: '30', review_days: '7', bundle_min: '2', bundle_pct: '10', policy: `## License
+let settings = { brand: 'Michaelfilms', headline: '', sub: '', heading: '', before: '', after: '', hero: '', stills: [], photo: '/about.jpg', wipe_text: 'With Michaelfilms color', link_days: '30', review_days: '7', bundle_min: '2', bundle_pct: '10', all_pct: '30', up_id: 'auto', up_pct: '40', address: '', policy: `## License
 
 When you buy something here, you can:
 
@@ -181,7 +200,7 @@ If the law where you live gives you other rights, you still have them.
 
 ## Privacy
 
-Payments go through Stripe, so I never see your card. I keep the email you use to send you your files, and to ask you once for a review. Buying something doesn't sign you up for anything. If you get a free preset, I'll also email you about new releases, and you can unsubscribe any time.
+Payments go through Stripe, so I never see your card. I keep the email you use to send you your files, and to ask you once for a review. Buying something doesn't sign you up for anything. If you get a free preset or sign up for a drop, I'll also email you about new releases, and you can unsubscribe any time.
 
 Visits are counted without cookies, and I don't store your IP address. Some films are hosted by other sites, like YouTube or Catbox, and their own privacy policies cover those.`,
   contact_title: 'Say hi', contact_text: 'Questions about a preset, an order or working together. I read every message.',
@@ -203,9 +222,10 @@ if (fs.existsSync(SET)) {
   if (/^I'm Michael, and I live in Pennsylvania\.\s+I edited on TikTok for four years before photography\.[^]*Editing has always been my thing\.\s*$/.test(saved.about || '')) delete saved.about;
   // the first policy text had no privacy part. Untouched copies get the new one, edited ones are kept
   if (saved.policy && saved.policy.replace(/\r/g, '').trim() === settings.policy.split('\n\n## Privacy')[0].trim()) delete saved.policy;
-  if (saved.policy) saved.policy = saved.policy.replace('I only send news if you ask for it, and you can unsubscribe any time.', () => "Buying something doesn't sign you up for anything. If you get a free preset, I'll also email you about new releases, and you can unsubscribe any time.");
+  if (saved.policy) saved.policy = saved.policy.replace('I only send news if you ask for it, and you can unsubscribe any time.', () => "Buying something doesn't sign you up for anything. If you get a free preset or sign up for a drop, I'll also email you about new releases, and you can unsubscribe any time.");
   if (saved.policy) saved.policy = saved.policy.replace('I keep the email you use to send you your files. ', () => 'I keep the email you use to send you your files, and to ask you once for a review. ');
   if (saved.policy) saved.policy = saved.policy.replace(/(Visits are counted without cookies, and I don't store your IP address\.)(?: Films play through YouTube in its privacy mode, and Google's privacy policy covers those\.| Some films play through YouTube(?: or Instagram, and their own privacy policies cover those|, and Google's privacy policy covers those)\.)?(?! Some films)/, (m, t) => t + ' Some films are hosted by other sites, like YouTube or Catbox, and their own privacy policies cover those.');
+  if (saved.policy) saved.policy = saved.policy.replace("If you get a free preset, I'll also email you about new releases,", () => "If you get a free preset or sign up for a drop, I'll also email you about new releases,");
   settings = { ...settings, ...saved };
 }
 // every uploaded file the site still needs. Deleted products keep their preset files so past buyers can download, but not their covers
@@ -222,7 +242,7 @@ if (fs.existsSync(DB) && fs.existsSync(SET)) {
   for (const d of ['uploads', 'files']) for (const n of fs.readdirSync(data(d)))
     if (/^[0-9a-f]{8}-[0-9a-f-]{27}(\.\w+)?$/.test(n) && !now.has(`/${d}/${n}`) && Date.now() - fs.statSync(data(`${d}/${n}`)).mtimeMs > 36e5) drop(`/${d}/${n}`);
 }
-app.get('/api/settings', (req, res) => res.set('Cache-Control', 'private, no-store').json({ ...settings, contact: !!(RESEND_API_KEY && CONTACT_EMAIL), admin: isAdmin(req) }));
+app.get('/api/settings', (req, res) => res.set('Cache-Control', 'private, no-store').json({ ...settings, address: undefined, up_id: upsell()?.id || '', up_pick: settings.up_id, contact: !!(RESEND_API_KEY && CONTACT_EMAIL), admin: isAdmin(req) }));
 
 // contact form: emails you, with the visitor as the reply address
 const sent = new Map(); let today = '', messages = 0;
@@ -241,12 +261,7 @@ app.post('/api/contact', express.json({ limit: '30kb' }), async (req, res) => {
   if (mine.length >= 5 || messages >= 30) return res.status(429).json({ error: 'Too many messages right now. Try again later.' });
   sent.set(ip, [...mine, now]); messages++;
   try {
-    const r = await fetch('https://api.resend.com/emails', {
-      method: 'POST', signal: AbortSignal.timeout(15000),
-      headers: { Authorization: 'Bearer ' + RESEND_API_KEY, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ from: CONTACT_FROM, to: [CONTACT_EMAIL], reply_to: from, subject: `Message from ${who}`, text: `${text}\n\n${who}\n${from}\n\nSent from your website. Hit reply to answer ${who}.${/^(cs|free)_\w{1,200}$/.test(about) ? `\n\nThey wrote from this download page: ${BASE_URL}/success?session_id=${about}` : ''}` })
-    });
-    if (!r.ok) throw new Error(`Resend ${r.status}: ${await r.text()}`);
+    await mail({ to: [CONTACT_EMAIL], reply_to: from, subject: `Message from ${who}`, text: `${text}\n\n${who}\n${from}\n\nSent from your website. Hit reply to answer ${who}.${/^(cs|free)_\w{1,200}$/.test(about) ? `\n\nThey wrote from this download page: ${BASE_URL}/success?session_id=${about}` : ''}` });
     res.json({ ok: true });
   } catch (e) { console.error('Contact form:', e.message); res.status(500).json({ error: 'Your message could not be sent. Try again in a minute.' }); }
 });
@@ -257,8 +272,10 @@ app.put('/admin/api/settings', upload, (req, res) => {
     if (req.files?.[k]) settings[k] = '/uploads/' + req.files[k][0].filename;
     else if (req.body['remove_' + k]) settings[k] = '';
   }
-  for (const [k, ok] of Object.entries({ glow_mode: ['cover', 'colors', 'image', 'none'], product_glow: ['cover', 'home'], name_mode: ['cover', 'colors', 'image', 'white'], link_days: ['30', '365', '0'], review_days: ['0', '7', '14'], bundle_min: ['2', '3', '4'], bundle_pct: ['0', '5', '10', '15', '20', '25'] }))
+  for (const [k, ok] of Object.entries({ glow_mode: ['cover', 'colors', 'image', 'none'], product_glow: ['cover', 'home'], name_mode: ['cover', 'colors', 'image', 'white'], link_days: ['30', '365', '0'], review_days: ['0', '7', '14'], bundle_min: ['2', '3', '4'], bundle_pct: ['0', '5', '10', '15', '20', '25'], all_pct: ['0', '25', '30', '35', '40', '50'], up_pct: ['20', '30', '40', '50'] }))
     if (ok.includes(req.body[k])) settings[k] = req.body[k];
+  if (typeof req.body.up_id === 'string' && (['auto', 'off'].includes(req.body.up_id) || find(req.body.up_id))) settings.up_id = req.body.up_id;
+  if (typeof req.body.address === 'string') settings.address = req.body.address.replace(/\r/g, '').trim().slice(0, 300);
   for (const k of ['color1', 'color2', 'color3']) if (/^#[0-9a-f]{6}$/i.test(req.body[k])) settings[k] = req.body[k];
   if (typeof req.body.keep_stills === 'string') {
     const keep = req.body.keep_stills.split('|');
@@ -273,8 +290,16 @@ app.put('/admin/api/settings', upload, (req, res) => {
 // soft delete, so past buyers keep their downloads
 app.delete('/admin/api/products/:id', (req, res) => { const p = find(req.params.id); if (p) { const before = inUse(); p.deleted = true; save(); tidy(before); } res.json({ ok: true }); });
 
-app.get('/api/products', (req, res) => res.json(products.filter(p => !p.deleted && p.vis === 'Visible').map(view)));
-app.get('/api/products/:id', (req, res) => { const p = find(req.params.id); p && p.vis !== 'Invisible' ? res.json({ ...view(p), reviews: reviews.filter(x => x.product === p.id && x.state === 'on').sort((a, b) => b.at - a.at).map(({ name, stars, text, at }) => ({ name, stars, text, at })) }) : res.status(404).json({}); });
+const onSale = () => products.filter(p => !p.deleted && p.vis === 'Visible' && released(p));
+const soon = p => ({ ...view(p), wait: p.drop - Date.now(), files: undefined });
+app.get('/api/products', (req, res) => res.json(onSale().map(view)));
+app.get('/api/drops', (req, res) => res.set('Cache-Control', 'no-store').json(products.filter(p => !p.deleted && p.vis === 'Visible' && !released(p)).sort((a, b) => a.drop - b.drop).map(soon)));
+app.get('/api/products/:id', (req, res) => {
+  const p = find(req.params.id);
+  if (!p || p.vis === 'Invisible') return res.status(404).json({});
+  if (!released(p)) return res.set('Cache-Control', 'no-store').json({ ...soon(p), open: hasEarly(p, req.query.early), reviews: [] });
+  res.json({ ...view(p), reviews: reviews.filter(x => x.product === p.id && x.state === 'on').sort((a, b) => b.at - a.at).map(({ name, stars, text, at }) => ({ name, stars, text, at })) });
+});
 
 // ---- films: a direct link to a video file (Catbox or anywhere else), a YouTube link, or an upload
 const YT = /(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:watch\?(?:[^#\s]*&)?v=|shorts\/|embed\/|live\/))([\w-]{11})(?![\w-])/;
@@ -372,17 +397,43 @@ app.put('/admin/api/films/order', express.json(), (req, res) => {
 app.put('/admin/api/films/:id', upload, saveFilm);
 app.delete('/admin/api/films/:id', (req, res) => { const before = inUse(); films = films.filter(f => f.id !== req.params.id); saveFilms(); tidy(before); res.json({ ok: true }); });
 
+// the pack offered in the cart: the one picked in admin, or the cheapest one
+const upsell = () => {
+  if (settings.up_id === 'off') return null;
+  const list = onSale().filter(p => !p.free);
+  return settings.up_id === 'auto' ? (list.length > 1 ? [...list].sort((a, b) => a.price - b.price)[0] : null) : list.find(p => p.id === settings.up_id) || null;
+};
+/* what a cart costs, in cents per item. The store page has the same function, so what people see is what Stripe charges.
+   Discounts never add up: each pack gets its best one, and the everything price only counts when it is the cheapest */
+function quote(items, all, deal) {
+  const base = items.map(p => Math.round(p.price * 100)), n = items.length, sum = a => a.reduce((x, y) => x + y, 0);
+  const off = n >= deal.min ? deal.pct : 0;
+  let cents = base.map((c, i) => Math.max(50, Math.min(Math.round(c * (100 - off) / 100), n > 1 && items[i].id === deal.up ? Math.round(c * (100 - deal.upPct) / 100) : c))), kind = off ? 'bundle' : '';
+  const part = items.map(p => all.some(a => a.id === p.id)), whole = sum(base.filter((_, i) => part[i]));
+  if (deal.allPct && all.length > 1 && all.every(a => items.some(p => p.id === a.id))) {
+    const raw = Math.round(whole * (100 - deal.allPct) / 100), price = raw >= 200 ? Math.floor(raw / 100) * 100 : raw;
+    let left = price, last = part.lastIndexOf(true);
+    const full = base.map((c, i) => { if (!part[i]) return cents[i]; const x = i === last ? left : Math.round(price * c / whole); left -= x; return x; });
+    if (sum(full) < sum(cents)) { cents = full; kind = 'all'; }
+  }
+  return { cents, total: sum(cents), was: sum(base), kind };
+}
+const dealNow = () => ({ min: +settings.bundle_min, pct: +settings.bundle_pct, allPct: +settings.all_pct, up: upsell()?.id || '', upPct: +settings.up_pct });
+// Stripe keeps at most 500 characters per note, so long orders are split over a few
+const packIds = ids => Object.fromEntries(Array.from({ length: Math.ceil(ids.length / 12) }, (_, i) => ['products' + (i ? '_' + (i + 1) : ''), ids.slice(i * 12, i * 12 + 12).join(',')]));
+const idsIn = m => Object.keys(m || {}).filter(k => /^products(_\d+)?$/.test(k)).sort((a, b) => a.length - b.length || (a < b ? -1 : 1)).flatMap(k => m[k].split(',')).filter(Boolean);
+
 app.post('/api/checkout', express.json(), async (req, res) => {
-  const items = [...new Set([].concat(req.body?.ids || []))].map(find).filter(p => p && p.vis !== 'Invisible' && !p.free);
-  if (!items.length || items.length > 10) return res.status(400).json({ error: 'Choose 1 to 10 available presets.' });
+  const items = [...new Set([].concat(req.body?.ids || []))].map(find).filter(p => p && p.vis !== 'Invisible' && !p.free && (released(p) || hasEarly(p, req.body?.early)));
+  if (!items.length || items.length > 50) return res.status(400).json({ error: 'Choose 1 to 50 available packs.' });
   if (!stripe) return res.status(503).json({ error: 'Payments not set up yet' });
-  const off = items.length >= Number(settings.bundle_min) ? Number(settings.bundle_pct) : 0;
+  const q = quote(items, onSale().filter(p => !p.free), dealNow()), label = { all: 'Everything bundle', bundle: 'Bundle discount' }[q.kind] || 'Cart offer';
   if (!isAdmin(req)) count(req, 'c');
   try {
     const s = await stripe.checkout.sessions.create({
       mode: 'payment',
-      line_items: items.map(p => ({ quantity: 1, price_data: { currency: 'usd', unit_amount: Math.round(Math.round(p.price * 100) * (100 - off) / 100), product_data: { name: p.title, ...(off && { description: `${off}% bundle discount, was $${p.price}` }) } } })),
-      metadata: { products: items.map(p => p.id).join(',') },
+      line_items: items.map((p, i) => ({ quantity: 1, price_data: { currency: 'usd', unit_amount: q.cents[i], product_data: { name: p.title, ...(q.cents[i] < Math.round(p.price * 100) && { description: `${label}, was $${p.price}` }) } } })),
+      metadata: packIds(items.map(p => p.id)),
       allow_promotion_codes: true,
       ...(settings.policy && { custom_text: { submit: { message: `License and refund policy: ${BASE_URL}/policy` } } }),
       success_url: `${BASE_URL}/success?session_id={CHECKOUT_SESSION_ID}`,
@@ -410,20 +461,15 @@ async function order(id) {
   try {
     const s = await stripe.checkout.sessions.retrieve(id, { expand: ['payment_intent.latest_charge'] });
     if (s.status !== 'complete' || s.payment_status === 'unpaid') return null;
-    const ids = (s.metadata?.products || s.metadata?.product || '').split(','), items = products.filter(p => ids.includes(p.id));
+    const ids = s.metadata?.products ? idsIn(s.metadata) : [s.metadata?.product], items = products.filter(p => ids.includes(p.id));
     return items.length ? { s, items, state: linkState(s) } : null;
   } catch { return null; }
 }
 const quiet = res => res.set({ 'X-Robots-Tag': 'noindex, nofollow', 'Referrer-Policy': 'no-referrer', 'Cache-Control': 'no-store' });
 
 async function emailLink(o, once) {
-  const r = await fetch('https://api.resend.com/emails', {
-    method: 'POST', signal: AbortSignal.timeout(15000),
-    headers: { Authorization: 'Bearer ' + RESEND_API_KEY, 'Content-Type': 'application/json', ...(once && { 'Idempotency-Key': 'download/' + o.s.id }) },
-    body: JSON.stringify({ from: CONTACT_FROM, to: [o.s.customer_details.email], ...(CONTACT_EMAIL && { reply_to: CONTACT_EMAIL }), subject: 'Your download from ' + settings.brand,
-      text: `Hi,\n\n${o.free ? 'Here is your free download' : 'Thanks for your order. Here is your download page'} for ${o.items.map(p => p.title).join(', ')}:\n\n${BASE_URL}/success?session_id=${o.s.id}\n\n${Number(settings.link_days) ? `The link works for ${settings.link_days} days. ` : ''}It's only for you, so please don't share it. If anything isn't working, reply to this email.\n\n${settings.brand}${o.free && o.lead.news ? `\n\nYou'll also hear from me about new releases. Unsubscribe any time: ${BASE_URL}/unsubscribe?t=${o.lead.token}` : ''}` })
-  });
-  if (!r.ok) throw new Error(`Resend ${r.status}: ${await r.text()}`);
+  await mail({ to: [o.s.customer_details.email], ...(CONTACT_EMAIL && { reply_to: CONTACT_EMAIL }), subject: 'Your download from ' + settings.brand,
+      text: `Hi,\n\n${o.free ? 'Here is your free download' : 'Thanks for your order. Here is your download page'} for ${o.items.map(p => p.title).join(', ')}:\n\n${BASE_URL}/success?session_id=${o.s.id}\n\n${Number(settings.link_days) ? `The link works for ${settings.link_days} days. ` : ''}It's only for you, so please don't share it. If anything isn't working, reply to this email.\n\n${settings.brand}${o.free && o.lead.news ? `\n\nYou'll also hear from me about new releases. Unsubscribe any time: ${BASE_URL}/unsubscribe?t=${o.lead.token}` : ''}` }, once && 'download/' + o.s.id);
 }
 // every paid order gets its link once, even if the buyer closes the tab before it loads
 const sending = new Set();
@@ -460,13 +506,24 @@ async function sendLead(l) {
   finally { sending.delete(id); saveLeads(); }
   return !!l.sent;
 }
+// people who signed up for a drop, or said yes on their download page. subs.json holds { token, email, at, news, product, gotEarly, gotOut, tries }
+const SUBS = data('subs.json');
+let subs = fs.existsSync(SUBS) ? JSON.parse(fs.readFileSync(SUBS)) : [];
+const saveSubs = () => { fs.writeFileSync(SUBS + '.tmp', JSON.stringify(subs)); fs.renameSync(SUBS + '.tmp', SUBS); };
+const LOOKS_OK = /^[a-z0-9][^\s@<>",;]*@[^\s@<>",;]+\.[^\s@<>",;]{2,}$/;
+const token = () => crypto.randomBytes(18).toString('hex');
+// one entry per address, whichever list it came from
+const newsList = () => { const m = new Map(); for (const x of [...leads, ...subs]) if (x.news && !m.has(x.email)) m.set(x.email, x); return m; };
+const byToken = t => typeof t === 'string' && t.length > 20 ? leads.find(l => l.token === t) || subs.find(l => l.token === t) : null;
+// a personal early link only opens the drop it was made for, and only inside the early window
+const hasEarly = (p, t) => { const x = typeof t === 'string' && subs.find(x => x.token === t); return !!x && x.product === p.id && !!x.gotEarly && p.early > 0 && Date.now() >= p.drop - p.early * 36e5; };
 let working = false;
 setInterval(async () => { if (working) return; working = true; try { for (const l of leads.filter(l => !l.sent && l.tries < 5)) { if (freeSent >= FREE_A_DAY && freeDay === new Date().toDateString()) break; await sendLead(l); } } finally { working = false; } }, 60e3);
 const asked = new Map();
 app.post('/api/free', express.json({ limit: '5kb' }), async (req, res) => {
   const { id, email, news, website } = req.body || {}, p = find(id), who = String(email || '').trim().toLowerCase();
   if (website) return res.json({ ok: true });
-  if (!p?.free || p.vis === 'Invisible') return res.status(404).json({ error: 'That one is not free right now.' });
+  if (!p?.free || p.vis === 'Invisible' || !(released(p) || hasEarly(p, req.body?.early))) return res.status(404).json({ error: 'That one is not free right now.' });
   if (who.length > 200 || !/^[a-z0-9][^\s@<>",;]*@[^\s@<>",;]+\.[^\s@<>",;]{2,}$/.test(who)) return res.status(400).json({ error: 'That email address does not look right.' });
   if (!RESEND_API_KEY) return res.status(503).json({ error: 'Free downloads are not set up yet.' });
   const ip = req.get('cf-connecting-ip') || req.ip, now = Date.now(), mine = (asked.get(ip) || []).filter(t => now - t < 36e5), day = new Date().toDateString();
@@ -476,24 +533,142 @@ app.post('/api/free', express.json({ limit: '5kb' }), async (req, res) => {
   asked.set(ip, [...mine, now]);
   if (!l) leads.push(l = { token: crypto.randomBytes(18).toString('hex'), email: who, product: p.id, at: now, news: false });
   else note('free_' + l.token, { from: now, files: {} });
+  if (news === true) for (const x of subs) if (x.email === who) x.news = true;
   Object.assign(l, { sent: 0, tries: 0, asks: l.day === day ? l.asks + 1 : 1, day });
   if (news === true) for (const x of leads) if (x.email === who) x.news = true;
-  saveLeads();
+  saveLeads(); saveSubs();
   res.json({ ok: true, queued: !await sendLead(l) });
+});
+app.post('/api/drop', express.json({ limit: '5kb' }), (req, res) => {
+  const { id, email, website } = req.body || {}, p = find(id), who = String(email || '').trim().toLowerCase();
+  if (website) return res.json({ ok: true });
+  if (!p || p.vis === 'Invisible' || released(p)) return res.status(404).json({ error: "That drop is already out. Refresh the page." });
+  if (who.length > 200 || !LOOKS_OK.test(who)) return res.status(400).json({ error: 'That email address does not look right.' });
+  const ip = req.get('cf-connecting-ip') || req.ip, now = Date.now(), mine = (asked.get(ip) || []).filter(t => now - t < 36e5);
+  if (mine.length >= 8 || subs.length > 50000) return res.status(429).json({ error: 'Too many tries. Try again later.' });
+  if (asked.size > 5000) asked.clear();
+  asked.set(ip, [...mine, now]);
+  if (!subs.some(x => x.email === who && x.product === p.id)) subs.push({ token: token(), email: who, product: p.id, at: now, news: true });
+  for (const x of subs) if (x.email === who) { x.news = true; delete x.off; }
+  for (const x of leads) if (x.email === who) x.news = true;
+  saveSubs(); saveLeads();
+  res.json({ ok: true });
+});
+// the yes button on a download page
+app.post('/api/news', express.json({ limit: '5kb' }), async (req, res) => {
+  const o = await order(String(req.body?.session_id || '')), who = o?.s.customer_details?.email?.trim().toLowerCase();
+  if (!who || o.state === 'off') return res.status(403).json({ error: 'That did not work.' });
+  if (!subs.some(x => x.email === who)) subs.push({ token: token(), email: who, product: '', at: Date.now(), news: true });
+  for (const x of [...subs, ...leads]) if (x.email === who) { x.news = true; delete x.off; }
+  saveSubs(); saveLeads();
+  res.json({ ok: true });
 });
 const simple = (title, body) => `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title}</title><body style="background:#000;color:#f4f4f5;font:17px/1.6 Geist,system-ui,sans-serif;display:grid;place-items:center;min-height:90vh;text-align:center;padding:24px"><div>${body}</div>`;
 app.get('/unsubscribe', (req, res) => {
-  const l = leads.find(l => l.token === req.query.t);
+  const l = byToken(req.query.t);
   quiet(res).send(simple('Unsubscribe', l ? `<p>Stop getting news about new releases?</p><form method="post" action="/unsubscribe?t=${l.token}"><button style="font:inherit;font-weight:600;background:#fff;color:#000;border:0;border-radius:99px;padding:13px 26px;cursor:pointer">Unsubscribe</button></form>` : '<p>That link does not work anymore.</p>'));
 });
 app.post('/unsubscribe', (req, res) => {
-  const l = leads.find(l => l.token === req.query.t);
-  if (l) { for (const x of leads) if (x.email === l.email) x.news = false; saveLeads(); }
+  const l = byToken(req.query.t);
+  if (l) { for (const x of leads) if (x.email === l.email) x.news = false; for (const x of subs) if (x.email === l.email) { x.news = false; x.off = true; } saveLeads(); saveSubs(); }
   quiet(res).send(simple('Unsubscribed', "<p>Done. You won't get news from me anymore.</p>"));
 });
-app.get('/admin/api/emails', (req, res) => res.json(leads.map(({ token, email, product, at, news, sent, tries }) => ({ token, email, at, news, waiting: !sent && tries < 5, failed: !sent && tries >= 5, title: products.find(p => p.id === product)?.title || 'Deleted product' })).sort((a, b) => b.at - a.at)));
-app.get('/admin/api/emails.csv', (req, res) => res.attachment('michaelfilms-news-emails.csv').type('csv').send('email\n' + [...new Set(leads.filter(l => l.news).map(l => l.email))].join('\n') + '\n'));
-app.delete('/admin/api/emails/:token', (req, res) => { const l = leads.find(l => l.token === req.params.token); if (l) { leads = leads.filter(x => x.email !== l.email); saveLeads(); } res.json({ ok: true }); });
+app.get('/admin/api/emails', (req, res) => { const name = id => products.find(p => p.id === id)?.title || 'Deleted product'; res.json([
+  ...leads.map(({ token, email, product, at, news, sent, tries }) => ({ token, email, at, news, waiting: !sent && tries < 5, failed: !sent && tries >= 5, title: name(product) })),
+  ...subs.map(({ token, email, product, at, news }) => ({ token, email, at, news, title: product ? 'Drop: ' + name(product) : 'Bought something, asked for news' }))].sort((a, b) => b.at - a.at)); });
+app.get('/admin/api/emails.csv', (req, res) => res.attachment('michaelfilms-news-emails.csv').type('csv').send('email\n' + [...newsList().keys()].join('\n') + '\n'));
+app.delete('/admin/api/emails/:token', (req, res) => { const l = byToken(req.params.token); if (l) { leads = leads.filter(x => x.email !== l.email); subs = subs.filter(x => x.email !== l.email); saveLeads(); saveSubs(); } res.json({ ok: true }); });
+
+// ---- news and drop emails. news.json holds { id, subject, body, product, at, total, sent, failed, left: [email], stopped }
+const NEWS = data('news.json');
+let news = fs.existsSync(NEWS) ? JSON.parse(fs.readFileSync(NEWS)) : [];
+const saveNews = () => { fs.writeFileSync(NEWS + '.tmp', JSON.stringify(news)); fs.renameSync(NEWS + '.tmp', NEWS); };
+// what is kept back each day so orders, free presets and messages always get through
+const KEEP = Math.min(40, Math.floor(EMAILS_A_DAY * .4)), room = keep => EMAILS_A_DAY - keep - mailedToday();
+const when = t => new Date(t).toLocaleString('en-US', { timeZone: 'America/New_York', weekday: 'long', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + ' ET';
+// the look of a news email: plain and light, so it survives every mail app
+function letter({ subject, body, button, link, picture, t }) {
+  const off = `${BASE_URL}/unsubscribe?t=${t}`, words = clean(marked.parse(String(body || '').replace(/\r/g, ''), { breaks: true })).replace(/<img[^>]*>|<iframe[^>]*><\/iframe>/g, ''), a = e => e.replace(/<p>/g, '<p style="margin:0 0 16px">').replace(/<a /g, '<a style="color:#111" ');
+  return { subject,
+    headers: { 'List-Unsubscribe': `<${off}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' },
+    text: `${String(body || '').replace(/\*\*/g, '').trim()}\n${link ? `\n${button}: ${link}\n` : ''}\n--\n${settings.brand}\n${settings.address}\nUnsubscribe: ${off}`,
+    html: `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"></head><body style="margin:0;background:#f3f3f4;padding:28px 12px;font-family:Geist,-apple-system,Segoe UI,Helvetica,Arial,sans-serif;color:#161618"><div style="max-width:560px;margin:auto;background:#fff;border-radius:18px;overflow:hidden">${picture ? `<a href="${esc(link)}"><img src="${esc(picture)}" alt="" width="560" style="display:block;width:100%;height:auto;border:0"></a>` : ''}<div style="padding:30px 28px 32px;font-size:16px;line-height:1.6">${a(words)}${link ? `<a href="${esc(link)}" style="display:inline-block;margin-top:8px;background:#111;color:#fff;text-decoration:none;font-weight:600;border-radius:99px;padding:14px 28px">${esc(button)}</a>` : ''}</div></div><p style="max-width:560px;margin:20px auto 0;text-align:center;font-size:13px;line-height:1.6;color:#77777f">${esc(settings.brand)}<br>${esc(settings.address).replace(/\n/g, ', ')}<br><a href="${esc(off)}" style="color:#77777f">Unsubscribe</a></p></body></html>` };
+}
+const newsMail = (n, t) => {
+  const p = n.product && find(n.product), ok = p && p.vis !== 'Invisible';
+  return letter({ ...n, t, ...(ok && { link: `${BASE_URL}/?p=${p.id}`, button: released(p) ? (p.free ? 'Get it free' : 'See it') : 'See the drop', picture: p.covers[0] && `${BASE_URL}/preview/${p.id}.jpg?v=${path.basename(p.covers[0]).slice(0, 8)}` }) });
+};
+const post = (to, l, key) => mail({ to: [to], ...(CONTACT_EMAIL && { reply_to: CONTACT_EMAIL }), ...l }, key);
+const pause = ms => new Promise(r => setTimeout(r, ms)), PACE = Number(process.env.EMAIL_PACE) || 600;
+let posting = false;
+// once a minute: first anything a drop owes people, then news, as far as today's room goes
+async function postRound() {
+  if (posting || !RESEND_API_KEY || !settings.address) return;
+  posting = true;
+  try {
+    const now = Date.now(), due = [];
+    for (const x of subs) {
+      const p = x.product && !x.off && !(x.tries >= 4) && find(x.product);
+      if (!p?.drop || p.vis === 'Invisible') continue;
+      if (now >= p.drop) { if (!x.gotOut && now - p.drop < 7 * 864e5) due.push([x, p, 'out']); }
+      else if (p.early && !x.gotEarly && !x.notBuyer && now >= p.drop - p.early * 36e5) due.push([x, p, 'early']);
+    }
+    if (due.length) {
+      let bought = [];
+      try { bought = stripe ? (await sales(0)).filter(o => !o.total || o.refunded < o.total) : []; } catch (e) { console.error('Drop emails:', e.message); if (due.some(d => d[2] === 'early')) return; }
+      const owns = new Map(); for (const o of bought) { const e = o.email.toLowerCase(); owns.set(e, [...owns.get(e) || [], ...o.items.map(i => i.id)]); }
+      for (const [x, p, kind] of due) {
+        const has = owns.get(x.email);
+        if (kind === 'early' && !has) { x.notBuyer = true; continue; }
+        if (kind === 'out' && has?.includes(p.id)) { x.gotOut = Date.now(); continue; } // already got it early
+        if (room(15) <= 0) break;
+        const link = `${BASE_URL}/?p=${p.id}${kind === 'early' ? '&early=' + x.token : ''}`, picture = p.covers[0] && `${BASE_URL}/preview/${p.id}.jpg?v=${path.basename(p.covers[0]).slice(0, 8)}`;
+        if (kind === 'early') x.gotEarly = Date.now(); // the link has to work the moment the email lands
+        try {
+          await post(x.email, kind === 'early'
+            ? letter({ t: x.token, link, picture, button: "You're in early", subject: `${p.title}: you're in early`, body: `Hi,\n\nYou've bought from me before, so you can get **${p.title}** right now. It opens for everyone ${when(p.drop)}.\n\nThis link is just for you.` })
+            : letter({ t: x.token, link, picture, button: p.free ? 'Get it free' : `Get it for $${p.price}`, subject: `${p.title} is out`, body: `Hi,\n\nYou asked me to tell you when **${p.title}** drops. It's out now.` }), `drop/${kind}/${x.token}`);
+          if (kind === 'out') x.gotOut = Date.now();
+        } catch (e) { if (kind === 'early') delete x.gotEarly; if (!e.busy) x.tries = (x.tries || 0) + 1; console.error('Drop email:', e.message); if (e.busy) break; }
+        saveSubs(); await pause(PACE);
+      }
+      saveSubs();
+    }
+    for (const n of news) {
+      n.tries ??= {};
+      while (!n.stopped && n.left.length && room(KEEP) > 0) {
+        const to = n.left[0], x = newsList().get(to); // checked again right before sending, in case they left
+        if (x) try { await post(to, newsMail(n, x.token), `news/${n.id}/${x.token}`); n.sent++; }
+        catch (e) { console.error('News:', e.message); if (e.busy) { saveNews(); return; } n.tries[to] = (n.tries[to] || 0) + 1; if (n.tries[to] < 3) { n.left.push(n.left.shift()); saveNews(); await pause(PACE); if (n.left.every(m => n.tries[m])) return; continue; } n.failed++; }
+        n.left.shift(); saveNews(); await pause(PACE);
+      }
+    }
+  } catch (e) { console.error('Sending:', e.message); }
+  finally { posting = false; }
+}
+setInterval(postRound, 60e3); setTimeout(postRound, 9000);
+const newsFrom = b => ({ subject: String(b?.subject || '').replace(/\s+/g, ' ').trim().slice(0, 150), body: String(b?.body || '').trim().slice(0, 20000), product: find(b?.product) ? b.product : '' });
+const newsOk = (n, res) => !RESEND_API_KEY ? res.status(503).json({ error: 'Email is not set up yet.' }) && 0 : !settings.address ? res.status(400).json({ error: 'Add your mailing address first. The law says it has to be in every news email.' }) && 0 : !n.subject ? res.status(400).json({ error: 'Add a subject.' }) && 0 : !n.body ? res.status(400).json({ error: 'Write something first.' }) && 0 : 1;
+app.get('/admin/api/news', (req, res) => res.json({ address: settings.address, people: newsList().size, ready: !!RESEND_API_KEY, me: CONTACT_EMAIL || '', perDay: Math.max(0, EMAILS_A_DAY - KEEP), room: Math.max(0, room(KEEP)), waiting: subs.filter(x => { const p = x.product && find(x.product); return p && !released(p); }).length,
+  news: news.map(({ id, subject, at, total, sent, failed, left, stopped }) => ({ id, subject, at, total, sent, failed, left: left.length, stopped: !!stopped })).sort((a, b) => b.at - a.at).slice(0, 50) }));
+app.post('/admin/api/news/preview', express.json({ limit: '60kb' }), (req, res) => { const n = newsFrom(req.body); res.json({ html: newsMail({ ...n, body: n.body || 'Your message shows here.' }, 'preview').html }); });
+app.post('/admin/api/news/test', express.json({ limit: '60kb' }), async (req, res) => {
+  const n = newsFrom(req.body);
+  if (!newsOk(n, res)) return;
+  if (!CONTACT_EMAIL) return res.status(400).json({ error: 'CONTACT_EMAIL is not set in Railway.' });
+  try { await post(CONTACT_EMAIL, newsMail({ ...n, subject: '[Test] ' + n.subject }, 'preview')); res.json({ ok: true, to: CONTACT_EMAIL }); }
+  catch (e) { console.error('News test:', e.message); res.status(500).json({ error: 'The test could not be sent. Try again in a minute.' }); }
+});
+app.post('/admin/api/news', express.json({ limit: '60kb' }), (req, res) => {
+  const n = newsFrom(req.body);
+  if (!newsOk(n, res)) return;
+  const left = [...newsList().keys()];
+  if (!left.length) return res.status(400).json({ error: 'Nobody is on the news list yet.' });
+  if (news.some(x => !x.stopped && x.left.length && x.subject === n.subject && x.body === n.body)) return res.status(400).json({ error: 'That one is already going out.' });
+  news.push({ id: crypto.randomUUID(), ...n, at: Date.now(), total: left.length, sent: 0, failed: 0, left });
+  saveNews(); res.json({ ok: true, total: left.length }); postRound();
+});
+app.post('/admin/api/news/:id/stop', (req, res) => { const n = news.find(n => n.id === req.params.id); if (n) { n.stopped = true; saveNews(); } res.json({ ok: true }); });
 
 if (stripe && RESEND_API_KEY) { setTimeout(checkOrders, 5000); setInterval(checkOrders, 60e3); }
 
@@ -501,10 +676,6 @@ if (stripe && RESEND_API_KEY) { setTimeout(checkOrders, 5000); setInterval(check
 const REVIEWS = data('reviews.json');
 let reviews = fs.existsSync(REVIEWS) ? JSON.parse(fs.readFileSync(REVIEWS)) : [];
 const saveReviews = () => { fs.writeFileSync(REVIEWS + '.tmp', JSON.stringify(reviews)); fs.renameSync(REVIEWS + '.tmp', REVIEWS); };
-const mail = async (body, key) => {
-  const r = await fetch('https://api.resend.com/emails', { method: 'POST', signal: AbortSignal.timeout(15000), headers: { Authorization: 'Bearer ' + RESEND_API_KEY, 'Content-Type': 'application/json', ...(key && { 'Idempotency-Key': key }) }, body: JSON.stringify({ from: CONTACT_FROM, ...body }) });
-  if (!r.ok) throw new Error(`Resend ${r.status}: ${await r.text()}`);
-};
 const canReview = o => !!o && !o.free && (o.state === 'ok' || o.state === 'expired');
 const reviewable = o => o.items.filter(p => !p.deleted);
 // one email per order, a week or two after buying. At most 15 a day, so downloads and messages always get through
@@ -599,8 +770,8 @@ app.get('/success', async (req, res) => {
 <style>body{margin:0;background:#000;color:#f4f4f5;font:15px/1.5 Geist,system-ui,sans-serif;display:grid;place-items:center;min-height:100vh}
 main{width:min(440px,100% - 32px);text-align:center;padding:40px 0}i{display:inline-grid;place-items:center;width:64px;height:64px;border-radius:50%;background:#fff;color:#000}
 h2{font-size:15px;font-weight:500;margin:32px 0 12px}a{display:flex;justify-content:space-between;gap:12px;align-items:center;text-align:left;overflow-wrap:anywhere;color:inherit;text-decoration:none;border:1px solid #ffffff24;border-radius:14px;padding:16px 18px;margin-top:10px}
-a:hover{background:#fff;color:#000}.help{display:inline-block;border:0;padding:10px 14px;margin-top:4px;text-decoration:underline;text-underline-offset:4px}.help:hover{background:none;color:#fff}svg{flex:none}p{color:#94949c;margin-top:32px}main>*{animation:in 1.3s cubic-bezier(.16,.84,.3,1) backwards}main>:nth-child(2){animation-delay:.25s}main>:nth-child(n+3){animation-delay:.45s}@keyframes in{from{opacity:0;translate:0 24px}}@media(prefers-reduced-motion:reduce){@keyframes in{from{opacity:0}}}</style>
-<main><i>${icon(why ? 'M6 11h12v9H6zM9 11V8a3 3 0 0 1 6 0v3' : 'M5 12l5 5 9-10')}</i>${why ? `<h2>${why}</h2><a href="/${hasContact ? '?contact=1" data-contact><span>Message me for help' : '"><span>Back to the store'}</span>${icon('M9 5l7 7-7 7')}</a>` : `${links}<p>${o.free ? 'You can come back to this page from the email.' : RESEND_API_KEY ? 'This page is on its way to your email too. Check spam if you don\'t see it.' : 'Bookmark this page to download again.'}${Number(settings.link_days) ? ` The link works for ${settings.link_days} days.` : ''}</p>${hasContact ? '<a class="help" href="/?contact=1" data-contact>Need help? Message me</a>' : ''}`}</main>${contactPop(/^(cs|free)_\w{1,200}$/.test(id) ? id : '')}${why ? '' : "<script>localStorage.removeItem('cart')</script>"}`);
+a:hover{background:#fff;color:#000}.help{display:inline-block;border:0;padding:10px 14px;margin-top:4px;text-decoration:underline;text-underline-offset:4px}.help:hover{background:none;color:#fff}.yes{display:block;margin:18px auto 0;font:inherit;font-weight:500;color:inherit;background:none;border:1px solid #ffffff30;border-radius:99px;padding:12px 22px;cursor:pointer;transition:background .4s,color .4s}.yes:not(:disabled):hover{background:#fff;color:#000}.yes:disabled{cursor:default;color:#94949c}svg{flex:none}p{color:#94949c;margin-top:32px}main>*{animation:in 1.3s cubic-bezier(.16,.84,.3,1) backwards}main>:nth-child(2){animation-delay:.25s}main>:nth-child(n+3){animation-delay:.45s}@keyframes in{from{opacity:0;translate:0 24px}}@media(prefers-reduced-motion:reduce){@keyframes in{from{opacity:0}}}</style>
+<main><i>${icon(why ? 'M6 11h12v9H6zM9 11V8a3 3 0 0 1 6 0v3' : 'M5 12l5 5 9-10')}</i>${why ? `<h2>${why}</h2><a href="/${hasContact ? '?contact=1" data-contact><span>Message me for help' : '"><span>Back to the store'}</span>${icon('M9 5l7 7-7 7')}</a>` : `${links}<p>${o.free ? 'You can come back to this page from the email.' : RESEND_API_KEY ? 'This page is on its way to your email too. Check spam if you don\'t see it.' : 'Bookmark this page to download again.'}${Number(settings.link_days) ? ` The link works for ${settings.link_days} days.` : ''}</p>${hasContact ? '<a class="help" href="/?contact=1" data-contact>Need help? Message me</a>' : ''}${RESEND_API_KEY && o.s.customer_details?.email && !newsList().has(o.s.customer_details.email.trim().toLowerCase()) ? `<button id="yes" class="yes">Email me about new drops</button>` : ''}`}</main>${contactPop(/^(cs|free)_\w{1,200}$/.test(id) ? id : '')}${why ? '' : "<script>localStorage.removeItem('cart');const y=document.getElementById('yes');if(y)y.onclick=async()=>{y.disabled=true;try{const r=await fetch('/api/news',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({session_id:new URLSearchParams(location.search).get('session_id')})});if(!r.ok)throw 0;y.textContent=\"Done. You'll hear from me when something drops.\"}catch{y.disabled=false;y.textContent='That did not work. Try again'}}</script>"}`);
 });
 const STAR = '<svg viewBox="0 0 24 24"><path d="M12 2.6l2.9 6 6.5.9-4.7 4.6 1.1 6.5L12 17.5l-5.8 3.1 1.1-6.5L2.6 9.5l6.5-.9z"/></svg>';
 app.get('/review', async (req, res) => {
@@ -657,7 +828,7 @@ async function sales(days) {
   const out = []; let seen = 0;
   for await (const s of stripe.checkout.sessions.list({ limit: 100, status: 'complete', expand: ['data.payment_intent.latest_charge'], ...(days && { created: { gte: Math.floor(Date.now() / 1000) - days * 86400 } }) })) {
     if (++seen > 5000) break;
-    const ids = (s.metadata?.products || '').split(',').filter(Boolean);
+    const ids = idsIn(s.metadata);
     if (!ids.length || s.payment_status === 'unpaid') continue;
     const pi = s.payment_intent, items = ids.map(id => products.find(p => p.id === id));
     out.push({
@@ -744,7 +915,7 @@ const PAGE = fs.readFileSync(dir('index.html'), 'utf8');
 function page(req, res) {
   const p = typeof req.query.p === 'string' && find(req.query.p), shown = p && p.vis !== 'Invisible' ? p : null;
   const reel = req.path === '/films', title = shown ? shown.title : reel ? 'Films by ' + settings.brand : settings.brand, url = BASE_URL + (shown ? '/?p=' + shown.id : reel ? '/films' : '/');
-  const about = shorten(shown ? `${shown.free ? 'Free' : '$' + shown.price}${shown.was ? ` (was $${shown.was})` : ''}. ${plain(describe(shown.desc))}`.trim() : reel ? 'My films, and the presets behind them.' : settings.headline || settings.sub || 'After Effects and DaVinci Resolve presets.');
+  const about = shorten(shown && !released(shown) ? `Drops ${when(shown.drop)}. ${plain(describe(shown.desc))}`.trim() : shown ? `${shown.free ? 'Free' : '$' + shown.price}${shown.was ? ` (was $${shown.was})` : ''}. ${plain(describe(shown.desc))}`.trim() : reel ? 'My films, and the presets behind them.' : settings.headline || settings.sub || 'After Effects and DaVinci Resolve presets.');
   const cover = reel ? playable()[0].poster : shown?.covers[0] || products.find(p => !p.deleted && p.vis === 'Visible' && p.covers[0])?.covers[0] || '0', image = `${BASE_URL}/preview/${reel ? 'films' : shown ? shown.id : 'home'}.jpg?v=${path.basename(cover).slice(0, 8)}`;
   const tag = (k, v, a = 'property') => `<meta ${a}="${k}" content="${esc(String(v))}">`;
   res.set('Cache-Control', 'no-cache').type('html').send(PAGE.replace('<title>Michaelfilms</title>', () => [`<title>${esc(shown ? shown.title + ', ' + settings.brand : title)}</title>`,

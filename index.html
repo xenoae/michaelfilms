@@ -132,6 +132,20 @@ h1{font-weight:600;letter-spacing:-.05em;line-height:1}
 #like b{display:block;margin-top:14px;font-weight:500;line-height:1.3;letter-spacing:-.015em;overflow-wrap:anywhere}#like span{color:var(--mute)}#like s{margin-right:7px;opacity:.6}
 @media(max-width:760px){#like{margin-top:12vh}#like div{display:flex;gap:14px;margin:0 -5vw;padding:0 5vw 10px;overflow-x:auto;scroll-snap-type:x proximity;scroll-padding:5vw;scrollbar-width:none}#like div::-webkit-scrollbar{display:none}#like a{flex:0 0 44vw;scroll-snap-align:start}}
 
+/* the next drop: whole cover, big countdown */
+.drop{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:6vw;align-items:center;max-width:1060px;margin:18vh auto 0;text-align:left}.drop .pic{display:block;justify-self:end}.drop .pic img{display:block;max-width:100%;max-height:66vh;width:auto;height:auto;border-radius:16px;box-shadow:0 40px 90px -20px #000;transition:translate .8s var(--slow)}@media(hover:hover){.drop .pic:hover img{translate:0 -8px}}
+.drop>div{position:relative;z-index:1}.drop h2{margin:0 0 8px;font-size:clamp(34px,5vw,64px);font-weight:600;letter-spacing:-.055em;line-height:1;text-wrap:balance;overflow-wrap:anywhere}.day{margin:0;color:var(--mute);font-size:17px}
+.count{display:flex;gap:clamp(14px,2.2vw,30px);margin:30px 0 32px;font-variant-numeric:tabular-nums}.count span{display:block;min-width:1.25em;font-size:clamp(40px,5.4vw,72px);font-weight:600;letter-spacing:-.05em;line-height:1}.count small{display:block;margin-top:8px;font-size:14px;font-weight:400;letter-spacing:0;color:var(--mute);line-height:1.2}
+.drop .pay,.every .pay{flex:none;display:inline-flex;padding:0 28px}.info .count{margin:4px 0 26px}.info .count span{font-size:clamp(34px,3.6vw,50px)}.soft{color:var(--mute);font-size:14px;margin:14px 2px 0}
+/* everything in one go */
+.every{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:5vw;align-items:center;max-width:1440px;margin:14vh auto 0;padding:clamp(24px,4vw,56px);border:1px solid var(--line);border-radius:30px;background:#0b0b0d8c;text-align:left}
+.every h2{margin:0 0 12px;font-size:clamp(38px,5.6vw,76px);font-weight:600;letter-spacing:-.06em;line-height:.98}.every p{margin:0 0 28px;color:#c9c9cf;font-size:17px;max-width:34ch}.every .set{display:flex;gap:clamp(8px,1.2vw,16px);align-items:center;justify-content:center}.every .set{min-width:0}.every .set img{display:block;min-width:0;width:0;height:auto;border-radius:10px;box-shadow:0 18px 40px -8px #000c}.every .actions s{color:var(--mute);font-size:18px;font-weight:400}.every .actions{gap:16px}
+.all{display:block;margin:12px 2px 0;font-size:15px;color:#e6e6ea;text-align:left;text-decoration:underline;text-decoration-color:#ffffff50;text-underline-offset:4px;transition:text-decoration-color .3s}.all:hover{text-decoration-color:#fff}
+/* one more thing, in the cart */
+#offer{margin-bottom:14px}#offer:empty{display:none}#offer button{display:flex;align-items:center;gap:14px;width:100%;padding:10px 14px 10px 10px;border:1px solid var(--line);border-radius:16px;text-align:left;background:#ffffff0a;transition:border-color .3s,background .3s}#offer button:hover{border-color:#fff;background:#ffffff14}#offer button+button{margin-top:8px}#offer img{width:44px;height:auto;border-radius:6px}#offer span{flex:1;min-width:0;line-height:1.35;overflow-wrap:anywhere}#offer small{display:block;color:var(--mute);font-size:14px}#offer s{opacity:.6;margin-right:6px}#offer i{display:flex;width:44px;justify-content:center}
+.item s{opacity:.6;margin-right:6px}
+@media(max-width:760px){.drop{grid-template-columns:minmax(0,1fr);gap:26px;margin-top:14vh}.drop .pic{justify-self:start}.drop .pic img{max-height:56vh}.every{grid-template-columns:minmax(0,1fr);gap:30px;margin-top:10vh;border-radius:24px}.every .set{order:-1}.count span{font-size:44px}}
+
 /* reviews */
 .stars{position:relative;display:inline-flex;color:#ffffff2e}.stars svg{width:1.15em;height:1.15em;fill:currentColor;stroke:none}.stars span{position:absolute;inset:0;display:flex;overflow:hidden;color:#fff;width:calc(var(--n)*20%)}
 .rate{display:flex;width:fit-content;align-items:center;gap:9px;margin:-6px 0 22px;color:var(--mute)}@media(hover:hover){.rate:hover{color:#fff}}
@@ -208,8 +222,9 @@ main{transition:opacity .4s}.quick .rv{transition-duration:.6s,.75s,.4s,.4s}.out
 <div id="stills" class="rv" hidden><div></div></div>
 <h2 class="rv" id="wipe_text" hidden></h2>
 <div class="wipe rv" id="wipe" hidden><img id="after" alt="After"><img id="before" alt="Before"><i id="handle"></i><input type="range" aria-label="Compare before and after" oninput="this.parentNode.style.setProperty('--x',this.value+'%')"></div>
+<div id="drops"></div>
 <h1 id="headline" class="rv"></h1><p id="sub" class="rv"></p><h2 id="heading" class="rv"></h2>
-<div class="stage"><div id="grid"></div></div></div>
+<div class="stage"><div id="grid"></div><div id="every"></div></div></div>
 <div id="page"></div>
 <section id="about" hidden><img id="photo" class="rv" alt="Michael standing on a foggy green hill" loading="lazy"><div><div id="bio"></div><div id="links" class="rv"></div></div></section>
 </main>
@@ -218,6 +233,7 @@ main{transition:opacity .4s}.quick .rv{transition-duration:.6s,.75s,.4s,.4s}.out
 <aside id="cart" aria-label="Cart">
 <div class="bar"><span id="bag"></span><button class="round" id="close" aria-label="Close cart" title="Close"></button></div>
 <div id="items"></div>
+<div id="offer"></div>
 <div id="sum" role="status"></div>
 <button class="pay" id="pay" aria-label="Checkout" title="Checkout"></button>
 </aside>
@@ -230,7 +246,7 @@ main{transition:opacity .4s}.quick .rv{transition-duration:.6s,.75s,.4s,.4s}.out
 <div class="foot"><p class="note" role="status"></p><button class="pay" id="send" aria-label="Send message" title="Send message"></button></div>
 </form><div class="done" role="status"><i></i><p></p><small>Don't see my reply? Check your spam folder too.</small></div></dialog>
 <dialog class="pop" id="gift" aria-labelledby="gift_title"><button class="round shut" aria-label="Close" title="Close"></button>
-<h2 id="gift_title"></h2><p>Enter your email to get it free and hear about new releases. Unsubscribe any time.</p>
+<h2 id="gift_title"></h2><p id="gift_text"></p>
 <form id="claim" novalidate><label>Email<input name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" maxlength="200" required></label>
 <label class="trap" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>
 <div class="foot"><p class="note" role="status"></p><button class="pay" aria-label="Send it to me" title="Send it to me"></button></div>
@@ -241,7 +257,7 @@ main{transition:opacity .4s}.quick .rv{transition-duration:.6s,.75s,.4s,.4s}.out
 const $=id=>document.getElementById(id);
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x)e.textContent=x;return e};
 const get=u=>fetch(u).then(r=>r.ok?r.json():null);
-const P={edit:'M4 20l1-5L16 4l4 4L9 19zM14 6l4 4',mail:'M3 6h18v12H3zM3 7l9 7 9-7',send:'M21 3L10 14M21 3l-7 18-4-7-7-4z',bag:'M5 8h14l-1 12H6zM9 8V6a3 3 0 0 1 6 0v2',add:'M5 8h14l-1 12H6zM9 8V6a3 3 0 0 1 6 0v2M12 11v6M9 14h6',check:'M5 12l5 5 9-10',x:'M6 6l12 12M18 6L6 18',trash:'M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13',bolt:'M13 2L5 14h6l-1 8 8-12h-6z',play:'M8 5l11 7-11 7z',down:'M12 4v11M7 11l5 5 5-5M5 20h14',lock:'M6 11h12v9H6zM9 11V8a3 3 0 0 1 6 0v3',right:'M9 5l7 7-7 7',back:'M19 12H5M11 6l-6 6 6 6',dn:'M6 9l6 6 6-6',pause:'M8.5 5v14M15.5 5v14',sound:'M4 9v6h4l5 4V5L8 9zM16.5 8.5a5 5 0 0 1 0 7',hush:'M4 9v6h4l5 4V5L8 9zM16.5 9.5l5 5M21.5 9.5l-5 5',full:'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5',film:'M4 5h16v14H4zM8 5v14M16 5v14M4 9.7h4M4 14.3h4M16 9.7h4M16 14.3h4',star:'M12 2.6l2.9 6 6.5.9-4.7 4.6 1.1 6.5L12 17.5l-5.8 3.1 1.1-6.5L2.6 9.5l6.5-.9z',split:'M9 7l-5 5 5 5M15 7l5 5-5 5'};
+const P={edit:'M4 20l1-5L16 4l4 4L9 19zM14 6l4 4',mail:'M3 6h18v12H3zM3 7l9 7 9-7',send:'M21 3L10 14M21 3l-7 18-4-7-7-4z',bag:'M5 8h14l-1 12H6zM9 8V6a3 3 0 0 1 6 0v2',add:'M5 8h14l-1 12H6zM9 8V6a3 3 0 0 1 6 0v2M12 11v6M9 14h6',check:'M5 12l5 5 9-10',x:'M6 6l12 12M18 6L6 18',trash:'M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13',bolt:'M13 2L5 14h6l-1 8 8-12h-6z',play:'M8 5l11 7-11 7z',down:'M12 4v11M7 11l5 5 5-5M5 20h14',lock:'M6 11h12v9H6zM9 11V8a3 3 0 0 1 6 0v3',right:'M9 5l7 7-7 7',back:'M19 12H5M11 6l-6 6 6 6',dn:'M6 9l6 6 6-6',pause:'M8.5 5v14M15.5 5v14',sound:'M4 9v6h4l5 4V5L8 9zM16.5 8.5a5 5 0 0 1 0 7',hush:'M4 9v6h4l5 4V5L8 9zM16.5 9.5l5 5M21.5 9.5l-5 5',full:'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5',film:'M4 5h16v14H4zM8 5v14M16 5v14M4 9.7h4M4 14.3h4M16 9.7h4M16 14.3h4',plus:'M12 5v14M5 12h14',star:'M12 2.6l2.9 6 6.5.9-4.7 4.6 1.1 6.5L12 17.5l-5.8 3.1 1.1-6.5L2.6 9.5l6.5-.9z',split:'M9 7l-5 5 5 5M15 7l5 5-5 5'};
 const icon=n=>{const t=document.createElement('template');t.innerHTML=`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${P[n]}"/></svg>`;return t.content.firstChild};
 /* logos: Font Awesome Free, fontawesome.com, CC BY 4.0 */
 const L={instagram:['0 0 448 512','M224.3 141a115 115 0 1 0 -.6 230 115 115 0 1 0 .6-230zm-.6 40.4a74.6 74.6 0 1 1 .6 149.2 74.6 74.6 0 1 1 -.6-149.2zm93.4-45.1a26.8 26.8 0 1 1 53.6 0 26.8 26.8 0 1 1 -53.6 0zm129.7 27.2c-1.7-35.9-9.9-67.7-36.2-93.9-26.2-26.2-58-34.4-93.9-36.2-37-2.1-147.9-2.1-184.9 0-35.8 1.7-67.6 9.9-93.9 36.1s-34.4 58-36.2 93.9c-2.1 37-2.1 147.9 0 184.9 1.7 35.9 9.9 67.7 36.2 93.9s58 34.4 93.9 36.2c37 2.1 147.9 2.1 184.9 0 35.9-1.7 67.7-9.9 93.9-36.2 26.2-26.2 34.4-58 36.2-93.9 2.1-37 2.1-147.8 0-184.8zM399 388c-7.8 19.6-22.9 34.7-42.6 42.6-29.5 11.7-99.5 9-132.1 9s-102.7 2.6-132.1-9c-19.6-7.8-34.7-22.9-42.6-42.6-11.7-29.5-9-99.5-9-132.1s-2.6-102.7 9-132.1c7.8-19.6 22.9-34.7 42.6-42.6 29.5-11.7 99.5-9 132.1-9s102.7-2.6 132.1 9c19.6 7.8 34.7 22.9 42.6 42.6 11.7 29.5 9 99.5 9 132.1s2.7 102.7-9 132.1z'],
@@ -261,22 +277,46 @@ let all=[],cart=[],timer,turn=0,last='',glowing='';
 try{cart=JSON.parse(localStorage.getItem('cart'))||[]}catch{}
 
 function toast(text){$('toast').textContent=text;clearTimeout(timer);timer=setTimeout(()=>$('toast').textContent='',3500)}
-async function checkout(ids,b){b.disabled=true;
- try{const d=await (await fetch('/api/checkout',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ids})})).json();
+async function checkout(ids,b,early){b.disabled=true;
+ try{const d=await (await fetch('/api/checkout',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ids,early})})).json();
   if(d.url){toggle(false);document.body.classList.add('out');await wait(410);location=d.url;return}toast(d.error)}catch{toast('Checkout failed. Try again.')}
  b.disabled=false}
 const toggle=on=>{document.body.classList.toggle('open',on);if(on)$('close').focus()};
 function keep(){try{localStorage.setItem('cart',JSON.stringify(cart))}catch{}drawCart()}
-let deal={min:2,pct:0};
-const cut=(p,pct)=>Math.round(Math.round(p.price*100)*(100-pct)/100);
+let deal={min:2,pct:0,allPct:0,up:'',upPct:0},drops=[];
+/* the same sums as the server, so the price here is the price at checkout */
+function quote(items, all, deal) {
+  const base = items.map(p => Math.round(p.price * 100)), n = items.length, sum = a => a.reduce((x, y) => x + y, 0);
+  const off = n >= deal.min ? deal.pct : 0;
+  let cents = base.map((c, i) => Math.max(50, Math.min(Math.round(c * (100 - off) / 100), n > 1 && items[i].id === deal.up ? Math.round(c * (100 - deal.upPct) / 100) : c))), kind = off ? 'bundle' : '';
+  const part = items.map(p => all.some(a => a.id === p.id)), whole = sum(base.filter((_, i) => part[i]));
+  if (deal.allPct && all.length > 1 && all.every(a => items.some(p => p.id === a.id))) {
+    const raw = Math.round(whole * (100 - deal.allPct) / 100), price = raw >= 200 ? Math.floor(raw / 100) * 100 : raw;
+    let left = price, last = part.lastIndexOf(true);
+    const full = base.map((c, i) => { if (!part[i]) return cents[i]; const x = i === last ? left : Math.round(price * c / whole); left -= x; return x; });
+    if (sum(full) < sum(cents)) { cents = full; kind = 'all'; }
+  }
+  return { cents, total: sum(cents), was: sum(base), kind };
+}
+const packs=()=>all.filter(p=>!p.free),bill=list=>quote(list,packs(),deal),cash=c=>money(c/100);
+const inCart=p=>({id:p.id,title:p.title,price:p.price,cover:p.covers[0]});
+function addAll(){for(const p of packs())if(!cart.some(c=>c.id===p.id))cart.push(inCart(p));keep();toggle(true)}
 function drawCart(){
  document.querySelectorAll('[data-add]').forEach(b=>b.replaceChildren(icon(cart.some(c=>c.id===b.dataset.add)?'check':'add')));
  $('count').textContent=cart.length||'';
- $('pay').hidden=!cart.length;$('pay').disabled=false;$('pay').replaceChildren(icon('lock'),money(cart.reduce((n,p)=>n+cut(p,cart.length>=deal.min?deal.pct:0),0)/100));
- {const on=cart.length>=deal.min,left=deal.min-cart.length;$('sum').replaceChildren();if(deal.pct&&cart.length)$('sum').append(...(on?[el('span','',`Bundle, ${deal.pct}% off`),el('b','','−'+money(cart.reduce((n,p)=>n+cut(p,0)-cut(p,deal.pct),0)/100))]:all.filter(p=>!p.free).length>=deal.min?[el('span','',`Add ${left} more for ${deal.pct}% off`)]:[]))}
- $('items').replaceChildren(...cart.map(p=>{const r=el('div','item'),t=el('div'),x=iconBtn('','trash','Remove');
+ const q=bill(cart),rest=packs().filter(p=>!cart.some(c=>c.id===p.id));
+ $('pay').hidden=!cart.length;$('pay').disabled=false;$('pay').replaceChildren(icon('lock'),cash(q.total));
+ $('sum').replaceChildren();if(q.total<q.was)$('sum').append(el('span','',q.kind==='all'?'Everything bundle':q.kind&&!cart.some(p=>p.id===deal.up&&deal.upPct>deal.pct)?`Bundle, ${deal.pct}% off`:'You save'),el('b','','−'+cash(q.was-q.total)));
+ else if(deal.pct&&cart.length&&packs().length>=deal.min)$('sum').append(el('span','',`Add ${deal.min-cart.length} more for ${deal.pct}% off`));
+ // at most two offers: one extra pack, and the lot when that is a better deal
+ $('offer').replaceChildren();if(cart.length){
+  const offer=(imgs,title,now,was,go)=>{const b=el('button'),t=el('span','',title),m=el('small');b.type='button';if(imgs){const i=el('img');i.src=imgs;i.alt='';b.append(i)}else{const i=el('i');i.append(icon('bag'));b.append(i)}if(was)m.append(el('s','',was));m.append(now);t.append(m);b.append(t,icon('plus'));b.onclick=go;$('offer').append(b)};
+  const up=rest.find(p=>p.id===deal.up),full=[...cart,...rest],every=bill(full);
+  if(up&&rest.length>1||up&&every.kind!=='all'){const w=[...cart,inCart(up)],c=bill(w).cents.at(-1),b=Math.round(up.price*100);if(c<b)offer(up.covers[0],'Add '+up.title,cash(c),cash(b),()=>{cart=w;keep()})}
+  if(rest.length&&every.kind==='all')offer('',rest.length===1?`Add ${rest[0].title} and get everything`:`Get everything, all ${packs().length} packs`,cash(every.total)+' total',cash(every.was),()=>{cart=full.map(p=>p.covers?inCart(p):p);keep()})}
+ $('items').replaceChildren(...cart.map((p,n)=>{const r=el('div','item'),t=el('div'),x=iconBtn('','trash','Remove'),m=el('small'),b=Math.round(p.price*100);
   if(p.cover){const i=el('img');i.src=p.cover;i.alt='';r.append(i)}
-  t.append(el('div','',p.title),el('small','',money(p.price)));x.onclick=async()=>{x.disabled=true;await r.animate({opacity:[1,0],translate:['0 0',calm?'0 0':'30px 0']},{duration:400,easing:'ease',fill:'forwards'}).finished;cart=cart.filter(c=>c.id!==p.id);keep()};r.append(t,x);return r}));
+  if(q.cents[n]<b)m.append(el('s','',cash(b)));m.append(cash(q.cents[n]));t.append(el('div','',p.title),m);x.onclick=async()=>{x.disabled=true;await r.animate({opacity:[1,0],translate:['0 0',calm?'0 0':'30px 0']},{duration:400,easing:'ease',fill:'forwards'}).finished;cart=cart.filter(c=>c.id!==p.id);keep()};r.append(t,x);return r}));
  if(!cart.length){const e=el('div','empty');e.title='Your cart is empty';e.append(icon('bag'));$('items').append(e)}}
 
 /* cover colours cross-fade instead of cutting */
@@ -313,7 +353,7 @@ function onHero(){const h=$('home').hidden?1:Math.min(1,scrollY/innerHeight);
  $('name').style.opacity=Math.max(0,1-h*1.5);if(!calm)$('name').style.transform=`translateY(${h*22}vh) scale(${1+h*.35})`}
 addEventListener('scroll',()=>requestAnimationFrame(onHero),{passive:true});
 function fit(){const n=$('name');n.style.fontSize='100px';const w=n.offsetWidth;n.style.fontSize=w?Math.min(innerWidth*.93/w*100,innerHeight*.42)+'px':''}
-$('down').onclick=()=>document.querySelector('#stills:not([hidden]),#wipe:not([hidden]),#headline:not(:empty),.stage').scrollIntoView({behavior:calm?'instant':'smooth',block:'start'});
+$('down').onclick=()=>document.querySelector('#stills:not([hidden]),#wipe:not([hidden]),.drop,#headline:not(:empty),.stage').scrollIntoView({behavior:calm?'instant':'smooth',block:'start'});
 
 
 /* all products, in admin order. Covers are never cropped: rows are picked so each one fills the width at about the same height */
@@ -348,6 +388,28 @@ async function fly(img){if(!img||calm)return;
  const k=26/f.width,x=t.left+t.width/2-13-f.left,y=t.top+t.height/2-k*f.height/2-f.top;
  await c.animate([{transform:'none',opacity:.95},{transform:`translate(${x*.45}px,${y*.45-50}px) scale(.42)`,opacity:.95,offset:.55},{transform:`translate(${x}px,${y}px) scale(${k})`,opacity:.15}],{duration:1100,easing:'cubic-bezier(.5,0,.25,1)'}).finished;
  c.remove()}
+
+/* everything in the store for one price. It follows whatever is on sale right now */
+function every(){const list=packs(),q=bill(list);if(list.length<2||q.kind!=='all')return[];
+ const s=el('section','every rv'),t=el('div'),set=el('div','set'),act=el('div','actions'),buy=el('button','pay'),add=iconBtn('round','add','Add everything to cart');
+ t.append(el('h2','','Everything'),el('p','',`All ${list.length} packs in one go. ${cash(q.was)} if you got them one by one.`));
+ buy.append(icon('bolt'),cash(q.total));buy.title='Buy everything';buy.setAttribute('aria-label','Buy everything for '+cash(q.total));buy.onclick=()=>checkout(list.map(p=>p.id),buy);add.onclick=addAll;
+ act.append(add,buy,el('s','',cash(q.was)));t.append(act);
+ // covers share one height, whole, whatever their shapes
+ for(const p of list.filter(p=>p.covers[0]).slice(0,6)){const i=el('img');i.alt='';i.style.flex='1 1 0';i.onload=()=>i.style.flex=`${i.naturalWidth/i.naturalHeight} 1 0`;i.src=p.covers[0];set.append(i)}
+ s.append(t,set);return[s]}
+
+/* drops: a clock that runs on the server's time, then the page opens by itself */
+const long=t=>new Date(t).toLocaleString([],{weekday:'long',month:'long',day:'numeric',hour:'numeric',minute:'2-digit'});
+function clockFor(p){const c=el('div','count'),parts=['days','hours','minutes','seconds'].map(n=>{const b=el('div'),v=el('span','','0');b.append(v,el('small','',n));c.append(b);return v});c.setAttribute('role','timer');c.setAttribute('aria-label','Drops '+long(p.until));
+ const tick=()=>{const left=Math.max(0,Math.ceil((p.until-Date.now())/1000)),v=[Math.floor(left/86400),Math.floor(left/3600)%24,Math.floor(left/60)%60,left%60];parts.forEach((e,i)=>{const x=i?String(v[i]).padStart(2,'0'):String(v[i]);if(e.textContent!==x)e.textContent=x});parts[0].parentNode.hidden=!v[0];return left};
+ tick();const run=setInterval(()=>{if(!c.isConnected&&c.seen){clearInterval(run);return}if(c.isConnected)c.seen=true;if(!tick()){clearInterval(run);if(c.isConnected)setTimeout(opened,1200+Math.random()*1500)}},1000);return c}
+const timed=p=>(p.until=Date.now()+p.wait,p);
+async function opened(){const [list,next]=await Promise.all([get('/api/products'),get('/api/drops')]).catch(()=>[]);if(!list)return setTimeout(opened,5000);all=list;drops=(next||[]).map(timed);drawCart();render()}
+const notify=p=>{const b=el('button','pay');b.append(icon('mail'),'Tell me when');b.setAttribute('aria-label','Email me when '+p.title+' drops');b.onclick=()=>gift(p,true);return b};
+const firstIn=p=>p.early?`Bought from me before? Use the same email and you'll get in ${p.early} hours early.`:'';
+function dropPanel(p){const s=el('section','drop rv'),a=el('a','pic'),t=el('div'),h=el('h2'),l=el('a','',p.title);a.href=l.href='/?p='+p.id;a.onclick=l.onclick=e=>{if(e.ctrlKey||e.metaKey||e.shiftKey)return;e.preventDefault();go(a.href)};
+ if(p.covers[0]){const i=el('img');i.src=p.covers[0];i.alt=p.title;a.append(i)}h.append(l);t.append(h,el('p','day',long(p.until)),clockFor(p),notify(p));if(firstIn(p))t.append(el('p','soft',firstIn(p)));s.append(a,t);return s}
 
 /* five other products in a random order */
 function like(id){
@@ -446,7 +508,9 @@ function reviews(p){if(!p?.reviews?.length)return '';
  const next=()=>{for(const r of p.reviews.slice(n,n+=6)){const c=el('div','review rv');c.append(stars(r.stars));if(r.text)c.append(el('p','',r.text));c.append(el('b','',r.name),el('small','','Verified buyer, '+new Date(r.at).toLocaleDateString('en-US',{month:'long',year:'numeric'})));row.append(c);if(n>6)seen.observe(c)}more.hidden=n>=p.reviews.length};
  more.onclick=next;next();s.append(h,row,more);return s}
 
+const keysTo={};
 function product(p){
+ const later=p.wait>0,early=later&&p.open;
  const wrap=el('div'),back=iconBtn('round back','back','Back to store'),a=el('div','product'),left=el('div'),info=el('div','info');
  back.onclick=()=>go(came,true);
  const shot=(src,n)=>{const box=el('div','frame rv'),i=el('img','cover');if(n)i.loading='lazy';i.src=src;i.alt=n?`${p.title}, image ${n+1}`:p.title;box.append(i);return box};
@@ -455,19 +519,22 @@ function product(p){
  const price=el('div','price');price.append(cost(p));
  if(p.was)price.append(el('s','',money(p.was)),el('small','',`−${Math.round((1-p.price/p.was)*100)}%`));
  const actions=el('div','actions'),buy=el('button','pay'),has=cart.some(c=>c.id===p.id),add=iconBtn('round',has?'check':'add','Add to cart');
- buy.setAttribute('aria-label','Buy now');buy.title='Buy now';buy.append(icon('bolt'),money(p.price));buy.onclick=()=>checkout([p.id],buy);
+ buy.setAttribute('aria-label','Buy now');buy.title='Buy now';buy.append(icon('bolt'),money(p.price));buy.onclick=()=>checkout([p.id],buy,keysTo[p.id]);
  if(p.free){buy.replaceChildren(icon('mail'),'Free');buy.setAttribute('aria-label','Get it free by email');buy.title='Get it free by email';buy.onclick=()=>gift(p)}
  add.onclick=async()=>{if(cart.some(c=>c.id===p.id)){toggle(true);return}
   cart.push({id:p.id,title:p.title,price:p.price,cover:p.covers[0]});add.replaceChildren(icon('check'));
   await fly(a.querySelector('.cover'));keep();
   $('open').animate({scale:[1,1.16,1]},{duration:calm?0:700,easing:'ease'})};
- add.dataset.add=p.id;if(!p.free)actions.append(add);actions.append(buy);
+ add.dataset.add=p.id;if(later&&!early)actions.append(notify(p));else{if(!p.free&&!later)actions.append(add);actions.append(buy)}
  if(/^https?:\/\//.test(p.video)){const v=el('a','round');v.href=p.video;v.target='_blank';v.rel='noopener';v.title='Watch preview';v.setAttribute('aria-label','Watch preview');v.append(icon('play'));actions.append(v)}
  const d=el('div','desc');d.innerHTML=p.desc;for(const x of d.children)x.classList.add('rv');
- const files=el('div','files');for(const f of p.files){const t=el('span');t.append(icon('down'),`${f.ext} ${f.size<1e6?Math.ceil(f.size/1e3)+' KB':Math.round(f.size/1e6)+' MB'}`);files.append(t)}
+ const files=el('div','files');for(const f of p.files||[]){const t=el('span');t.append(icon('down'),`${f.ext} ${f.size<1e6?Math.ceil(f.size/1e3)+' KB':Math.round(f.size/1e6)+' MB'}`);files.append(t)}
  info.append(el('h1','',p.title),price,actions);
- if(!p.free&&deal.pct&&all.filter(x=>!x.free).length>=deal.min){const t=el('p','deal rv',`${deal.pct}% off when you buy ${deal.min} or more.`);info.append(t)}
- info.append(d,files);
+ if(later){const c=clockFor(p),d=el('p','day',early?"You're in early. It opens for everyone "+long(p.until)+'.':'Drops '+long(p.until));c.classList.add('rv');c.dataset.now=1;d.classList.add('rv');actions.before(d,c);if(!early&&firstIn(p))info.append(el('p','soft',firstIn(p)))}
+ else if(!p.free){const q=bill(packs()),full=packs().length>1&&q.kind==='all'&&packs().some(x=>x.id===p.id);
+  if(deal.pct&&packs().length>=deal.min)info.append(el('p','deal rv',`${deal.pct}% off when you buy ${deal.min} or more.`));
+  if(full){const b=el('button','all rv',`Get all ${packs().length} packs for ${cash(q.total)}`);b.onclick=addAll;info.append(b)}}
+ info.append(d);if(p.files)info.append(files);
  if(p.reviews?.length){const t=el('button','rate rv');t.append(stars(score(p)),`${score(p)} (${p.reviews.length})`);t.setAttribute('aria-label',`${score(p)} out of 5, see ${many(p.reviews.length)}`);t.onclick=()=>$('reviews').scrollIntoView({behavior:calm?'instant':'smooth'});info.firstChild.after(t)}
  for(const e of [back,info.firstChild,price,actions,files])e.classList.add('rv');for(const e of info.querySelectorAll('h1,.rate,.price,.actions'))e.dataset.now=1;
  a.append(left,info,more);wrap.append(back,a);return wrap}
@@ -475,17 +542,19 @@ function product(p){
 /* fade to black, swap the page, fade back in */
 async function render(first){
  still();const me=++turn,reel=location.pathname==='/films',id=!reel&&new URLSearchParams(location.search).get('p');
- const load=id?get('/api/products/'+encodeURIComponent(id)).catch(()=>null):null;
+ {const k=new URLSearchParams(location.search).get('early');if(id&&k){keysTo[id]=k;history.replaceState(null,'','/?p='+encodeURIComponent(id))}}
+ const load=id?get('/api/products/'+encodeURIComponent(id)+(keysTo[id]?'?early='+encodeURIComponent(keysTo[id]):'')).then(p=>p?.wait>0?timed(p):p).catch(()=>null):null;
  if(!first){document.body.classList.add('out','quick');await wait(410)}
  const p=await load;if(p?.covers[0])await Promise.race([freeze(p.covers[0]),wait(1500)]);if(me!==turn)return;
- $('home').hidden=!!id||reel;$('about').hidden=!!id||reel||(!look.about&&!look.photo);$('page').replaceChildren();scrollTo({top:0,behavior:'instant'});
+ $('home').hidden=!!id||reel;$('about').hidden=!!id||reel||(!look.about&&!look.photo);$('page').replaceChildren();$('drops').replaceChildren();scrollTo({top:0,behavior:'instant'});
  document.querySelectorAll('.rv').forEach(e=>{seen.unobserve(e);e.classList.remove('in')});
  let main;
  $('manage').href=p?'/admin#edit/'+id:reel?'/admin#films':'/admin';$('watch').toggleAttribute('aria-current',reel);
  if(id){last=id;$('page').append(p?product(p):el('p','muted','That product is not available.'));$('page').append(made(id),reviews(p),like(id));glow(look.product_glow==='home'?homeGlow(p?.covers[0]):pic(p?.covers[0]));main=$('page').querySelector('.cover')}
  else if(reel){$('page').append(films.length?filmsPage():el('p','muted','Films are on the way.'));if(films[0]){glow(pic(films[0].poster));main=$('page').querySelector('.screen img')}}
  else{
-  lines='';$('grid').replaceChildren(...(all.length?all.map(card):[el('p','muted','New presets are on the way.')]));homeLight(all.find(p=>p.id===last)||all[0]);arrange();
+  $('drops').replaceChildren(...drops.slice(0,3).map(dropPanel));$('every').replaceChildren(...every());
+  lines='';$('grid').replaceChildren(...(all.length?all.map(card):drops.length?[]:[el('p','muted','New presets are on the way.')]));homeLight(all.find(p=>p.id===last)||all[0]);arrange();
   // coming back from a product: wait for the covers so the page lands on the right spot
   if(last)await Promise.race([Promise.all(cards().map(c=>c.querySelector('img')?.decode().catch(()=>{}))),wait(1500)])}
  if(main)await Promise.race([main.decode().catch(()=>{}),wait(2500)]);
@@ -506,14 +575,14 @@ const popup=(d,field)=>{if(d.classList.contains('sent')){d.classList.remove('sen
 document.querySelectorAll('.pop').forEach(d=>{let on;const out=e=>{const r=d.getBoundingClientRect();return e.target===d&&!(e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom)};
  d.querySelector('.shut').onclick=()=>d.close();d.onpointerdown=e=>{on=out(e)};d.onclick=e=>{if(on&&out(e))d.close()}});
 $('mail').onclick=()=>popup($('contact'),'name');
-let giving;
-function gift(p){giving=p.id;$('gift_title').textContent=p.title;popup($('gift'),'email')}
+let giving,dropping;
+function gift(p,drop){giving=p.id;dropping=!!drop;$('gift_title').textContent=p.title;$('gift_text').textContent=drop?`I'll email you the moment it's out, and tell you about new releases. Unsubscribe any time.${p.early?' '+firstIn(p):''}`:'Enter your email to get it free and hear about new releases. Unsubscribe any time.';popup($('gift'),'email')}
 $('claim').onsubmit=async e=>{e.preventDefault();const f=e.target,d=$('gift'),b=f.querySelector('.pay'),say=t=>d.querySelector('.note').textContent=t,x=f.elements.email;say('');
  const bad=!x.value.trim()||!x.checkValidity();x.setAttribute('aria-invalid',bad);if(bad){say('Add an email I can send it to.');x.focus();return}
  b.disabled=true;
- try{const r=await fetch('/api/free',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:giving,email:x.value,news:true,website:f.elements.website.value})}),j=await r.json().catch(()=>({}));
+ try{const r=await fetch(dropping?'/api/drop':'/api/free',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:giving,email:x.value,news:true,early:keysTo[giving],website:f.elements.website.value})}),j=await r.json().catch(()=>({}));
   if(!r.ok||!j.ok)throw Error(j.error||'That did not work. Try again in a minute.');
-  d.querySelector('.done p').textContent=(j.queued?'Got it. A lot of people are grabbing this, so it may take up to a day to reach ':'Sent to ')+x.value.trim();d.querySelector('.done small').textContent="Don't see it? Check your spam folder too.";
+  d.querySelector('.done p').textContent=dropping?"You're on the list. I'll write to "+x.value.trim():((j.queued?'Got it. A lot of people are grabbing this, so it may take up to a day to reach ':'Sent to ')+x.value.trim());d.querySelector('.done small').textContent=dropping?'Check your spam folder if you hear nothing on the day.':"Don't see it? Check your spam folder too.";
   d.classList.add('sent');f.reset();d.querySelector('.shut').focus()}
  catch(x){say(x instanceof TypeError?'You seem to be offline. Try again.':x.message)}b.disabled=false};
 $('write').onsubmit=async e=>{e.preventDefault();const f=e.target,b=$('send'),say=t=>$('contact').querySelector('.note').textContent=t;say('');
@@ -529,9 +598,9 @@ $('open').onclick=()=>toggle(true);$('close').onclick=$('veil').onclick=()=>togg
 $('pay').onclick=()=>checkout(cart.map(c=>c.id),$('pay'));
 onkeydown=e=>{if(e.key==='Escape')toggle(false);};
 (async()=>{
- const [s,list,reel]=await Promise.all([get('/api/settings'),get('/api/products'),get('/api/films').catch(()=>null)]);all=list;films=reel||[];$('watch').hidden=$('watch2').hidden=!films.length;
+ const [s,list,reel,next]=await Promise.all([get('/api/settings'),get('/api/products'),get('/api/films').catch(()=>null),get('/api/drops').catch(()=>null)]);all=list;drops=(next||[]).map(timed);films=reel||[];$('watch').hidden=$('watch2').hidden=!films.length;
  for(const k of ['headline','sub','heading'])$(k).textContent=s[k];
- look=s;deal={min:+s.bundle_min,pct:+s.bundle_pct};$('terms').hidden=!s.policy;$('foot').hidden=!s.policy&&!films.length;{let mine=s.admin;try{mine||=+localStorage.getItem('owner')>Date.now()}catch{}$('manage').hidden=!mine}Promise.all(all.map(p=>freeze(p.covers[0]))).then(()=>$('home').hidden||location.pathname==='/films'||homeLight(all.find(p=>p.id===last)||all[0]));$('brand').textContent=document.title=s.brand;
+ look=s;deal={min:+s.bundle_min,pct:+s.bundle_pct,allPct:+s.all_pct,up:s.up_id,upPct:+s.up_pct};$('terms').hidden=!s.policy;$('foot').hidden=!s.policy&&!films.length;{let mine=s.admin;try{mine||=+localStorage.getItem('owner')>Date.now()}catch{}$('manage').hidden=!mine}Promise.all(all.map(p=>freeze(p.covers[0]))).then(()=>$('home').hidden||location.pathname==='/films'||homeLight(all.find(p=>p.id===last)||all[0]));$('brand').textContent=document.title=s.brand;
  if(s.before&&s.after){$('before').src=s.before;$('after').src=s.after;$('wipe').hidden=false;$('wipe_text').textContent=s.wipe_text;$('wipe_text').hidden=!s.wipe_text}
  cart=cart.filter(c=>all.some(p=>p.id===c.id&&!p.free)).map(c=>{const p=all.find(p=>p.id===c.id);return{id:p.id,title:p.title,price:p.price,cover:p.covers[0]}});
  keep();
