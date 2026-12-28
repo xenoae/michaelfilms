@@ -113,18 +113,70 @@ const isAdmin = req => {
   const v = /(?:^|; )owner=(\d+\.[0-9a-f]{64})(?:;|$)/.exec(req.headers.cookie || '')?.[1], until = Number(v?.split('.')[0]);
   return !!v && until > Date.now() && crypto.timingSafeEqual(Buffer.from(v), Buffer.from(badge(until)));
 };
+// logging in to admin: a page on the site, then a signed cookie for 30 days. Changing ADMIN_PASSWORD logs every device out
+const MONTH = 30 * 864e5;
+const pass = until => until + '.' + crypto.createHmac('sha256', ADMIN_PASSWORD).update('admin-login:' + until).digest('hex');
+const loggedIn = req => {
+  const v = /(?:^|; )admin=(\d+\.[0-9a-f]{64})(?:;|$)/.exec(req.headers.cookie || '')?.[1], until = Number(v?.split('.')[0]);
+  return !!v && until > Date.now() && crypto.timingSafeEqual(Buffer.from(v), Buffer.from(pass(until))) ? until : 0;
+};
+const cookieBase = req => ({ httpOnly: true, sameSite: 'lax', secure: req.secure });
+// the edit-button cookie is shared between the plain and www. address, the login itself is not
+const ownerBase = req => { const site = new URL(BASE_URL).hostname.replace(/^www\./, ''), ours = site.includes('.') && (req.hostname === site || req.hostname.endsWith('.' + site)); return { ...cookieBase(req), ...(ours && { domain: site }) }; };
+const elsewhere = req => { const o = req.headers.origin; if (!o) return false; try { return new URL(o).host !== req.headers.host; } catch { return true; } };
+const WAIT = 15 * 60e3, misses = new Map(); let allMisses = [];
+app.use('/admin', (req, res, next) => { res.set({ 'Cache-Control': 'no-store', 'X-Frame-Options': 'DENY', 'X-Robots-Tag': 'noindex' }); elsewhere(req) ? res.sendStatus(403) : next(); });
+app.get('/admin/login', (req, res) => res.redirect('/admin'));
+app.post('/admin/login', express.urlencoded({ extended: false, limit: '5kb' }), async (req, res) => {
+  const ip = req.get('cf-connecting-ip') || req.ip, now = Date.now(), mine = (misses.get(ip) || []).filter(t => now - t < WAIT);
+  allMisses = allMisses.filter(t => now - t < WAIT);
+  if (mine.length >= 8) return res.redirect(303, '/admin?wait');
+  if (!crypto.timingSafeEqual(hash(String(req.body?.password || '')), hash(ADMIN_PASSWORD))) {
+    if (misses.size > 5000) misses.clear();
+    misses.set(ip, [...mine, now]); allMisses.push(now);
+    // guessing gets slow, more so when it comes from many places at once
+    await new Promise(r => setTimeout(r, allMisses.length > 40 ? 5000 : 700));
+    return res.redirect(303, '/admin?wrong');
+  }
+  misses.delete(ip);
+  res.cookie('admin', pass(now + MONTH), { ...cookieBase(req), maxAge: MONTH, path: '/admin' });
+  res.redirect(303, '/admin');
+});
+app.post('/admin/logout', (req, res) => { res.clearCookie('admin', { ...cookieBase(req), path: '/admin' }); res.clearCookie('owner', ownerBase(req)); res.redirect(303, '/'); });
 app.use('/admin', (req, res, next) => {
-  const pass = Buffer.from((req.headers.authorization || '').split(' ')[1] || '', 'base64').toString().split(':').slice(1).join(':');
-  if (!crypto.timingSafeEqual(hash(pass), hash(ADMIN_PASSWORD)))
-    return res.set('WWW-Authenticate', 'Basic realm="admin"').status(401).send('Login required');
-  const o = req.headers.origin;
-  if (o && new URL(o).host !== req.headers.host) return res.sendStatus(403);
-  // always load admin fresh, and share the cookie between the plain and www. address
-  const site = new URL(BASE_URL).hostname.replace(/^www\./, ''), ours = site.includes('.') && (req.hostname === site || req.hostname.endsWith('.' + site));
-  res.set('Cache-Control', 'no-store');
-  res.cookie('owner', badge(Date.now() + 30 * 864e5), { maxAge: 30 * 864e5, httpOnly: true, sameSite: 'lax', secure: req.secure, ...(ours && { domain: site }) });
+  const until = loggedIn(req);
+  if (!until) {
+    if (req.path === '/' && req.method === 'GET') return res.send(loginPage('wait' in req.query ? 'Too many tries. Wait 15 minutes.' : 'wrong' in req.query ? "That's not it. Try again." : ''));
+    if (req.method === 'GET' && (req.headers.accept || '').includes('text/html')) return res.redirect('/admin');
+    return res.status(401).json({ error: "You're logged out. Open admin in a new tab, log in, then save again here." });
+  }
+  // stays logged in as long as it gets used
+  if (until - Date.now() < MONTH - 864e5) res.cookie('admin', pass(Date.now() + MONTH), { ...cookieBase(req), maxAge: MONTH, path: '/admin' });
+  res.cookie('owner', badge(Date.now() + MONTH), { ...ownerBase(req), maxAge: MONTH });
   next();
 });
+const loginPage = say => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#000000"><title>Log in, ${esc(settings.brand)}</title><link rel="icon" href="/favicon.ico?v=1"><link rel="apple-touch-icon" href="/icon.png?v=1">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap" rel="stylesheet">
+<style>:root{color-scheme:dark}*{box-sizing:border-box}html{background:#000}body{margin:0;min-height:100dvh;display:flex;flex-direction:column;color:#f4f4f5;font:16px/1.6 Geist,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+body::before{content:"";position:fixed;inset:-20%;z-index:-2;opacity:.42;filter:blur(100px) saturate(1.5);background:radial-gradient(circle at 18% 25%,${settings.color1},#0000 58%),radial-gradient(circle at 85% 35%,${settings.color2},#0000 58%),radial-gradient(circle at 50% 95%,${settings.color3},#0000 62%);animation:glow 2.4s ease backwards}
+body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.09;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.9'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+header{padding:calc(22px + env(safe-area-inset-top,0px)) max(4vw,20px) 22px}header a{color:inherit;font-weight:600;font-size:18px;letter-spacing:-.03em;text-decoration:none}
+main{flex:1;display:grid;grid-template-columns:minmax(0,1fr);align-content:center;justify-items:center;width:100%;padding:10px 20px 18vh}
+h1{margin:0 0 34px;font-size:clamp(36px,13.4vw,150px);font-weight:600;letter-spacing:-.065em;line-height:.95;text-align:center;animation:up 1.3s cubic-bezier(.16,.84,.3,1) backwards}
+form{width:min(420px,100%);animation:up 1.3s .16s cubic-bezier(.16,.84,.3,1) backwards}form.no .box{border-color:#ff8a80;animation:no .45s ease}
+.box{display:flex;align-items:center;gap:4px;height:66px;padding:0 7px 0 24px;border:1px solid #ffffff2e;border-radius:99px;background:#0b0b0d99;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);transition:border-color .4s}.box:focus-within{border-color:#fff}
+.box input{flex:1;min-width:0;height:100%;border:0;outline:0;background:none;color:#fff;font:inherit;font-size:18px;letter-spacing:.01em}.box input::placeholder{color:#a3a3ab}.box input:-webkit-autofill{-webkit-text-fill-color:#fff;caret-color:#fff;transition:background-color 99999s}
+button{flex:none;display:grid;place-items:center;width:52px;height:52px;padding:0;border:0;border-radius:50%;cursor:pointer;color:inherit;background:none;transition:background .4s,color .4s,opacity .4s}button svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}#eye{width:44px;color:#a3a3ab}#eye[aria-pressed=true]{color:#fff}.go{background:#fff;color:#000}.go:disabled{opacity:.6;cursor:wait}@media(hover:hover){#eye:hover{color:#fff}.go:hover{background:#d9d9dd}}:focus-visible{outline:2px solid #fff;outline-offset:3px}.box input:focus-visible{outline:0}
+.who{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}.note{min-height:26px;margin:14px 0 0;text-align:center;color:#ffb4ab}
+@keyframes up{from{opacity:0;translate:0 26px;filter:blur(10px)}}@keyframes glow{from{opacity:0}}@keyframes no{25%{translate:-7px}50%{translate:6px}75%{translate:-3px}}@media(prefers-reduced-motion:reduce){*,::before{animation:none!important}}</style></head>
+<body><header><a href="/">${esc(settings.brand)}</a></header><main><h1>Welcome back</h1>
+<form id="login" method="post" action="/admin/login"${say ? ' class="no"' : ''}><div class="who"><label for="username">Username</label><input id="username" name="username" type="text" autocomplete="username" value="${esc(settings.brand.toLowerCase().replace(/\s+/g, ''))}" readonly tabindex="-1"></div>
+<div class="box"><input id="password" name="password" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password" aria-describedby="note" required autofocus autocapitalize="off" spellcheck="false"><button type="button" id="eye" aria-label="Show password" title="Show password" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></svg></button><button class="go" aria-label="Log in" title="Log in"><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></div>
+<p class="note" id="note" role="alert">${say}</p></form></main>
+<script>const f=document.getElementById('login'),p=document.getElementById('password'),e=document.getElementById('eye');
+e.onclick=()=>{const on=p.type==='password';p.type=on?'text':'password';e.setAttribute('aria-pressed',on);e.title=on?'Hide password':'Show password';e.setAttribute('aria-label',e.title);p.focus()};
+// goes back to the page that was asked for, like admin#sales/reviews
+f.onsubmit=()=>{p.type='password';f.action='/admin/login'+location.hash;f.querySelector('.go').disabled=true};addEventListener('pageshow',()=>f.querySelector('.go').disabled=false);if(location.search)history.replaceState(null,'','/admin'+location.hash)</script></body></html>`;
 app.get('/admin', (req, res) => res.sendFile(dir('admin.html')));
 // the description editor, loaded only by the admin page
 for (const f of ['quill/dist/quill.js', 'quill/dist/quill.snow.css', 'marked/lib/marked.umd.js'])

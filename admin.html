@@ -12,7 +12,7 @@ svg{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:
 #glow{position:fixed;inset:-20%;z-index:-2;pointer-events:none;opacity:0;filter:blur(100px) saturate(1.5);transition:opacity 1.6s}#glow.on{opacity:.3}
 body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.09;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.9'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E")}
 
-header{position:sticky;top:0;z-index:6;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:calc(16px + env(safe-area-inset-top,0px)) max(4vw,16px) 16px;background:linear-gradient(#000d,#0000);pointer-events:none}header>*{pointer-events:auto}
+header{position:sticky;top:0;z-index:6;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:calc(16px + env(safe-area-inset-top,0px)) max(4vw,16px) 16px;background:linear-gradient(#000d,#0000);pointer-events:none}header>*{pointer-events:auto}nav{margin-left:auto}
 #brand{font-weight:600;font-size:18px;letter-spacing:-.03em}
 .round{position:relative;width:46px;height:46px;flex:none;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center;background:#0008;transition:background .3s,color .3s}
 @media(hover:hover){.round:hover{background:#fff;color:#000}}
@@ -126,7 +126,7 @@ dialog{width:min(380px,calc(100% - 32px));padding:28px;border:1px solid var(--li
 </style></head><body>
 <div id="glow"></div>
 <header><a href="#products" class="round" id="back" aria-label="Back to products" title="Back" hidden></a><a href="#products" id="brand">Michaelfilms</a>
-<nav aria-label="Admin"><a href="#products"><b data-i="grid"></b>Products</a><a href="#sales"><b data-i="chart"></b>Sales</a><a href="#films"><b data-i="film"></b>Films</a><a href="#home"><b data-i="tune"></b>Home page</a><a href="/" target="_blank" rel="noopener"><b data-i="out"></b>Store</a></nav></header>
+<nav aria-label="Admin"><a href="#products"><b data-i="grid"></b>Products</a><a href="#sales"><b data-i="chart"></b>Sales</a><a href="#films"><b data-i="film"></b>Films</a><a href="#home"><b data-i="tune"></b>Home page</a><a href="/" target="_blank" rel="noopener"><b data-i="out"></b>Store</a></nav><form method="post" action="/admin/logout" id="bye"><button class="round" aria-label="Log out" title="Log out"><b data-i="exit"></b></button></form></header>
 <main>
 <section id="products" hidden><div class="top"><h1>Products</h1><a class="solid" href="#new"><b data-i="plus"></b>Add</a></div><p class="mute" id="listhint">Drag to change the order. The top one shows first on your store.</p><div id="list"></div></section>
 
@@ -204,7 +204,7 @@ dialog{width:min(380px,calc(100% - 32px));padding:28px;border:1px solid var(--li
 <script>
 const $=id=>document.getElementById(id);
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x)e.textContent=x;return e};
-const P={film:'M4 5h16v14H4zM8 5v14M16 5v14M4 9.7h4M4 14.3h4M16 9.7h4M16 14.3h4',lock:'M6 11h12v9H6zM9 11V8a3 3 0 0 1 6 0v3',open:'M6 11h12v9H6zM9 11V8a3 3 0 0 1 5.800-1',chart:'M4 20h16M7 16v-5M12 16V5M17 16v-8',mail:'M3 6h18v12H3zM3 7l9 7 9-7',link:'M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1',grid:'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',tune:'M4 8h9M17 8h3M4 16h3M11 16h9M13 8a2 2 0 1 0 4 0a2 2 0 1 0-4 0M7 16a2 2 0 1 0 4 0a2 2 0 1 0-4 0',out:'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6',plus:'M12 5v14M5 12h14',up:'M12 16V4M7 9l5-5 5 5M4 16v4h16v-4',check:'M5 12l5 5 9-10',back:'M19 12H5M11 6l-6 6 6 6',edit:'M4 20l1-5L16 4l4 4L9 19zM14 6l4 4',trash:'M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13',eye:'M2 12s4-7 10-7s10 7 10 7s-4 7-10 7s-10-7-10-7M12 9a3 3 0 1 0 0 6a3 3 0 0 0 0-6',x:'M6 6l12 12M18 6L6 18'};
+const P={exit:'M10 4H5v16h5M14 8l4 4-4 4M18 12H9',film:'M4 5h16v14H4zM8 5v14M16 5v14M4 9.7h4M4 14.3h4M16 9.7h4M16 14.3h4',lock:'M6 11h12v9H6zM9 11V8a3 3 0 0 1 6 0v3',open:'M6 11h12v9H6zM9 11V8a3 3 0 0 1 5.800-1',chart:'M4 20h16M7 16v-5M12 16V5M17 16v-8',mail:'M3 6h18v12H3zM3 7l9 7 9-7',link:'M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1',grid:'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',tune:'M4 8h9M17 8h3M4 16h3M11 16h9M13 8a2 2 0 1 0 4 0a2 2 0 1 0-4 0M7 16a2 2 0 1 0 4 0a2 2 0 1 0-4 0',out:'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6',plus:'M12 5v14M5 12h14',up:'M12 16V4M7 9l5-5 5 5M4 16v4h16v-4',check:'M5 12l5 5 9-10',back:'M19 12H5M11 6l-6 6 6 6',edit:'M4 20l1-5L16 4l4 4L9 19zM14 6l4 4',trash:'M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13',eye:'M2 12s4-7 10-7s10 7 10 7s-4 7-10 7s-10-7-10-7M12 9a3 3 0 1 0 0 6a3 3 0 0 0 0-6',x:'M6 6l12 12M18 6L6 18'};
 const icon=n=>{const t=document.createElement('template');t.innerHTML=`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${P[n]}"/></svg>`;return t.content.firstChild};
 document.querySelectorAll('[data-i]').forEach(b=>b.replaceWith(icon(b.dataset.i)));$('back').append(icon('back'));
 let hush;const say=(t,stay)=>{clearTimeout(hush);$('msg').textContent=t;if(t&&!stay)hush=setTimeout(()=>$('msg').textContent='',4000)};
@@ -351,6 +351,9 @@ $('stills').onchange=async e=>{const files=[...e.target.files];e.target.value=''
 const TABS=[...document.querySelectorAll('.pane')].map(p=>p.id.slice(2));
 function tab(t){t=TABS.includes(t)?t:TABS[0];for(const k of TABS)$('t-'+k).hidden=k!==t;
  document.querySelectorAll('#tabs a').forEach(a=>{const on=a.hash==='#home/'+t;on?a.setAttribute('aria-current','true'):a.removeAttribute('aria-current');if(on)$('tabs').scrollTo({left:a.offsetLeft-$('tabs').clientWidth/2+a.offsetWidth/2,behavior:'smooth'})})}
+// logged out in the meantime: back to the login page, unless something here isn't saved yet
+{const real=window.fetch;window.fetch=async(...a)=>{const r=await real(...a);if(r.status===401&&String(a[0]).startsWith('/admin')){if(!dirty)location.reload();else setTimeout(()=>say("You're logged out. Open admin in a new tab, log in, then save again here."),50)}return r}}
+$('bye').onsubmit=()=>{try{localStorage.removeItem('owner')}catch{}};
 const getProducts=async()=>{list=await (await fetch('/admin/api/products')).json();
  // lets the store on this browser show its edit button
  try{localStorage.setItem('owner',Date.now()+30*864e5)}catch{}};
