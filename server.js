@@ -531,9 +531,10 @@ function page(req, res) {
     shown ? tag('product:price:amount', shown.price) + tag('product:price:currency', 'USD') : '', tag('twitter:card', 'summary_large_image', 'name')].join('')));
 }
 
-app.use('/uploads', express.static(data('uploads')));
-for (const f of ['favicon.ico', 'icon.png']) app.get('/' + f, (req, res) => res.sendFile(dir(f)));
-app.get('/about.jpg', (req, res) => res.sendFile(dir('about.jpg')));
+// every upload gets a new random name, so a saved copy can never be out of date
+app.use('/uploads', express.static(data('uploads'), { maxAge: '1y', immutable: true, index: false }));
+for (const f of ['favicon.ico', 'icon.png']) app.get('/' + f, (req, res) => res.sendFile(dir(f), { maxAge: '1d' }));
+app.get('/about.jpg', (req, res) => res.sendFile(dir('about.jpg'), { maxAge: '1d' }));
 app.get(['/', '/index.html'], page);
 app.use((err, req, res, next) => { console.error(err); res.status(500).json({ error: 'Something went wrong. Try again.' }); });
 app.listen(PORT, () => console.log('http://localhost:' + PORT));
