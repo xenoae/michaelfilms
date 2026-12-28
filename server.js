@@ -183,7 +183,7 @@ If the law where you live gives you other rights, you still have them.
 
 Payments go through Stripe, so I never see your card. I keep the email you use to send you your files, and to ask you once for a review. Buying something doesn't sign you up for anything. If you get a free preset, I'll also email you about new releases, and you can unsubscribe any time.
 
-Visits are counted without cookies, and I don't store your IP address. Some films play through YouTube, and Google's privacy policy covers those.`,
+Visits are counted without cookies, and I don't store your IP address. Some films are hosted by other sites, like YouTube or Catbox, and their own privacy policies cover those.`,
   contact_title: 'Say hi', contact_text: 'Questions about a preset, an order or working together. I read every message.',
   glow_mode: 'colors', product_glow: 'cover', name_mode: 'cover', glow_image: '', name_image: '', color1: '#7f9ca3', color2: '#2f5e3a', color3: '#1f4257',
   about: `I'm Michael, a photographer and filmmaker living in Pennsylvania.
@@ -205,7 +205,7 @@ if (fs.existsSync(SET)) {
   if (saved.policy && saved.policy.replace(/\r/g, '').trim() === settings.policy.split('\n\n## Privacy')[0].trim()) delete saved.policy;
   if (saved.policy) saved.policy = saved.policy.replace('I only send news if you ask for it, and you can unsubscribe any time.', () => "Buying something doesn't sign you up for anything. If you get a free preset, I'll also email you about new releases, and you can unsubscribe any time.");
   if (saved.policy) saved.policy = saved.policy.replace('I keep the email you use to send you your files. ', () => 'I keep the email you use to send you your files, and to ask you once for a review. ');
-  if (saved.policy) saved.policy = saved.policy.replace(/(Visits are counted without cookies, and I don't store your IP address\.)(?: Films play through YouTube in its privacy mode, and Google's privacy policy covers those\.| Some films play through YouTube or Instagram, and their own privacy policies cover those\.)?(?! Some films)/, (m, t) => t + " Some films play through YouTube, and Google's privacy policy covers those.");
+  if (saved.policy) saved.policy = saved.policy.replace(/(Visits are counted without cookies, and I don't store your IP address\.)(?: Films play through YouTube in its privacy mode, and Google's privacy policy covers those\.| Some films play through YouTube(?: or Instagram, and their own privacy policies cover those|, and Google's privacy policy covers those)\.)?(?! Some films)/, (m, t) => t + ' Some films are hosted by other sites, like YouTube or Catbox, and their own privacy policies cover those.');
   settings = { ...settings, ...saved };
 }
 // every uploaded file the site still needs. Deleted products keep their preset files so past buyers can download, but not their covers
@@ -276,16 +276,27 @@ app.delete('/admin/api/products/:id', (req, res) => { const p = find(req.params.
 app.get('/api/products', (req, res) => res.json(products.filter(p => !p.deleted && p.vis === 'Visible').map(view)));
 app.get('/api/products/:id', (req, res) => { const p = find(req.params.id); p && p.vis !== 'Invisible' ? res.json({ ...view(p), reviews: reviews.filter(x => x.product === p.id && x.state === 'on').sort((a, b) => b.at - a.at).map(({ name, stars, text, at }) => ({ name, stars, text, at })) }) : res.status(404).json({}); });
 
-// ---- films, hosted on YouTube
+// ---- films: a direct link to a video file (Catbox or anywhere else), a YouTube link, or an upload
 const YT = /(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:watch\?(?:[^#\s]*&)?v=|shorts\/|embed\/|live\/))([\w-]{11})(?![\w-])/;
-const BADLINK = 'Paste a YouTube link, like https://youtu.be/...';
+const BADLINK = 'Paste a link to the video file, like https://files.catbox.moe/abc123.mp4, or a YouTube link.';
+const direct = link => { try { const u = new URL(String(link || '').trim()); return u.protocol === 'https:' && !u.username && /\.(mp4|webm)$/i.test(u.pathname) && u.href.length < 500 ? u.href : ''; } catch { return ''; } };
+const catbox = link => /^https:\/\/files\.catbox\.moe\//.test(link);
 // what visitors see: films that have something to play
 const playable = () => films.filter(f => f.yt || f.clip);
 app.get('/api/films', (req, res) => res.json(playable().map(f => ({ ...f, products: f.products.filter(id => find(id)?.vis === 'Visible') }))));
 // asks YouTube for the title and shape. Private, deleted and no-embedding videos are caught here, before they end up as a black box on the site
 async function lookUp(link) {
   const yt = YT.exec(link || '')?.[1], short = /\/shorts\//.test(link || '');
-  if (!yt) return { error: BADLINK };
+  if (/litter/.test(link || '') && /catbox\.moe/.test(link)) return { error: 'That is a Litterbox link, and those get deleted after a few days. Upload it on catbox.moe instead.' };
+  if (!yt) {
+    const clip = direct(link);
+    if (!clip) return { error: BADLINK };
+    if (catbox(clip)) try {
+      const r = await fetch(clip, { method: 'HEAD', signal: AbortSignal.timeout(8000) });
+      if (r.status === 404 || r.status === 410) return { error: "Catbox can't find that file. Check the link." };
+    } catch (e) { console.error('Catbox:', e.message); }
+    return { clip, title: '' };
+  }
   try {
     const r = await fetch(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(short ? 'https://www.youtube.com/shorts/' + yt : 'https://www.youtube.com/watch?v=' + yt)}`, { signal: AbortSignal.timeout(8000) });
     if (r.status === 401 || r.status === 403) return { error: "YouTube won't let that video play on other sites. Make it Public or Unlisted, and turn on Allow embedding." };
@@ -305,18 +316,32 @@ async function thumb(yt) {
   } catch (e) { console.error('Thumbnail:', e.message); }
   return '';
 }
+// lets the admin page read a Catbox video through this server, just enough to take a picture from it
+app.get('/admin/api/peek', async (req, res) => {
+  const clip = direct(req.query.link), stop = new AbortController();
+  if (!catbox(clip)) return res.sendStatus(400);
+  res.on('close', () => stop.abort());
+  try {
+    const r = await fetch(clip, { signal: stop.signal, headers: req.headers.range ? { Range: req.headers.range } : {} });
+    if (!r.ok || !r.body) return res.sendStatus(500);
+    res.status(r.status);
+    for (const h of ['content-type', 'content-length', 'content-range', 'accept-ranges']) if (r.headers.get(h)) res.set(h, r.headers.get(h));
+    const body = require('stream').Readable.fromWeb(r.body);
+    body.on('error', () => res.destroy()); body.pipe(res);
+  } catch (e) { if (!res.headersSent) res.sendStatus(500); }
+});
 app.get('/admin/api/youtube', async (req, res) => { const v = await lookUp(req.query.link); res.status(v.error ? 400 : 200).json(v); });
 async function saveFilm(req, res) {
   const old = films.find(f => f.id === req.params.id), mine = req.files?.f_poster?.[0], file = req.files?.f_clip?.[0];
   const no = (error, code = 400) => { for (const x of [mine, file]) if (x) drop('/uploads/' + x.filename); res.status(code).json({ error }); };
   if (req.params.id && !old) return no('That film was not found.', 404);
-  const link = String(req.body.link || '').trim(), yt = YT.exec(link)?.[1] || '', title = String(req.body.title || '').trim().slice(0, 120);
-  const clip = file ? '/uploads/' + file.filename : req.body.remove_f_clip ? '' : old?.clip || '';
-  if (link && !yt) return no(BADLINK);
-  if (!yt && !clip) return no('Paste a YouTube link or add the video.');
+  const link = String(req.body.link || '').trim(), yt = YT.exec(link)?.[1] || '', far = yt ? '' : direct(link), title = String(req.body.title || '').trim().slice(0, 120);
+  const clip = file ? '/uploads/' + file.filename : far || (!req.body.remove_f_clip && old?.clip?.startsWith('/') ? old.clip : '');
+  if (link && !yt && !far) return no(BADLINK);
+  if (!yt && !clip) return no('Paste a link or add the video.');
   if (!title) return no('Add a title.');
   if (!old && films.length >= 100) return no('100 films is the most.');
-  const v = !yt || yt === old?.yt ? {} : await lookUp(link);
+  const v = !link || (yt ? yt === old?.yt : far === old?.clip) ? {} : await lookUp(link);
   if (v.error) return no(v.error);
   const keep = old?.poster && !req.body.remove_f_poster && (!yt || yt === old.yt), poster = mine ? '/uploads/' + mine.filename : keep ? old.poster : yt ? await thumb(yt) : '';
   if (!poster) return no(yt ? 'YouTube has no picture for that video yet. Add one yourself, or try again in a few minutes.' : 'Add a picture to show before it plays.');

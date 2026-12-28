@@ -145,7 +145,7 @@ h1{font-weight:600;letter-spacing:-.05em;line-height:1}
 #films h1{width:100%;margin:5vh 0 -4vh;text-align:center;font-size:clamp(76px,17vw,250px);letter-spacing:-.065em;line-height:.95;animation:title 1.8s var(--slow) backwards}
 .film{--r:1.7778;width:min(1440px,100%,calc((100svh - 250px)*var(--r)))}.film.tall{--r:.5625;width:min(400px,100%,calc((100svh - 250px)*var(--r)))}
 .screen{position:relative;aspect-ratio:var(--r);border-radius:18px;overflow:hidden;background:#0b0b0d;box-shadow:0 50px 120px -20px #000}
-.screen :is(img,iframe,video){position:absolute;inset:0;width:100%;height:100%;border:0}.screen img{object-fit:cover;transition:scale 1.6s var(--slow)}.screen iframe{transform-origin:0 0}.screen :is(iframe,video){pointer-events:none;object-fit:cover;opacity:0;transition:opacity 1.2s}.screen.live :is(iframe,video){opacity:1}.screen.on :is(iframe,video){pointer-events:auto}.screen.on video{background:#000;outline:0}.screen.on button{display:none}
+.screen :is(img,iframe,video){position:absolute;inset:0;width:100%;height:100%;border:0}.screen img{object-fit:cover;transition:scale 1.6s var(--slow)}.screen iframe{transform-origin:0 0}.screen :is(iframe,video){pointer-events:none;object-fit:cover;opacity:0;transition:opacity 1.2s}.screen.live :is(iframe,video){opacity:1}.screen.on video,.screen.tap iframe{pointer-events:auto}.screen.on{cursor:pointer}.screen.on video{background:#000;outline:0}.screen.on button{display:none}
 .screen button{position:absolute;inset:0;width:100%;display:grid;place-items:center;border-radius:18px}.screen button:focus-visible{outline-offset:-5px}
 .screen button svg{width:76px;height:76px;padding:25px;border-radius:50%;background:#0007;border:1px solid #ffffff40;fill:#fff;stroke:#fff;backdrop-filter:blur(12px);transition:background .4s,opacity .8s,scale .6s var(--slow)}.screen button path{translate:1px 0}.screen.live button svg{opacity:0}
 @media(hover:hover){.screen:hover img{scale:1.025}.screen:hover button svg{opacity:1;scale:1.08}}
@@ -369,7 +369,9 @@ const gone=v=>{if(!v)return;if(v.tagName==='VIDEO'){v.pause();v.removeAttribute(
 const sized=(x,f)=>{if(f.ratio)x.style.setProperty('--r',f.ratio);return x};
 /* the box and its controls travel together, so full screen shows both */
 const deck=s=>{const d=el('div','deck');d.append(s);return d};
-function screen(f){const s=el('div','screen'),i=el('img'),b=iconBtn('','play','Play '+f.title);i.src=f.poster;i.alt='';i.loading='lazy';b.onclick=()=>watch(f,s);s.append(i,b);return s}
+function screen(f){const s=el('div','screen'),i=el('img'),b=iconBtn('','play','Play '+f.title);i.src=f.poster;i.alt='';i.loading='lazy';b.onclick=e=>{e.stopPropagation();watch(f,s)};
+ /* the mouse never reaches YouTube's player, so its own big buttons stay away. A click on the film is handled here instead */
+ s.onclick=()=>{if(s.classList.contains('on')&&!f.clip)s.parentNode.querySelector('.keys.up button')?.click()};s.append(i,b);return s}
 /* the same few buttons drive a YouTube film (by message) and an uploaded one (directly) */
 const tell=(i,func,...args)=>i.contentWindow?.postMessage(JSON.stringify({event:'command',func,args}),'*');
 const remote=v=>v.pause?{play:()=>v.play().catch(()=>{}),pause:()=>v.pause(),seek:t=>v.currentTime=t,mute:m=>v.muted=m,vol:n=>v.volume=n/100}
@@ -379,9 +381,9 @@ let loud=100;
 function keys(f,s){const box=el('div','keys'),row=el('div'),k={t:0,d:0,on:false,mute:false,drag:false},btn=(n,label,fn,c)=>{const b=iconBtn(c||'',n,label);b.type='button';b.onclick=fn;return b};
  const line=(label,c)=>{const i=el('input',c);i.type='range';i.min=0;i.max=c?100:1000;i.value=c?loud:0;i.setAttribute('aria-label',label);return i},paint=i=>i.style.setProperty('--v',i.value/i.max*100+'%');
  const film=()=>remote(s.querySelector('iframe,video')),face=(b,n,label)=>{if(b.dataset.n===n)return;b.dataset.n=n;b.replaceChildren(icon(n));b.title=label;b.setAttribute('aria-label',label)};
- const play=btn('pause','Pause',()=>{const on=k.on;k.used=true;set({on:!on});on?film().pause():film().play()},'solid'),bar=line('Move through the film'),time=el('time'),snd=btn('sound','Mute',()=>{const m=!k.mute;set({mute:m});film().mute(m)}),vol=line('Volume','vol');
+ const play=btn('pause','Pause',()=>{const on=k.on;k.used=true;set({on:!on,gone:false});on?film().pause():film().play()},'solid'),bar=line('Move through the film'),time=el('time'),snd=btn('sound','Mute',()=>{const m=!k.mute;set({mute:m});film().mute(m)}),vol=line('Volume','vol');
  const deck=()=>s.closest('.deck'),can=document.fullscreenEnabled||(f.clip&&'webkitEnterFullscreen'in HTMLVideoElement.prototype),big=btn('full','Full screen',()=>{if(document.fullscreenElement)document.exitFullscreen();else if(document.fullscreenEnabled)deck().requestFullscreen().catch(()=>{});else s.querySelector('video')?.webkitEnterFullscreen?.()});
- const set=x=>{Object.assign(k,x);face(play,k.on?'pause':'play',k.on?'Pause':'Play');face(snd,k.mute?'hush':'sound',k.mute?'Unmute':'Mute');if(!k.drag&&k.d){bar.value=k.t/k.d*1000;paint(bar)}bar.setAttribute('aria-valuetext',clock(k.t)+' of '+clock(k.d));time.textContent=k.wait?'Tap the film to start it':k.d?clock(k.t)+' / '+clock(k.d):''};
+ const set=x=>{Object.assign(k,x);s.classList.toggle('tap',!!k.wait);face(play,k.on?'pause':'play',k.on?'Pause':'Play');face(snd,k.mute?'hush':'sound',k.mute?'Unmute':'Mute');if(!k.drag&&k.d){bar.value=k.t/k.d*1000;paint(bar)}bar.setAttribute('aria-valuetext',clock(k.t)+' of '+clock(k.d));time.textContent=k.gone?"This film can't load right now":k.wait?'Tap the film to start it':k.d?clock(k.t)+' / '+clock(k.d):''};
  bar.oninput=()=>{k.drag=true;set({t:bar.value/1000*k.d});paint(bar);clearTimeout(k.later);k.later=setTimeout(()=>film().seek(k.t),120)};bar.onchange=()=>{clearTimeout(k.later);film().seek(k.t);setTimeout(()=>k.drag=false,350)};
  vol.oninput=()=>{loud=+vol.value;paint(vol);film().vol(loud);const m=!loud;if(m!==k.mute){set({mute:m});film().mute(m)}};paint(vol);
  row.append(play,bar,time,snd,vol);if(can)row.append(big);box.append(row);box.set=set;box.k=k;set({});return box}
@@ -393,7 +395,7 @@ addEventListener('message',e=>{if(!/^https:\/\/www\.youtube(-nocookie)?\.com$/.t
  if(!on)return;if(st===0&&(i.ran||s.going)){finish();return}
  const k={};if(st===1||st===3)Object.assign(k,{on:true,wait:false});if(st===2||st===5)k.on=false;if(x.currentTime>=0&&Date.now()>(i.calm||0))k.t=x.currentTime;if(x.duration>0)k.d=x.duration;if(typeof x.muted==='boolean'&&Date.now()>(i.calm||0))k.mute=x.muted;now.keys.set(k)});
 const finish=()=>{if(document.fullscreenElement)document.exitFullscreen();still();near()};
-function still(){clearTimeout(dwell);if(!now)return;const s=now.screen;now=null;const on=s.classList.contains('on'),bar=s.parentNode.querySelector('.keys');if(bar){bar.classList.remove('up');setTimeout(()=>bar.remove(),600)}s.going=false;s.classList.remove('live','on');const i=s.querySelector('iframe,video');if(i){if(i.pause){i.onplaying=i.onended=i.ontimeupdate=i.onplay=i.onpause=i.onvolumechange=i.onclick=null;i.pause()}if(on&&!i.pause)gone(i);else setTimeout(()=>gone(i),700)}}
+function still(){clearTimeout(dwell);if(!now)return;const s=now.screen;now=null;const on=s.classList.contains('on'),bar=s.parentNode.querySelector('.keys');if(bar){bar.classList.remove('up');setTimeout(()=>bar.remove(),600)}s.going=false;s.classList.remove('live','on','tap');const i=s.querySelector('iframe,video');if(i){if(i.pause){i.onerror=i.onplaying=i.onended=i.ontimeupdate=i.onplay=i.onpause=i.onvolumechange=i.onclick=null;i.pause()}if(on&&!i.pause)gone(i);else setTimeout(()=>gone(i),700)}}
 /* one that is playing with sound keeps going until it is mostly scrolled away */
 function near(){if(document.fullscreenElement)return;if(now?.screen.classList.contains('on')){const r=now.screen.getBoundingClientRect(),seen=Math.min(r.bottom,innerHeight)-Math.max(r.top,0);if(seen>Math.min(r.height,innerHeight)*.3)return;still()}
  const all=$('page').querySelectorAll('#films .film');if(!all.length)return;
@@ -408,9 +410,9 @@ function watch(f,s){
  if(now!==x)still();clearTimeout(dwell);now=x;const old=!!v;
  if(!v){s.querySelectorAll('iframe,video').forEach(gone);v=f.clip?clip(f,true):tube(f,true);s.querySelector('img').after(v);crisp(v)}
  s.parentNode.querySelectorAll('.keys').forEach(b=>b.remove());x.keys=keys(f,s);s.after(x.keys);x.keys.offsetHeight;x.keys.classList.add('up');
- s.classList.add('on');if($('films'))glow(pic(f.poster));v.tabIndex=0;v.removeAttribute('aria-hidden');
+ s.classList.add('on');if($('films'))glow(pic(f.poster));if(f.clip)v.tabIndex=0;else v.tabIndex=-1;v.removeAttribute('aria-hidden');
  const go=remote(v),bar=x.keys,start=()=>{v.calm=Date.now()+700;go.vol(loud||100);go.mute(false);if(old)go.seek(0);go.play()};if(!loud)loud=100;bar.set({on:true,mute:false});
- if(f.clip){v.loop=false;v.onended=finish;v.ontimeupdate=v.onloadedmetadata=()=>bar.set({t:v.currentTime,d:v.duration||0});v.onplay=()=>bar.set({on:true});v.onpause=()=>bar.set({on:false});v.onvolumechange=()=>bar.set({mute:v.muted});v.onclick=()=>v.paused?go.play():go.pause();if(v.duration)bar.set({d:v.duration});start();s.classList.add('live')}
+ if(f.clip){v.loop=false;v.onended=finish;v.onerror=()=>v.src&&bar.set({on:false,gone:true});if(v.error)v.onerror();v.ontimeupdate=v.onloadedmetadata=()=>bar.set({t:v.currentTime,d:v.duration||0});v.onplay=()=>bar.set({on:true});v.onpause=()=>bar.set({on:false});v.onvolumechange=()=>bar.set({mute:v.muted});v.onclick=()=>v.paused?go.play():go.pause();if(v.duration)bar.set({d:v.duration});start();s.classList.add('live')}
  else{if(v.ready)start();else v.todo=start;v.ran=false;
   // iPhones can insist on a tap inside the player before there is sound
   setTimeout(()=>{if(v.isConnected&&!bar.k.used&&(!bar.k.on||(!v.ran&&!s.going))){s.classList.add('live');bar.set({on:false,wait:true})}},3500)}
