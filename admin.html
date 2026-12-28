@@ -140,9 +140,9 @@ dialog{width:min(380px,calc(100% - 32px));padding:28px;border:1px solid var(--li
 <section id="films" hidden><div class="top"><h1>Films</h1><a class="solid" href="#film/new"><b data-i="plus"></b>Add</a></div><p class="mute" id="filmhint"></p><div id="reel"></div></section>
 
 <form id="film" hidden novalidate><div class="top"><h1 id="filmtitle">Add film</h1></div><div class="cols"><div>
-<div class="card"><h2>Video</h2><p class="mute">Paste the YouTube link. The title and picture fill in by themselves. Unlisted videos work too.</p><label class="field">YouTube link<input name="link" type="url" inputmode="url" autocapitalize="off" autocomplete="off" placeholder="https://youtu.be/"></label><p class="mute why" id="ytsay" role="status"></p><label class="field">Title<input name="title" maxlength="120" autocomplete="off"></label><div class="lab">Shape</div><div class="seg" role="radiogroup" aria-label="Shape"><label><input type="radio" name="shape" value="wide" checked><span>Wide</span></label><label><input type="radio" name="shape" value="tall"><span>Tall, like a Short</span></label></div></div>
+<div class="card"><h2>Video</h2><p class="mute">Paste a link, add the video itself, or both. If you add the video, that's what plays, with no logos on it.</p><label class="field">YouTube or Instagram link<input name="link" type="url" inputmode="url" autocapitalize="off" autocomplete="off" placeholder="https://"></label><p class="mute why" id="ytsay" role="status"></p><div class="lab">Video file <small>MP4, up to 95 MB</small></div><div class="single" data-one="f_clip"><label class="drop"><input type="file" name="f_clip" accept="video/mp4,video/webm"><b data-i="up"></b><span>Add the video</span></label><div class="shot" id="p-f_clip"></div><input type="checkbox" name="remove_f_clip" hidden></div><input type="hidden" name="ratio"><label class="field">Title<input name="title" maxlength="120" autocomplete="off"></label><div id="shapes"><div class="lab">Shape</div><div class="seg" role="radiogroup" aria-label="Shape"><label><input type="radio" name="shape" value="wide" checked><span>Wide</span></label><label><input type="radio" name="shape" value="tall"><span>Tall, like a Reel</span></label></div></div></div>
 <div class="card"><h2>Presets used</h2><p class="mute">They show under the film with a buy button, and the film shows on their pages.</p><div id="uses"></div></div></div><div>
-<div class="card"><h2>Picture</h2><p class="mute">Shows before it plays. Leave it alone to use the YouTube one.</p><div class="single" data-one="f_poster"><label class="drop"><input type="file" name="f_poster" accept="image/jpeg,image/png,image/webp"><b data-i="up"></b><span>Use my own</span></label><div class="shot" id="p-f_poster"></div><input type="checkbox" name="remove_f_poster" hidden></div></div></div></div>
+<div class="card"><h2>Picture</h2><p class="mute">Shows before it plays. YouTube links and video files fill it in by themselves. Instagram links don't, so add one.</p><div class="single" data-one="f_poster"><label class="drop"><input type="file" name="f_poster" accept="image/jpeg,image/png,image/webp"><b data-i="up"></b><span>Use my own</span></label><div class="shot" id="p-f_poster"></div><input type="checkbox" name="remove_f_poster" hidden></div></div></div></div>
 <div class="save"><a class="quiet" href="#films">Cancel</a><button type="submit" class="solid"><b data-i="check"></b>Save</button></div></form>
 
 <form id="product" hidden novalidate><div class="top"><h1 id="title">Add product</h1></div>
@@ -201,12 +201,12 @@ const settled=()=>{dirty=false;$('homesave').hidden=true;document.body.classList
 for(const f of ['product','home','film'])$(f).addEventListener('input',touch);
 
 // what is saved now for a one-image box. Names starting with p_ belong to the product being edited
-const kept1=k=>(k==='f_poster'?film?.poster:k.startsWith('p_')?editing?.[k.slice(2)]:saved[k])||'';
+const kept1=k=>(k==='f_poster'?film?.poster:k==='f_clip'?film?.clip:k.startsWith('p_')?editing?.[k.slice(2)]:saved[k])||'';
 // one-image boxes: preview, replace, and × to remove (or to undo a new pick)
 function shot(k,src,isVideo,fresh){const box=$('p-'+k);box.replaceChildren();if(!src)return;
  const m=el(isVideo??/\.(mp4|webm)$/.test(src)?'video':'img'),x=el('button','kill');m.src=src;if(m.tagName==='VIDEO')m.muted=m.autoplay=m.loop=m.playsInline=true;else m.alt='';
  x.type='button';x.setAttribute('aria-label','Remove');x.append(icon('x'));
- x.onclick=()=>{const f=box.closest('form').elements;f[k].value='';if(fresh)shot(k,f['remove_'+k].checked?'':kept1(k));else{f['remove_'+k].checked=true;shot(k,'')}touch();looks()};
+ x.onclick=()=>{const f=box.closest('form').elements;f[k].value='';if(fresh)shot(k,f['remove_'+k].checked?'':kept1(k));else{f['remove_'+k].checked=true;shot(k,'')}touch();looks();if(k==='f_clip')shapes()};
  box.append(m,x)}
 document.querySelectorAll('[data-one]').forEach(d=>{const k=d.dataset.one,i=d.querySelector('[type=file]');
  i.onchange=()=>{const f=i.files[0];if(f){shot(k,URL.createObjectURL(f),f.type.startsWith('video/'),true);touch();looks()}}});
@@ -352,8 +352,8 @@ async function route(){
  else if(view==='sales'){saved=s;salesView(id)}
  else if(view==='films')drawFilms();
  else if(cut){const f=$('film');f.reset();film=reel.find(x=>x.id===id)||null;$('filmtitle').textContent=film?'Edit film':'Add film';$('ytsay').textContent='';looked='';
-  if(film){f.elements.link.value=looked=film.tall?'https://www.youtube.com/shorts/'+film.yt:'https://youtu.be/'+film.yt;f.elements.title.value=film.title;f.elements.shape.value=film.tall?'tall':'wide'}
-  shot('f_poster',film?.poster);
+  if(film){f.elements.link.value=looked=film.yt?(film.tall?'https://www.youtube.com/shorts/':'https://youtu.be/')+film.yt:film.ig?'https://www.instagram.com/'+film.ig+'/':'';f.elements.title.value=film.title;f.elements.shape.value=film.tall?'tall':'wide'}
+  shot('f_poster',film?.poster);shot('f_clip',film?.clip);f.elements.ratio.value=film?.ratio||'';autopic=false;shapes();
   $('uses').replaceChildren(...(list.length?list.map(p=>{const l=el('label'),c=el('input');c.type='checkbox';c.name='products';c.value=p.id;c.checked=!!film?.products.includes(p.id);if(p.covers[0]){const i=el('img');i.src=p.covers[0];i.alt='';l.append(i)}l.append(el('span','',p.title+(p.vis==='Visible'?'':' (not visible, so it won\'t show)')),c);return l}):[el('p','mute','Add a product first.')]))}
  else drawList();
  $('products').hidden=/^(home|sales|films|film)$/.test(view)||form;$('films').hidden=view!=='films';$('film').hidden=!cut;$('sales').hidden=view!=='sales';$('product').hidden=!form;$('home').hidden=view!=='home';$('back').hidden=$('brand').hidden=!form&&!cut;$('brand').hidden=form||cut;$('back').href=cut?'#films':'#products';
@@ -388,9 +388,22 @@ function drawFilms(){
   del.onclick=async()=>{if(!sure){del.classList.add('sure');del.textContent='Delete?';sure=setTimeout(()=>{sure=0;del.classList.remove('sure');del.replaceChildren(icon('trash'))},3500);return}clearTimeout(sure);del.disabled=true;await fetch('/admin/api/films/'+f.id,{method:'DELETE'});await route();say('Deleted. The video is still on YouTube.')};
   acts.append(e,del);r.append(grip,main,acts);movable(r,grip,()=>saveOrder('reel',reel,'/admin/api/films/order'));return r}))}
 // a pasted link gets checked with YouTube right away
-let looked='',typing;
+let looked='',typing,autopic=false;
+// the video's own size decides the shape, so the wide/tall choice is only for links
+const shapes=()=>{const f=$('film').elements;$('shapes').hidden=!!$('p-f_clip').children.length;if(!f.f_clip.files.length)f.ratio.value=film?.ratio||''};
+$('film').elements.f_poster.addEventListener('change',e=>{if(e.isTrusted)autopic=false});
+$('film').elements.f_clip.addEventListener('change',async e=>{const i=e.target,f=$('film').elements,file=i.files[0];if(!file)return;
+ const stop=t=>{i.value='';shot('f_clip',f.remove_f_clip.checked?'':kept1('f_clip'));shapes();say(t)};
+ if(file.size>95e6)return stop('That video is over 95 MB. Export it a bit smaller. 1080p at 10 to 15 Mbps still looks great.');
+ const v=el('video');v.muted=v.playsInline=true;v.preload='auto';v.src=URL.createObjectURL(file);
+ const on=n=>new Promise((ok,no)=>{v.addEventListener(n,ok,{once:true});v.onerror=no;setTimeout(no,15000)});
+ try{await on('loadeddata');if(!v.videoWidth)throw 0}catch{if(i.files[0]===file)stop("This browser can't play that video. Export it as an MP4 with H.264.");return}
+ if(i.files[0]!==file)return;f.ratio.value=(v.videoWidth/v.videoHeight).toFixed(4);shapes();
+ if($('p-f_poster').children.length&&!autopic)return;
+ try{v.currentTime=Math.min(1,v.duration/3);await on('seeked');const k=Math.min(1,1920/Math.max(v.videoWidth,v.videoHeight)),c=el('canvas');c.width=v.videoWidth*k;c.height=v.videoHeight*k;c.getContext('2d').drawImage(v,0,0,c.width,c.height);
+  const b=await new Promise(r=>c.toBlob(r,'image/jpeg',.9)),t=new DataTransfer();if(!b||i.files[0]!==file)return;t.items.add(new File([b],'frame.jpg',{type:'image/jpeg'}));f.f_poster.files=t.files;f.f_poster.dispatchEvent(new Event('change',{bubbles:true}));autopic=true}catch{}});
 $('film').elements.link.addEventListener('input',()=>{clearTimeout(typing);typing=setTimeout(async()=>{const f=$('film').elements,link=f.link.value.trim();if(!link||link===looked)return;looked=link;$('ytsay').style.color='';$('ytsay').textContent='Checking...';
- try{const r=await fetch('/admin/api/youtube?link='+encodeURIComponent(link)),d=await r.json();if(f.link.value.trim()!==link)return;$('ytsay').textContent=r.ok?(d.title?'Found it.':'YouTube did not answer, so type the title yourself.'):d.error;$('ytsay').style.color=r.ok?'':'#ff8a80';if(r.ok){if(d.title)f.title.value=d.title;f.shape.value=d.tall?'tall':'wide'}}catch{$('ytsay').textContent=''}},500)});
+ try{const r=await fetch('/admin/api/youtube?link='+encodeURIComponent(link)),d=await r.json();if(f.link.value.trim()!==link)return;$('ytsay').textContent=r.ok?(d.ig?"Got it. Instagram doesn't share the title or picture, so add those yourself.":d.title?'Found it.':'YouTube did not answer, so type the title yourself.'):d.error;$('ytsay').style.color=r.ok?'':'#ff8a80';if(r.ok){if(d.title)f.title.value=d.title;f.shape.value=d.tall?'tall':'wide'}}catch{$('ytsay').textContent=''}},500)});
 
 // sales, read from Stripe
 let orders=[],canEmail=false,ask=0;
@@ -457,6 +470,8 @@ $('linkset').addEventListener('change',async e=>{const d=new FormData();d.append
 function send(form,method,url,done,extra){
  const b=form.querySelector('[type=submit]'),bar=b.parentElement,x=new XMLHttpRequest(),data=new FormData(form);
  if(b.disabled)return;extra?.(data);const label=b.lastChild;
+ // Cloudflare's free plan turns away anything over 100 MB. The railway.app address doesn't go through it
+ if([...data.values()].reduce((n,v)=>n+(v.size||0),0)>99e6&&!/railway\.app$|^localhost$/.test(location.hostname))return say('Those files add up to over 100 MB, the most Cloudflare lets through at once. Save a few at a time, or open admin from your railway.app address.');
  b.disabled=true;label.textContent='Saving';x.open(method,url);
  x.upload.onprogress=e=>{const p=Math.round(e.loaded/e.total*100);bar.style.setProperty('--p',p+'%');label.textContent=p<100?`Uploading ${p}%`:'Saving'};
  x.onloadend=()=>{b.disabled=false;label.textContent='Save';bar.style.removeProperty('--p');if(x.status===200){dirty=false;return done()}
@@ -471,7 +486,8 @@ $('product').onsubmit=e=>{e.preventDefault();const f=e.target.elements;
  if(!!$('p-p_before').children.length!==!!$('p-p_after').children.length)return point($('c-slider'),'The slider needs both a before and an after.');
  if(!pick.files.length)return point($('c-files'),'Add at least one product file.');
  send(e.target,editing?'PUT':'POST','/admin/api/products'+(editing?'/'+editing.id:''),()=>{location.hash='products';setTimeout(()=>say('Saved.'),500)},addPicks)};
-$('film').onsubmit=e=>{e.preventDefault();const f=e.target.elements;if(!f.link.value.trim())return point(f.link,'Paste a YouTube link.');if(!f.title.value.trim())return point(f.title,'Add a title.');
+$('film').onsubmit=e=>{e.preventDefault();const f=e.target.elements;if(!f.link.value.trim()&&!$('p-f_clip').children.length)return point(f.link,'Paste a link or add the video.');if(!f.title.value.trim())return point(f.title,'Add a title.');
+ if(/instagram\.com/.test(f.link.value)&&!$('p-f_poster').children.length)return point($('p-f_poster').parentElement,'Add a picture to show before it plays.');
  send(e.target,film?'PUT':'POST','/admin/api/films'+(film?'/'+film.id:''),()=>{location.hash='films';setTimeout(()=>say('Saved.'),500)})};
 $('home').onsubmit=e=>{e.preventDefault();const f=e.target.elements;
  for(const [m,i] of [['glow_mode','glow_image'],['name_mode','name_image']])if(f[m].value==='image'&&!$('p-'+i).children.length){tab('colors');return say('Choose an image for the '+(m==='glow_mode'?'background':'letters')+' first.')}

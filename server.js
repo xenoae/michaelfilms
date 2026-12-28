@@ -14,7 +14,7 @@ const DB = data('products.json');
 let products = fs.existsSync(DB) ? JSON.parse(fs.readFileSync(DB)) : [];
 const save = () => { fs.writeFileSync(DB + '.tmp', JSON.stringify(products, null, 2)); fs.renameSync(DB + '.tmp', DB); };
 const find = id => products.find(p => p.id === id && !p.deleted);
-// the films page. films.json holds { id, yt, title, tall, poster, products }
+// the films page. films.json holds { id, yt or ig, clip, ratio, title, tall, poster, products }
 const FILMS = data('films.json');
 let films = fs.existsSync(FILMS) ? JSON.parse(fs.readFileSync(FILMS)) : [];
 const saveFilms = () => { fs.writeFileSync(FILMS + '.tmp', JSON.stringify(films, null, 2)); fs.renameSync(FILMS + '.tmp', FILMS); };
@@ -35,7 +35,7 @@ const view = ({ files, ...p }) => ({ ...p, desc: describe(p.desc), files: files.
   return { ext: path.extname(f.name).slice(1).toUpperCase() || 'FILE', size };
 }) });
 
-const MEDIA = ['covers', 'before', 'after', 'hero', 'stills', 'photo', 'glow_image', 'name_image', 'desc_image', 'p_before', 'p_after', 'f_poster'];
+const MEDIA = ['covers', 'before', 'after', 'hero', 'stills', 'photo', 'glow_image', 'name_image', 'desc_image', 'p_before', 'p_after', 'f_poster', 'f_clip'];
 const IMG = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp' };
 const GIF = ['covers', 'desc_image']; // these can also be animated GIFs
 const VID = { 'video/mp4': '.mp4', 'video/webm': '.webm' };
@@ -44,9 +44,9 @@ const upload = multer({
     destination: (req, f, cb) => cb(null, data(MEDIA.includes(f.fieldname) ? 'uploads' : 'files')),
     filename: (req, f, cb) => cb(null, crypto.randomUUID() + (MEDIA.includes(f.fieldname) ? IMG[f.mimetype] || VID[f.mimetype] || '.gif' : ''))
   }),
-  fileFilter: (req, f, cb) => cb(null, !MEDIA.includes(f.fieldname) || f.mimetype in IMG || (GIF.includes(f.fieldname) && f.mimetype === 'image/gif') || (f.fieldname === 'hero' && f.mimetype in VID)),
+  fileFilter: (req, f, cb) => cb(null, !MEDIA.includes(f.fieldname) || (f.mimetype in IMG && f.fieldname !== 'f_clip') || (f.fieldname === 'f_clip' && f.mimetype in VID) || (GIF.includes(f.fieldname) && f.mimetype === 'image/gif') || (f.fieldname === 'hero' && f.mimetype in VID)),
   limits: { fileSize: 5 * 1024 ** 3 }
-}).fields([{ name: 'files', maxCount: 20 }, { name: 'covers', maxCount: 9 }, { name: 'before', maxCount: 1 }, { name: 'after', maxCount: 1 }, { name: 'hero', maxCount: 1 }, { name: 'photo', maxCount: 1 }, { name: 'stills', maxCount: 20 }, { name: 'glow_image', maxCount: 1 }, { name: 'name_image', maxCount: 1 }, { name: 'desc_image', maxCount: 1 }, { name: 'p_before', maxCount: 1 }, { name: 'p_after', maxCount: 1 }, { name: 'f_poster', maxCount: 1 }]);
+}).fields([{ name: 'files', maxCount: 20 }, { name: 'covers', maxCount: 9 }, { name: 'before', maxCount: 1 }, { name: 'after', maxCount: 1 }, { name: 'hero', maxCount: 1 }, { name: 'photo', maxCount: 1 }, { name: 'stills', maxCount: 20 }, { name: 'glow_image', maxCount: 1 }, { name: 'name_image', maxCount: 1 }, { name: 'desc_image', maxCount: 1 }, { name: 'p_before', maxCount: 1 }, { name: 'p_after', maxCount: 1 }, { name: 'f_poster', maxCount: 1 }, { name: 'f_clip', maxCount: 1 }]);
 
 // the admin sends the order as "old:2,new:0,..." so existing and new uploads can be mixed, moved and removed
 const STATS = data('stats.json');
@@ -183,7 +183,7 @@ If the law where you live gives you other rights, you still have them.
 
 Payments go through Stripe, so I never see your card. I keep the email you use to send you your files, and to ask you once for a review. Buying something doesn't sign you up for anything. If you get a free preset, I'll also email you about new releases, and you can unsubscribe any time.
 
-Visits are counted without cookies, and I don't store your IP address. Films play through YouTube in its privacy mode, and Google's privacy policy covers those.`,
+Visits are counted without cookies, and I don't store your IP address. Some films play through YouTube or Instagram, and their own privacy policies cover those.`,
   contact_title: 'Say hi', contact_text: 'Questions about a preset, an order or working together. I read every message.',
   glow_mode: 'colors', product_glow: 'cover', name_mode: 'cover', glow_image: '', name_image: '', color1: '#7f9ca3', color2: '#2f5e3a', color3: '#1f4257',
   about: `I'm Michael, a photographer and filmmaker living in Pennsylvania.
@@ -205,12 +205,12 @@ if (fs.existsSync(SET)) {
   if (saved.policy && saved.policy.replace(/\r/g, '').trim() === settings.policy.split('\n\n## Privacy')[0].trim()) delete saved.policy;
   if (saved.policy) saved.policy = saved.policy.replace('I only send news if you ask for it, and you can unsubscribe any time.', () => "Buying something doesn't sign you up for anything. If you get a free preset, I'll also email you about new releases, and you can unsubscribe any time.");
   if (saved.policy) saved.policy = saved.policy.replace('I keep the email you use to send you your files. ', () => 'I keep the email you use to send you your files, and to ask you once for a review. ');
-  if (saved.policy) saved.policy = saved.policy.replace(/(Visits are counted without cookies, and I don't store your IP address\.)(?! Films play)/, (m, t) => t + " Films play through YouTube in its privacy mode, and Google's privacy policy covers those.");
+  if (saved.policy) saved.policy = saved.policy.replace(/(Visits are counted without cookies, and I don't store your IP address\.)(?: Films play through YouTube in its privacy mode, and Google's privacy policy covers those\.)?(?! Some films)/, (m, t) => t + ' Some films play through YouTube or Instagram, and their own privacy policies cover those.');
   settings = { ...settings, ...saved };
 }
 // every uploaded file the site still needs. Deleted products keep their preset files so past buyers can download, but not their covers
 const inUse = () => new Set([
-  ...['before', 'after', 'hero', 'photo', 'glow_image', 'name_image'].map(k => settings[k]), ...settings.stills, ...films.map(f => f.poster),
+  ...['before', 'after', 'hero', 'photo', 'glow_image', 'name_image'].map(k => settings[k]), ...settings.stills, ...films.flatMap(f => [f.poster, f.clip]),
   ...products.flatMap(p => [...(p.deleted ? [] : [...p.covers, p.before, p.after, ...(p.desc || '').match(/\/uploads\/[\w.-]+/g) || []]), ...p.files.map(f => '/files/' + f.stored)])
 ].filter(x => /^\/(uploads|files)\/[\w.-]+$/.test(x || '')));
 const drop = x => fs.unlink(data(x.slice(1)), e => e && e.code !== 'ENOENT' && console.error(e.message));
@@ -278,11 +278,15 @@ app.get('/api/products/:id', (req, res) => { const p = find(req.params.id); p &&
 
 // ---- films, hosted on YouTube
 const YT = /(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:watch\?(?:[^#\s]*&)?v=|shorts\/|embed\/|live\/))([\w-]{11})(?![\w-])/;
+// a post or reel address, with or without a username in it
+const IG = /instagram\.com\/(?!share\/)(?:[\w.]+\/)?(p|reel|reels|tv)\/([\w-]{5,40})/;
+const insta = link => { const m = IG.exec(link || ''); return m ? (m[1] === 'p' ? 'p/' : 'reel/') + m[2] : ''; };
+const BADLINK = 'Paste a YouTube or Instagram link. For Instagram, use Copy link on the post.';
 app.get('/api/films', (req, res) => res.json(films.map(f => ({ ...f, products: f.products.filter(id => find(id)?.vis === 'Visible') }))));
 // asks YouTube for the title and shape. Private, deleted and no-embedding videos are caught here, before they end up as a black box on the site
 async function lookUp(link) {
   const yt = YT.exec(link || '')?.[1], short = /\/shorts\//.test(link || '');
-  if (!yt) return { error: 'Paste a YouTube link, like https://youtu.be/...' };
+  if (!yt) return insta(link) ? { ig: insta(link), title: '', tall: true } : { error: BADLINK };
   try {
     const r = await fetch(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(short ? 'https://www.youtube.com/shorts/' + yt : 'https://www.youtube.com/watch?v=' + yt)}`, { signal: AbortSignal.timeout(8000) });
     if (r.status === 401 || r.status === 403) return { error: "YouTube won't let that video play on other sites. Make it Public or Unlisted, and turn on Allow embedding." };
@@ -304,17 +308,21 @@ async function thumb(yt) {
 }
 app.get('/admin/api/youtube', async (req, res) => { const v = await lookUp(req.query.link); res.status(v.error ? 400 : 200).json(v); });
 async function saveFilm(req, res) {
-  const old = films.find(f => f.id === req.params.id), mine = req.files?.f_poster?.[0], no = error => { if (mine) drop('/uploads/' + mine.filename); res.status(400).json({ error }); };
-  if (req.params.id && !old) return res.status(404).json({ error: 'That film was not found.' });
-  const yt = YT.exec(req.body.link || '')?.[1], title = String(req.body.title || '').trim().slice(0, 120);
-  if (!yt) return no('Paste a YouTube link, like https://youtu.be/...');
+  const old = films.find(f => f.id === req.params.id), mine = req.files?.f_poster?.[0], file = req.files?.f_clip?.[0];
+  const no = (error, code = 400) => { for (const x of [mine, file]) if (x) drop('/uploads/' + x.filename); res.status(code).json({ error }); };
+  if (req.params.id && !old) return no('That film was not found.', 404);
+  const link = String(req.body.link || '').trim(), yt = YT.exec(link)?.[1] || '', ig = yt ? '' : insta(link), title = String(req.body.title || '').trim().slice(0, 120);
+  const clip = file ? '/uploads/' + file.filename : req.body.remove_f_clip ? '' : old?.clip || '';
+  if (link && !yt && !ig) return no(BADLINK);
+  if (!yt && !ig && !clip) return no('Paste a link or add the video.');
   if (!title) return no('Add a title.');
   if (!old && films.length >= 100) return no('100 films is the most.');
-  const v = yt === old?.yt ? {} : await lookUp(req.body.link);
+  const v = !yt || yt === old?.yt ? {} : await lookUp(link);
   if (v.error) return no(v.error);
-  const before = inUse(), poster = mine ? '/uploads/' + mine.filename : old?.poster && yt === old.yt && !req.body.remove_f_poster ? old.poster : await thumb(yt);
-  if (!poster) return no('YouTube has no picture for that video yet. Add one yourself, or try again in a few minutes.');
-  const f = { id: old?.id || crypto.randomUUID(), yt, title, tall: req.body.shape === 'tall', poster, products: [].concat(req.body.products || []).filter(id => find(id)) };
+  const keep = old?.poster && !req.body.remove_f_poster && (!yt || yt === old.yt), poster = mine ? '/uploads/' + mine.filename : keep ? old.poster : yt ? await thumb(yt) : '';
+  if (!poster) return no(yt ? 'YouTube has no picture for that video yet. Add one yourself, or try again in a few minutes.' : 'Add a picture to show before it plays.');
+  const before = inUse(), shape = Number(req.body.ratio), ratio = clip && shape >= .3 && shape <= 4 ? shape : 0;
+  const f = { id: old?.id || crypto.randomUUID(), yt, ig, clip, ratio, title, tall: ratio ? ratio < 1 : req.body.shape === 'tall', poster, products: [].concat(req.body.products || []).filter(id => find(id)) };
   films = old ? films.map(x => x.id === f.id ? f : x) : [f, ...films];
   saveFilms(); tidy(before); res.json({ ok: true });
 }
@@ -709,7 +717,9 @@ function page(req, res) {
 }
 
 // every upload gets a new random name, so a saved copy can never be out of date
-app.use('/uploads', express.static(data('uploads'), { maxAge: '1y', immutable: true, index: false }));
+app.use('/uploads', express.static(data('uploads'), { maxAge: '1y', immutable: true, index: false,
+  // whole films are kept by browsers but not by Cloudflare, whose free plan isn't meant for storing video
+  setHeaders: (res, file) => { if (films.some(f => f.clip && f.clip.endsWith(path.basename(file)))) res.set('Cloudflare-CDN-Cache-Control', 'no-store'); } }));
 for (const f of ['favicon.ico', 'icon.png']) app.get('/' + f, (req, res) => res.sendFile(dir(f), { maxAge: '1d' }));
 app.get('/about.jpg', (req, res) => res.sendFile(dir('about.jpg'), { maxAge: '1d' }));
 app.get(['/', '/index.html'], page);
