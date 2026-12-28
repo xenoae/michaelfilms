@@ -31,7 +31,7 @@ const view = ({ files, ...p }) => ({ ...p, desc: describe(p.desc), files: files.
   return { ext: path.extname(f.name).slice(1).toUpperCase() || 'FILE', size };
 }) });
 
-const MEDIA = ['covers', 'before', 'after', 'hero', 'stills', 'photo', 'glow_image', 'name_image', 'desc_image'];
+const MEDIA = ['covers', 'before', 'after', 'hero', 'stills', 'photo', 'glow_image', 'name_image', 'desc_image', 'p_before', 'p_after'];
 const IMG = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp' };
 const GIF = ['covers', 'desc_image']; // these can also be animated GIFs
 const VID = { 'video/mp4': '.mp4', 'video/webm': '.webm' };
@@ -42,7 +42,7 @@ const upload = multer({
   }),
   fileFilter: (req, f, cb) => cb(null, !MEDIA.includes(f.fieldname) || f.mimetype in IMG || (GIF.includes(f.fieldname) && f.mimetype === 'image/gif') || (f.fieldname === 'hero' && f.mimetype in VID)),
   limits: { fileSize: 5 * 1024 ** 3 }
-}).fields([{ name: 'files', maxCount: 20 }, { name: 'covers', maxCount: 9 }, { name: 'before', maxCount: 1 }, { name: 'after', maxCount: 1 }, { name: 'hero', maxCount: 1 }, { name: 'photo', maxCount: 1 }, { name: 'stills', maxCount: 20 }, { name: 'glow_image', maxCount: 1 }, { name: 'name_image', maxCount: 1 }, { name: 'desc_image', maxCount: 1 }]);
+}).fields([{ name: 'files', maxCount: 20 }, { name: 'covers', maxCount: 9 }, { name: 'before', maxCount: 1 }, { name: 'after', maxCount: 1 }, { name: 'hero', maxCount: 1 }, { name: 'photo', maxCount: 1 }, { name: 'stills', maxCount: 20 }, { name: 'glow_image', maxCount: 1 }, { name: 'name_image', maxCount: 1 }, { name: 'desc_image', maxCount: 1 }, { name: 'p_before', maxCount: 1 }, { name: 'p_after', maxCount: 1 }]);
 
 // the admin sends the order as "old:2,new:0,..." so existing and new uploads can be mixed, moved and removed
 const STATS = data('stats.json');
@@ -76,6 +76,8 @@ function count(req, kind, id, from) {
 const arrange = (order, old, fresh) => typeof order !== 'string' ? (fresh.length ? fresh : old)
   : [...new Set(order.split(','))].map(x => { const [k, i] = x.split(':'); return (k === 'new' ? fresh : k === 'old' ? old : [])[i]; }).filter(Boolean);
 const badSale = (was, price) => Number(was) > 0 && Number(was) <= Number(price) && 'The original price has to be higher than the price buyers pay now.';
+// a product's own before and after: a new upload replaces, remove_ clears, otherwise it stays
+const pair = (req, p = {}) => Object.fromEntries(['before', 'after'].map(k => [k, req.files?.['p_' + k] ? '/uploads/' + req.files['p_' + k][0].filename : req.body['remove_p_' + k] ? '' : p[k] || '']));
 const coversOf = req => (req.files?.covers || []).map(f => '/uploads/' + f.filename);
 const filesOf = req => (req.files?.files || []).map(f => ({ stored: f.filename, name: Buffer.from(f.originalname, 'latin1').toString() }));
 
@@ -119,7 +121,7 @@ app.post('/admin/api/products', upload, (req, res) => {
   products.push({
     id: crypto.randomUUID(), free, title, price: Number(price).toFixed(2), was: Number(was) > Number(price) ? Number(was).toFixed(2) : '', desc: clean(desc), video,
     vis: ['Visible', 'Invisible', 'Unlisted'].includes(vis) ? vis : 'Invisible',
-    covers: arrange(req.body.cover_order, [], coversOf(req)).slice(0, 9),
+    covers: arrange(req.body.cover_order, [], coversOf(req)).slice(0, 9), ...pair(req),
     files
   });
   save(); res.json({ ok: true });
@@ -137,13 +139,13 @@ app.put('/admin/api/products/:id', upload, (req, res) => {
   const files = arrange(req.body.file_order, p.files, filesOf(req));
   if (!files.length) return res.status(400).json({ error: 'Keep or add at least one product file.' });
   if (badSale(was, price)) return res.status(400).json({ error: badSale(was, price) });
-  Object.assign(p, { files, covers: arrange(req.body.cover_order, p.covers, coversOf(req)).slice(0, 9), free, title, price: Number(price).toFixed(2), was: Number(was) > Number(price) ? Number(was).toFixed(2) : '', desc: clean(desc), video });
+  Object.assign(p, { files, covers: arrange(req.body.cover_order, p.covers, coversOf(req)).slice(0, 9), ...pair(req, p), free, title, price: Number(price).toFixed(2), was: Number(was) > Number(price) ? Number(was).toFixed(2) : '', desc: clean(desc), video });
   if (['Visible', 'Invisible', 'Unlisted'].includes(vis)) p.vis = vis;
   save(); tidy(before); res.json({ ok: true });
 });
 
 const SET = data('settings.json');
-let settings = { brand: 'Michaelfilms', headline: '', sub: '', heading: '', before: '', after: '', hero: '', stills: [], photo: '/about.jpg', wipe_text: 'With Michaelfilms color', link_days: '30', bundle_min: '2', bundle_pct: '10', policy: `## License
+let settings = { brand: 'Michaelfilms', headline: '', sub: '', heading: '', before: '', after: '', hero: '', stills: [], photo: '/about.jpg', wipe_text: 'With Michaelfilms color', link_days: '30', review_days: '7', bundle_min: '2', bundle_pct: '10', policy: `## License
 
 When you buy something here, you can:
 
@@ -175,7 +177,7 @@ If the law where you live gives you other rights, you still have them.
 
 ## Privacy
 
-Payments go through Stripe, so I never see your card. I keep the email you use to send you your files. Buying something doesn't sign you up for anything. If you get a free preset, I'll also email you about new releases, and you can unsubscribe any time.
+Payments go through Stripe, so I never see your card. I keep the email you use to send you your files, and to ask you once for a review. Buying something doesn't sign you up for anything. If you get a free preset, I'll also email you about new releases, and you can unsubscribe any time.
 
 Visits are counted without cookies, and I don't store your IP address.`,
   contact_title: 'Say hi', contact_text: 'Questions about a preset, an order or working together. I read every message.',
@@ -198,12 +200,13 @@ if (fs.existsSync(SET)) {
   // the first policy text had no privacy part. Untouched copies get the new one, edited ones are kept
   if (saved.policy && saved.policy.replace(/\r/g, '').trim() === settings.policy.split('\n\n## Privacy')[0].trim()) delete saved.policy;
   if (saved.policy) saved.policy = saved.policy.replace('I only send news if you ask for it, and you can unsubscribe any time.', () => "Buying something doesn't sign you up for anything. If you get a free preset, I'll also email you about new releases, and you can unsubscribe any time.");
+  if (saved.policy) saved.policy = saved.policy.replace('I keep the email you use to send you your files. ', () => 'I keep the email you use to send you your files, and to ask you once for a review. ');
   settings = { ...settings, ...saved };
 }
 // every uploaded file the site still needs. Deleted products keep their preset files so past buyers can download, but not their covers
 const inUse = () => new Set([
   ...['before', 'after', 'hero', 'photo', 'glow_image', 'name_image'].map(k => settings[k]), ...settings.stills,
-  ...products.flatMap(p => [...(p.deleted ? [] : [...p.covers, ...(p.desc || '').match(/\/uploads\/[\w.-]+/g) || []]), ...p.files.map(f => '/files/' + f.stored)])
+  ...products.flatMap(p => [...(p.deleted ? [] : [...p.covers, p.before, p.after, ...(p.desc || '').match(/\/uploads\/[\w.-]+/g) || []]), ...p.files.map(f => '/files/' + f.stored)])
 ].filter(x => /^\/(uploads|files)\/[\w.-]+$/.test(x || '')));
 const drop = x => fs.unlink(data(x.slice(1)), e => e && e.code !== 'ENOENT' && console.error(e.message));
 // delete what was in use before a change and is not any more
@@ -219,7 +222,7 @@ app.get('/api/settings', (req, res) => res.set('Cache-Control', 'private, no-sto
 // contact form: emails you, with the visitor as the reply address
 const sent = new Map(); let today = '', messages = 0;
 app.post('/api/contact', express.json({ limit: '30kb' }), async (req, res) => {
-  const { name, email, message, website } = req.body || {};
+  const { name, email, message, website, order: about } = req.body || {};
   if (website) return res.json({ ok: true }); // hidden field, only bots fill it in
   const who = String(name || '').replace(/\s+/g, ' ').trim(), from = String(email || '').trim(), text = String(message || '').trim();
   if (!who || who.length > 80) return res.status(400).json({ error: 'Add your name.' });
@@ -236,7 +239,7 @@ app.post('/api/contact', express.json({ limit: '30kb' }), async (req, res) => {
     const r = await fetch('https://api.resend.com/emails', {
       method: 'POST', signal: AbortSignal.timeout(15000),
       headers: { Authorization: 'Bearer ' + RESEND_API_KEY, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ from: CONTACT_FROM, to: [CONTACT_EMAIL], reply_to: from, subject: `Message from ${who}`, text: `${text}\n\n${who}\n${from}\n\nSent from your website. Hit reply to answer ${who}.` })
+      body: JSON.stringify({ from: CONTACT_FROM, to: [CONTACT_EMAIL], reply_to: from, subject: `Message from ${who}`, text: `${text}\n\n${who}\n${from}\n\nSent from your website. Hit reply to answer ${who}.${/^(cs|free)_\w{1,200}$/.test(about) ? `\n\nThey wrote from this download page: ${BASE_URL}/success?session_id=${about}` : ''}` })
     });
     if (!r.ok) throw new Error(`Resend ${r.status}: ${await r.text()}`);
     res.json({ ok: true });
@@ -249,7 +252,7 @@ app.put('/admin/api/settings', upload, (req, res) => {
     if (req.files?.[k]) settings[k] = '/uploads/' + req.files[k][0].filename;
     else if (req.body['remove_' + k]) settings[k] = '';
   }
-  for (const [k, ok] of Object.entries({ glow_mode: ['cover', 'colors', 'image', 'none'], product_glow: ['cover', 'home'], name_mode: ['cover', 'colors', 'image', 'white'], link_days: ['30', '365', '0'], bundle_min: ['2', '3', '4'], bundle_pct: ['0', '5', '10', '15', '20', '25'] }))
+  for (const [k, ok] of Object.entries({ glow_mode: ['cover', 'colors', 'image', 'none'], product_glow: ['cover', 'home'], name_mode: ['cover', 'colors', 'image', 'white'], link_days: ['30', '365', '0'], review_days: ['0', '7', '14'], bundle_min: ['2', '3', '4'], bundle_pct: ['0', '5', '10', '15', '20', '25'] }))
     if (ok.includes(req.body[k])) settings[k] = req.body[k];
   for (const k of ['color1', 'color2', 'color3']) if (/^#[0-9a-f]{6}$/i.test(req.body[k])) settings[k] = req.body[k];
   if (typeof req.body.keep_stills === 'string') {
@@ -266,7 +269,7 @@ app.put('/admin/api/settings', upload, (req, res) => {
 app.delete('/admin/api/products/:id', (req, res) => { const p = find(req.params.id); if (p) { const before = inUse(); p.deleted = true; save(); tidy(before); } res.json({ ok: true }); });
 
 app.get('/api/products', (req, res) => res.json(products.filter(p => !p.deleted && p.vis === 'Visible').map(view)));
-app.get('/api/products/:id', (req, res) => { const p = find(req.params.id); p && p.vis !== 'Invisible' ? res.json(view(p)) : res.status(404).json({}); });
+app.get('/api/products/:id', (req, res) => { const p = find(req.params.id); p && p.vis !== 'Invisible' ? res.json({ ...view(p), reviews: reviews.filter(x => x.product === p.id && x.state === 'on').sort((a, b) => b.at - a.at).map(({ name, stars, text, at }) => ({ name, stars, text, at })) }) : res.status(404).json({}); });
 
 app.post('/api/checkout', express.json(), async (req, res) => {
   const items = [...new Set([].concat(req.body?.ids || []))].map(find).filter(p => p && p.vis !== 'Invisible' && !p.free);
@@ -393,6 +396,95 @@ app.delete('/admin/api/emails/:token', (req, res) => { const l = leads.find(l =>
 
 if (stripe && RESEND_API_KEY) { setTimeout(checkOrders, 5000); setInterval(checkOrders, 60e3); }
 
+// ---- reviews, only from people who bought it. reviews.json holds { id, order, product, stars, name, text, at, state: new, on or off }
+const REVIEWS = data('reviews.json');
+let reviews = fs.existsSync(REVIEWS) ? JSON.parse(fs.readFileSync(REVIEWS)) : [];
+const saveReviews = () => { fs.writeFileSync(REVIEWS + '.tmp', JSON.stringify(reviews)); fs.renameSync(REVIEWS + '.tmp', REVIEWS); };
+const mail = async (body, key) => {
+  const r = await fetch('https://api.resend.com/emails', { method: 'POST', signal: AbortSignal.timeout(15000), headers: { Authorization: 'Bearer ' + RESEND_API_KEY, 'Content-Type': 'application/json', ...(key && { 'Idempotency-Key': key }) }, body: JSON.stringify({ from: CONTACT_FROM, ...body }) });
+  if (!r.ok) throw new Error(`Resend ${r.status}: ${await r.text()}`);
+};
+const canReview = o => !!o && !o.free && (o.state === 'ok' || o.state === 'expired');
+const reviewable = o => o.items.filter(p => !p.deleted);
+// one email per order, a week or two after buying. At most 15 a day, so downloads and messages always get through
+const ASKS_A_DAY = 15;
+let askDay = '', asksSent = 0, asking = false;
+async function askForReviews() {
+  const days = Number(settings.review_days), now = Date.now() / 1000, day = new Date().toDateString();
+  if (!days || asking) return;
+  if (day !== askDay) { askDay = day; asksSent = 0; }
+  asking = true;
+  try {
+    for await (const s of stripe.checkout.sessions.list({ limit: 100, status: 'complete', created: { gte: Math.floor(now - (days + 14) * 86400), lte: Math.floor(now - days * 86400) } })) {
+      if (asksSent >= ASKS_A_DAY) break;
+      const done = orders[s.id] || {};
+      if (!s.metadata?.products || done.asked || done.askTries >= 3 || reviews.some(x => x.order === s.id)) continue;
+      const o = await order(s.id), to = o?.s.customer_details?.email;
+      if (!canReview(o) || !to || !reviewable(o).length) continue;
+      asksSent++;
+      try {
+        await mail({ to: [to], ...(CONTACT_EMAIL && { reply_to: CONTACT_EMAIL }), subject: `How is ${reviewable(o)[0].title} working for you?`,
+          text: `Hi,\n\nThanks again for getting ${reviewable(o).map(p => p.title).join(', ')}. If you've had a chance to use it, I'd like to hear what you honestly think. It takes about a minute:\n\n${BASE_URL}/review?session_id=${s.id}\n\nReviews show on the product page with whatever name you type in. If something isn't working, reply to this email and I'll help.\n\nThis is the only email I'll send about it.\n\n${settings.brand}` }, 'review/' + s.id);
+        note(s.id, { asked: Date.now() });
+      } catch (e) { note(s.id, { askTries: (done.askTries || 0) + 1 }); console.error('Review email:', e.message); }
+    }
+  } catch (e) { console.error('Asking for reviews:', e.message); }
+  finally { asking = false; }
+}
+if (stripe && RESEND_API_KEY) { setTimeout(askForReviews, 20e3); setInterval(askForReviews, 36e5); }
+
+app.post('/api/review', express.json({ limit: '10kb' }), async (req, res) => {
+  const { session_id, product, stars, name, text } = req.body || {}, who = String(name || '').replace(/\s+/g, ' ').trim(), words = String(text || '').replace(/\r/g, '').replace(/\n{3,}/g, '\n\n').trim();
+  const o = await order(String(session_id || '')), p = canReview(o) && reviewable(o).find(x => x.id === product);
+  if (!p) return res.status(403).json({ error: "This order can't be reviewed." });
+  if (![1, 2, 3, 4, 5].includes(stars)) return res.status(400).json({ error: 'Pick 1 to 5 stars.' });
+  if (!who || who.length > 40) return res.status(400).json({ error: 'Add a name, up to 40 characters.' });
+  if (words.length > 1000) return res.status(400).json({ error: 'Keep it under 1000 characters.' });
+  // sending again replaces their earlier one, and it has to be approved again
+  const old = reviews.find(x => x.order === o.s.id && x.product === p.id);
+  reviews = reviews.filter(x => x !== old);
+  reviews.push({ id: old?.id || crypto.randomUUID(), order: o.s.id, product: p.id, stars, name: who, text: words, at: Date.now(), state: 'new', told: old?.told });
+  saveReviews(); res.json({ ok: true });
+  const mine = reviews.at(-1);
+  if (RESEND_API_KEY && CONTACT_EMAIL && !mine.told) {
+    mine.told = true; saveReviews();
+    mail({ to: [CONTACT_EMAIL], subject: `New review: ${stars} of 5 for ${p.title}`, text: `${words || '(no text, just stars)'}\n\n${who}\n\nIt won't show on your store until you approve it:\n${BASE_URL}/admin#sales/reviews` }).catch(e => console.error('Review notice:', e.message));
+  }
+});
+app.get('/admin/api/reviews', (req, res) => res.json({ days: settings.review_days, canEmail: !!(RESEND_API_KEY && stripe), reviews: reviews.map(({ id, product, stars, name, text, at, state }) => ({ id, stars, name, text, at, state, title: products.find(p => p.id === product)?.title || 'Deleted product' })).sort((a, b) => (b.state === 'new') - (a.state === 'new') || b.at - a.at) }));
+app.put('/admin/api/reviews/:id', express.json(), (req, res) => {
+  const x = reviews.find(x => x.id === req.params.id);
+  if (!x || !['on', 'off'].includes(req.body?.state)) return res.status(404).json({ error: 'That review was not found.' });
+  x.state = req.body.state; saveReviews(); res.json({ ok: true });
+});
+app.delete('/admin/api/reviews/:id', (req, res) => { reviews = reviews.filter(x => x.id !== req.params.id); saveReviews(); res.json({ ok: true }); });
+
+// ---- the contact popup for the small pages (downloads, reviews, policy). Any link with data-contact opens it
+const hasContact = !!(RESEND_API_KEY && CONTACT_EMAIL);
+const contactPop = (about = '') => !hasContact ? '' : `<style>
+#contact{box-sizing:border-box;width:min(520px,calc(100% - 24px));max-height:calc(100dvh - 24px);margin:auto;padding:30px;overflow:auto;overscroll-behavior:contain;color:#f4f4f5;font:15px/1.6 Geist,system-ui,sans-serif;text-align:left;background:#0b0b0df2;border:1px solid #ffffff24;border-radius:24px;box-shadow:0 50px 140px #000;opacity:0;translate:0 18px;transition:opacity .35s ease,translate .55s cubic-bezier(.16,.84,.3,1),overlay .35s allow-discrete,display .35s allow-discrete}
+#contact *{box-sizing:border-box}#contact[open]{opacity:1;translate:0 0}#contact::backdrop{background:#000a;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);opacity:0;transition:opacity .35s,overlay .35s allow-discrete,display .35s allow-discrete}#contact[open]::backdrop{opacity:1}
+@starting-style{#contact[open]{opacity:0;translate:0 18px}#contact[open]::backdrop{opacity:0}}
+#contact svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}#contact button{font:inherit;cursor:pointer;display:grid;place-items:center;transition:background .4s,color .4s}#contact :focus-visible{outline:2px solid #fff;outline-offset:3px}
+#contact .shut{position:absolute;top:20px;right:20px;width:48px;height:48px;padding:0;border-radius:50%;border:1px solid #ffffff24;background:#0006;color:inherit}#contact .shut:hover{background:#fff;color:#000}
+#contact h2{color:#f4f4f5;font-size:38px;font-weight:600;letter-spacing:-.05em;line-height:1.1;margin:4px 60px 10px 0}#contact p{color:#c9c9cf;margin:0 0 24px}
+#contact label{display:block;font-size:14px;color:#c9c9cf;margin-bottom:18px}#contact .two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+#contact input,#contact textarea{display:block;width:100%;margin-top:7px;font:inherit;font-size:16px;color:#fff;background:#ffffff0d;border:1px solid #ffffff24;border-radius:12px;padding:13px 14px;resize:vertical;transition:border-color .4s,background .4s}#contact :is(input,textarea):focus{outline:0;border-color:#fff;background:#ffffff14}#contact [aria-invalid=true]{border-color:#ff8a80}
+#contact .trap{position:absolute;left:-9999px}#contact .foot{display:flex;align-items:center;gap:16px;justify-content:space-between}#contact .note{margin:0;font-size:14px;color:#ff8a80}#contact .go{flex:none;width:58px;height:58px;padding:0;border:0;border-radius:99px;background:#fff;color:#000}#contact .go:hover{background:#d9d9dd}#contact .go:disabled{opacity:.6;cursor:wait}
+#contact .done{display:none;justify-items:center;text-align:center;gap:14px;padding:40px 10px}#contact.sent .done{display:grid}#contact.sent form{display:none}#contact .done i{display:grid;place-items:center;width:64px;height:64px;border-radius:50%;background:#fff;color:#000}#contact .done p{margin:0;overflow-wrap:anywhere}#contact small{color:#94949c;font-size:14px}
+@media(max-width:560px){#contact{padding:22px}#contact .shut{top:14px;right:14px}#contact .two{grid-template-columns:1fr;gap:0}}@media(prefers-reduced-motion:reduce){#contact{translate:none!important}}</style>
+<dialog id="contact" aria-labelledby="contact_title"><button type="button" class="shut" aria-label="Close" title="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button><h2 id="contact_title">${esc(settings.contact_title || 'Message me')}</h2>${settings.contact_text ? `<p>${esc(settings.contact_text)}</p>` : ''}
+<form novalidate data-order="${esc(about)}"><div class="two"><label>Name<input name="name" autocomplete="name" maxlength="80" required></label><label>Email<input name="email" type="email" autocomplete="email" maxlength="200" required></label></div><label>Message<textarea name="message" rows="6" maxlength="5000" required></textarea></label><label class="trap" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label><div class="foot"><p class="note" role="status"></p><button class="go" aria-label="Send message" title="Send message"><svg viewBox="0 0 24 24"><path d="M21 3L10 14M21 3l-7 18-4-7-7-4z"/></svg></button></div></form>
+<div class="done" role="status"><i><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></i><p></p><small>Don't see my reply? Check your spam folder too.</small></div></dialog>
+<script>(()=>{const d=document.getElementById('contact'),f=d.querySelector('form'),x=f.elements,n=d.querySelector('.note'),b=d.querySelector('.go'),shut=d.querySelector('.shut');let on;
+const out=e=>{const r=d.getBoundingClientRect();return e.target===d&&!(e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom)};
+document.querySelectorAll('[data-contact]').forEach(a=>a.onclick=e=>{e.preventDefault();d.classList.remove('sent');n.textContent='';d.showModal();x.name.focus()});
+shut.onclick=()=>d.close();d.onpointerdown=e=>{on=out(e)};d.onclick=e=>{if(on&&out(e))d.close()};
+f.onsubmit=async e=>{e.preventDefault();n.textContent='';
+for(const [k,t] of [['name','Add your name.'],['email','Add an email I can reply to.'],['message','Write a message first.']]){const i=x[k],bad=!i.value.trim()||!i.checkValidity();i.setAttribute('aria-invalid',bad);if(bad){n.textContent=t;i.focus();return}}
+b.disabled=true;try{const r=await fetch('/api/contact',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...Object.fromEntries(new FormData(f)),order:f.dataset.order})}),j=await r.json().catch(()=>({}));if(!r.ok||!j.ok)throw Error(j.error||'Your message could not be sent. Try again in a minute.');
+d.querySelector('.done p').textContent="Sent. I'll reply to "+x.email.value.trim();d.classList.add('sent');f.reset();shut.focus()}catch(z){n.textContent=z instanceof TypeError?'You seem to be offline. Try again.':z.message}b.disabled=false}})()</script>`;
+
 const esc = t => t.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
 app.get('/success', async (req, res) => {
   quiet(res);
@@ -406,8 +498,37 @@ app.get('/success', async (req, res) => {
 <style>body{margin:0;background:#000;color:#f4f4f5;font:15px/1.5 Geist,system-ui,sans-serif;display:grid;place-items:center;min-height:100vh}
 main{width:min(440px,100% - 32px);text-align:center;padding:40px 0}i{display:inline-grid;place-items:center;width:64px;height:64px;border-radius:50%;background:#fff;color:#000}
 h2{font-size:15px;font-weight:500;margin:32px 0 12px}a{display:flex;justify-content:space-between;gap:12px;align-items:center;text-align:left;overflow-wrap:anywhere;color:inherit;text-decoration:none;border:1px solid #ffffff24;border-radius:14px;padding:16px 18px;margin-top:10px}
-a:hover{background:#fff;color:#000}svg{flex:none}p{color:#94949c;margin-top:32px}main>*{animation:in 1.3s cubic-bezier(.16,.84,.3,1) backwards}main>:nth-child(2){animation-delay:.25s}main>:nth-child(n+3){animation-delay:.45s}@keyframes in{from{opacity:0;translate:0 24px}}@media(prefers-reduced-motion:reduce){@keyframes in{from{opacity:0}}}</style>
-<main><i>${icon(why ? 'M6 11h12v9H6zM9 11V8a3 3 0 0 1 6 0v3' : 'M5 12l5 5 9-10')}</i>${why ? `<h2>${why}</h2><a href="/${RESEND_API_KEY && CONTACT_EMAIL ? '?contact=1"><span>Message me for help' : '"><span>Back to the store'}</span>${icon('M9 5l7 7-7 7')}</a>` : `${links}<p>${o.free ? 'You can come back to this page from the email.' : RESEND_API_KEY ? 'This page is on its way to your email too. Check spam if you don\'t see it.' : 'Bookmark this page to download again.'}${Number(settings.link_days) ? ` The link works for ${settings.link_days} days.` : ''}</p>`}</main>${why ? '' : "<script>localStorage.removeItem('cart')</script>"}`);
+a:hover{background:#fff;color:#000}.help{display:inline-block;border:0;padding:10px 14px;margin-top:4px;text-decoration:underline;text-underline-offset:4px}.help:hover{background:none;color:#fff}svg{flex:none}p{color:#94949c;margin-top:32px}main>*{animation:in 1.3s cubic-bezier(.16,.84,.3,1) backwards}main>:nth-child(2){animation-delay:.25s}main>:nth-child(n+3){animation-delay:.45s}@keyframes in{from{opacity:0;translate:0 24px}}@media(prefers-reduced-motion:reduce){@keyframes in{from{opacity:0}}}</style>
+<main><i>${icon(why ? 'M6 11h12v9H6zM9 11V8a3 3 0 0 1 6 0v3' : 'M5 12l5 5 9-10')}</i>${why ? `<h2>${why}</h2><a href="/${hasContact ? '?contact=1" data-contact><span>Message me for help' : '"><span>Back to the store'}</span>${icon('M9 5l7 7-7 7')}</a>` : `${links}<p>${o.free ? 'You can come back to this page from the email.' : RESEND_API_KEY ? 'This page is on its way to your email too. Check spam if you don\'t see it.' : 'Bookmark this page to download again.'}${Number(settings.link_days) ? ` The link works for ${settings.link_days} days.` : ''}</p>${hasContact ? '<a class="help" href="/?contact=1" data-contact>Need help? Message me</a>' : ''}`}</main>${contactPop(/^(cs|free)_\w{1,200}$/.test(id) ? id : '')}${why ? '' : "<script>localStorage.removeItem('cart')</script>"}`);
+});
+const STAR = '<svg viewBox="0 0 24 24"><path d="M12 2.6l2.9 6 6.5.9-4.7 4.6 1.1 6.5L12 17.5l-5.8 3.1 1.1-6.5L2.6 9.5l6.5-.9z"/></svg>';
+app.get('/review', async (req, res) => {
+  quiet(res);
+  const id = String(req.query.session_id || ''), o = await order(id), ok = canReview(o) && reviewable(o).length;
+  const forms = ok ? reviewable(o).map(p => {
+    const mine = reviews.find(x => x.order === o.s.id && x.product === p.id);
+    return `<form novalidate data-id="${p.id}"><h2>${esc(p.title)}</h2>${mine ? '<p class="was">You already sent one. Sending again replaces it.</p>' : ''}
+<div class="stars" role="radiogroup" aria-label="Stars">${[1, 2, 3, 4, 5].map(n => `<label title="${n} of 5"><input type="radio" name="stars" value="${n}" aria-label="${n} of 5"${mine?.stars === n ? ' checked' : ''}>${STAR}</label>`).join('')}</div>
+<label>Name to show<input name="name" maxlength="40" autocomplete="given-name" value="${esc(mine?.name || '')}"></label><label>What do you think? <small>optional</small><textarea name="text" rows="5" maxlength="1000">${esc(mine?.text || '')}</textarea></label>
+<div class="foot"><p class="note" role="status"></p><button aria-label="Send review" title="Send review"><svg viewBox="0 0 24 24"><path d="M21 3L10 14M21 3l-7 18-4-7-7-4z"/></svg></button></div>
+<div class="done" role="status"><i><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></i><p>Thank you. I read every one before it goes up.</p></div></form>`;
+  }).join('') : `<p>This review link doesn't work.</p>${hasContact ? '<a class="help" href="/?contact=1" data-contact>Message me</a>' : ''}`;
+  res.status(ok ? 200 : 403).send(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Leave a review</title><link rel="icon" href="/favicon.ico?v=1"><link rel="apple-touch-icon" href="/icon.png?v=1">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap" rel="stylesheet">
+<style>:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:#000;color:#f4f4f5;font:16px/1.6 Geist,system-ui,sans-serif}body::before{content:"";position:fixed;inset:-20%;z-index:-1;opacity:.3;filter:blur(100px) saturate(1.5);background:radial-gradient(circle at 18% 25%,${settings.color1},#0000 58%),radial-gradient(circle at 85% 35%,${settings.color2},#0000 58%),radial-gradient(circle at 50% 95%,${settings.color3},#0000 62%)}
+header{padding:22px max(4vw,20px)}header a{color:inherit;font-weight:600;font-size:18px;letter-spacing:-.03em;text-decoration:none}main{max-width:520px;margin:auto;padding:5vh 16px 100px;animation:in 1.2s cubic-bezier(.16,.84,.3,1)}
+h1{font-size:clamp(38px,8vw,60px);line-height:1;letter-spacing:-.055em;margin:0 0 34px}form{position:relative;padding:26px;border:1px solid #ffffff24;border-radius:24px;background:#0b0b0dc0;margin-top:16px}form h2{margin:0;font-size:22px;letter-spacing:-.03em;line-height:1.2;overflow-wrap:anywhere}.was{margin:6px 0 0;color:#94949c;font-size:14px}
+svg{display:block;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.stars{display:flex;margin:18px 0 22px -7px}.stars label{position:relative;padding:7px;cursor:pointer;color:#6d6d76;transition:color .3s,scale .3s}.stars svg{width:34px;height:34px;transition:fill .3s}.stars input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}.stars label:has(:checked),.stars label:has(~label :checked){color:#fff}.stars label:has(:checked) svg,.stars label:has(~label :checked) svg{fill:currentColor}.stars label:has(:focus-visible){outline:2px solid #fff;border-radius:12px}@media(hover:hover){.stars label:hover,.stars label:has(~label:hover){color:#fff;scale:1.06}}
+form>label{display:block;font-size:14px;color:#c9c9cf;margin-bottom:18px}small{color:#94949c;font-size:14px}form :is(input:not([type=radio]),textarea){display:block;width:100%;margin-top:7px;font:inherit;font-size:16px;color:#fff;background:#ffffff0d;border:1px solid #ffffff24;border-radius:12px;padding:13px 14px;resize:vertical;transition:border-color .4s,background .4s}form :is(input,textarea):focus{outline:0;border-color:#fff;background:#ffffff14}
+.foot{display:flex;align-items:center;justify-content:space-between;gap:16px}.note{margin:0;font-size:14px;color:#ff8a80}form button{display:grid;place-items:center;flex:none;width:58px;height:58px;border:0;border-radius:50%;background:#fff;color:#000;cursor:pointer}form button:disabled{opacity:.6;cursor:wait}
+.done{display:none;justify-items:center;text-align:center;gap:14px;padding:26px 0 10px;animation:in 1s}.done i{display:grid;place-items:center;width:64px;height:64px;border-radius:50%;background:#fff;color:#000}.done p{margin:0;color:#c9c9cf}.sent>:not(h2,.done){display:none}.sent .done{display:grid}.sent h2{text-align:center}
+.help{color:#fff;text-underline-offset:4px}@keyframes in{from{opacity:0;translate:0 20px}}@media(prefers-reduced-motion:reduce){main,.done{animation:none}}</style></head>
+<body><header><a href="/">${esc(settings.brand)}</a></header><main><h1>${ok ? 'How was it?' : 'Hmm.'}</h1>${forms}</main>${contactPop(/^(cs|free)_\w{1,200}$/.test(id) ? id : '')}
+<script>const session_id=new URLSearchParams(location.search).get('session_id');document.querySelectorAll('form[data-id]').forEach(f=>f.onsubmit=async e=>{e.preventDefault();const x=f.elements,n=f.querySelector('.note'),b=f.querySelector('button');n.textContent='';
+if(!x.stars.value){n.textContent='Pick 1 to 5 stars.';return}if(!x.name.value.trim()){n.textContent='Add a name to show.';x.name.focus();return}b.disabled=true;
+try{const r=await fetch('/api/review',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({session_id,product:f.dataset.id,stars:+x.stars.value,name:x.name.value,text:x.text.value})}),j=await r.json().catch(()=>({}));if(!r.ok||!j.ok)throw Error(j.error||'That did not send. Try again in a minute.');f.classList.add('sent')}
+catch(z){n.textContent=z instanceof TypeError?'You seem to be offline. Try again.':z.message}b.disabled=false})</script></body></html>`);
 });
 const recent = new Map(); // a retry from the same place within 10 minutes is the same download
 app.get('/download/:session/:product/:i', async (req, res) => {
@@ -419,7 +540,7 @@ app.get('/download/:session/:product/:i', async (req, res) => {
   if (req.method === 'HEAD' || isAdmin(req)) return res.download(file, f.name);
   const key = product + '/' + i, who = [session, key, req.get('cf-connecting-ip') || req.ip].join(), used = orders[session]?.files?.[key] || 0;
   if (!(Date.now() - recent.get(who) < 6e5)) {
-    if (used >= MAX) return res.status(403).type('html').send(`<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><title>Download limit</title><body style="background:#000;color:#f4f4f5;font:17px/1.6 Geist,system-ui,sans-serif;display:grid;place-items:center;min-height:90vh;text-align:center;padding:24px"><p>This file has been downloaded ${MAX} times, which is the limit for one order.<br><a style="color:#fff" href="/${RESEND_API_KEY && CONTACT_EMAIL ? '?contact=1">Message me' : '">Contact me'}</a> if you need it again.</p>`);
+    if (used >= MAX) return res.status(403).type('html').send(`<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><title>Download limit</title><link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap" rel="stylesheet"><body style="margin:0;background:#000;color:#f4f4f5;font:17px/1.6 Geist,system-ui,sans-serif;display:grid;place-items:center;min-height:90vh;text-align:center;padding:24px"><p>This file has been downloaded ${MAX} times, which is the limit for one order.<br>${hasContact ? '<a style="color:#fff" href="/?contact=1" data-contact>Message me</a> if you need it again.' : ''}</p>${contactPop(session)}`);
     if (recent.size > 5000) recent.clear();
     recent.set(who, Date.now());
     note(session, { files: { ...orders[session]?.files, [key]: used + 1 } });
@@ -495,7 +616,7 @@ app.get('/policy', (req, res) => {
 header{padding:22px max(4vw,20px)}header a{color:#f4f4f5;font-weight:600;font-size:18px;letter-spacing:-.03em;text-decoration:none}main{max-width:660px;margin:auto;padding:6vh 20px 120px;animation:in 1.2s cubic-bezier(.16,.84,.3,1)}
 h1{color:#f4f4f5;font-size:clamp(40px,8vw,68px);line-height:1;letter-spacing:-.055em;margin:0 0 48px}h2,h3{color:#f4f4f5;font-size:28px;letter-spacing:-.04em;line-height:1.2;margin:56px 0 14px}h3{font-size:21px;margin-top:36px}p{margin:0 0 16px}p:empty{display:none}ul,ol{margin:0 0 20px;padding-left:1.3em}li{margin:6px 0}li::marker,strong,main a{color:#f4f4f5}
 .back{display:inline-block;margin-top:40px;padding:13px 24px;border:1px solid #ffffff30;border-radius:99px;text-decoration:none}@keyframes in{from{opacity:0;translate:0 20px}}@media(prefers-reduced-motion:reduce){main{animation:none}}</style></head>
-<body><header><a href="/">${esc(settings.brand)}</a></header><main><h1>License and refunds</h1>${describe(settings.policy)}<a class="back" href="/${RESEND_API_KEY && CONTACT_EMAIL ? '?contact=1">Message me' : '">Back to the store'}</a></main></body></html>`);
+<body><header><a href="/">${esc(settings.brand)}</a></header><main><h1>License and refunds</h1>${describe(settings.policy)}<a class="back" href="/${hasContact ? '?contact=1" data-contact>Message me' : '">Back to the store'}</a></main>${contactPop()}</body></html>`);
 });
 
 // ---- link previews: what shows when a page is shared in a message or post

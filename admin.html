@@ -44,8 +44,8 @@ h1{flex:1;min-width:0;margin:0;font-size:clamp(38px,6vw,64px);line-height:1;lett
 
 /* sales */
 .views{display:flex;gap:6px;margin:0 0 18px}.views a{padding:10px 17px;border-radius:99px;border:1px solid var(--line);background:#0008;color:var(--mute);font-size:15px;font-weight:500}.views a[aria-current]{background:#fff;color:#000}
-.tally{margin:12px 0 0;padding:0;list-style:none}.tally li{display:flex;justify-content:space-between;gap:14px;padding:11px 0}.tally li+li{border-top:1px solid var(--line)}.tally li span:first-child{min-width:0;overflow-wrap:anywhere}.tally li span+span{flex:none;color:var(--mute)}#people{display:grid;gap:10px}
-@media(max-width:700px){#bundle .seg.long{grid-template-columns:repeat(3,1fr)}}
+.tally{margin:12px 0 0;padding:0;list-style:none}.tally li{display:flex;justify-content:space-between;gap:14px;padding:11px 0}.tally li+li{border-top:1px solid var(--line)}.tally li span:first-child{min-width:0;overflow-wrap:anywhere}.tally li span+span{flex:none;color:var(--mute)}#people,#revs{display:grid;gap:10px}.rev .who p{margin:6px 0;white-space:pre-line}.rev{align-items:flex-start}.rev .stars{letter-spacing:2px;margin-right:8px}.rev .stars i{font-style:normal;color:#ffffff38}.views{overflow-x:auto;scrollbar-width:none}.views::-webkit-scrollbar{display:none}.views a{flex:none}
+@media(max-width:700px){.views a{flex:1 0 auto;padding:10px 12px;text-align:center}#bundle .seg.long{grid-template-columns:repeat(3,1fr)}}
 #range{max-width:480px;margin-bottom:18px}
 #sums{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:12px}#sums div{padding:20px 22px;border:1px solid var(--line);border-radius:22px;background:#0d0d10e0;min-width:0}#sums b{display:block;font-size:clamp(26px,4.6vw,46px);font-weight:600;letter-spacing:-.05em;line-height:1.1}#sums span{color:var(--mute);font-size:15px}
 #best ol{margin:12px 0 0;padding:0;list-style:none}#best li{position:relative;display:flex;justify-content:space-between;gap:14px;padding:11px 0}#best li+li{border-top:1px solid var(--line)}#best li span:first-child{min-width:0;overflow-wrap:anywhere}#best li span+span{flex:none;color:var(--mute)}
@@ -102,7 +102,7 @@ dialog{width:min(380px,calc(100% - 32px));padding:28px;border:1px solid var(--li
 #bar .ql-header .ql-picker-item[data-value="2"]::before,#bar .ql-header .ql-picker-label[data-value="2"]::before{content:"Large";font-size:14px}#bar .ql-header .ql-picker-item[data-value="3"]::before,#bar .ql-header .ql-picker-label[data-value="3"]::before{content:"Medium";font-size:14px}#bar .ql-header .ql-picker-item[data-value="4"]::before,#bar .ql-header .ql-picker-label[data-value="4"]::before{content:"Small";font-size:14px}
 #bar.ql-toolbar{position:sticky;top:78px;z-index:4;border-color:var(--line);border-radius:16px 16px 0 0;background:#0e0e11;padding:9px}#editor.ql-container{border-color:var(--line);border-radius:0 0 16px 16px;background:#ffffff08;font-size:16px}#editor .ql-editor{max-height:none;min-height:300px;resize:none}
 
-@media(max-width:900px){.cols{grid-template-columns:minmax(0,1fr)}.cols>div{display:contents}#c-covers{order:1}#c-text{order:2}#c-price{order:3}#c-files{order:4}#c-more{order:5}}
+@media(max-width:900px){.cols{grid-template-columns:minmax(0,1fr)}.cols>div{display:contents}#c-covers{order:1}#c-text{order:2}#c-price{order:3}#c-slider{order:4}#c-files{order:5}#c-more{order:6}}
 @media(max-width:700px){
  header{padding-bottom:12px}
  nav{position:fixed;z-index:6;left:50%;bottom:calc(14px + var(--b));translate:-50% 0;width:min(400px,calc(100% - 28px));padding:6px;box-shadow:0 20px 60px #000c}
@@ -122,14 +122,15 @@ dialog{width:min(380px,calc(100% - 32px));padding:28px;border:1px solid var(--li
 <section id="products" hidden><div class="top"><h1>Products</h1><a class="solid" href="#new"><b data-i="plus"></b>Add</a></div><p class="mute" id="listhint">Drag to change the order. The top one shows first on your store.</p><div id="list"></div></section>
 
 <section id="sales" hidden><div class="top"><h1>Sales</h1></div>
-<div class="views"><a href="#sales">Orders</a><a href="#sales/visitors">Visitors</a><a href="#sales/emails">Emails</a></div>
+<div class="views"><a href="#sales">Orders</a><a href="#sales/visitors">Visitors</a><a href="#sales/emails">Emails</a><a href="#sales/reviews">Reviews</a></div>
 <div class="seg" id="range" role="radiogroup" aria-label="Time range"><label><input type="radio" name="days" value="7"><span>7 days</span></label><label><input type="radio" name="days" value="30" checked><span>30 days</span></label><label><input type="radio" name="days" value="365"><span>Year</span></label><label><input type="radio" name="days" value="0"><span>All</span></label></div>
 <div id="sums"></div><div id="v-orders"><div class="card" id="best" hidden><h2>Best sellers</h2><ol></ol></div>
 <label class="field" id="findbox">Orders<input id="find" type="search" placeholder="Search by email, name or product" autocomplete="off" autocapitalize="off"></label><div id="orders"></div>
 <div class="card" id="linkset" style="margin-top:26px"><h2>Download links</h2><p class="mute">How long a buyer's link works after they pay. Each file can also be downloaded 10 times per order. Emailing the link again from here resets both.</p><div class="seg" role="radiogroup" aria-label="Link lasts"><label><input type="radio" name="link_days" value="30"><span>30 days</span></label><label><input type="radio" name="link_days" value="365"><span>1 year</span></label><label><input type="radio" name="link_days" value="0"><span>Forever</span></label></div></div>
 <div class="card" id="bundle" style="margin-top:12px"><h2>Bundle discount</h2><p class="mute">Comes off by itself in the cart. It also stacks with any Stripe promo code you make.</p><div class="lab">Percent off</div><div class="seg long" role="radiogroup" aria-label="Percent off"><label><input type="radio" name="bundle_pct" value="0"><span>Off</span></label><label><input type="radio" name="bundle_pct" value="5"><span>5%</span></label><label><input type="radio" name="bundle_pct" value="10"><span>10%</span></label><label><input type="radio" name="bundle_pct" value="15"><span>15%</span></label><label><input type="radio" name="bundle_pct" value="20"><span>20%</span></label><label><input type="radio" name="bundle_pct" value="25"><span>25%</span></label></div><div class="lab">When they buy at least</div><div class="seg" role="radiogroup" aria-label="Items needed"><label><input type="radio" name="bundle_min" value="2"><span>2</span></label><label><input type="radio" name="bundle_min" value="3"><span>3</span></label><label><input type="radio" name="bundle_min" value="4"><span>4</span></label></div></div></div>
 <div id="v-visitors" hidden><div class="card"><h2>Products opened</h2><ol class="tally" id="opened"></ol></div><div class="card" style="margin-top:12px"><h2>Where they came from</h2><ol class="tally" id="from"></ol></div><p class="mute" style="margin:16px 4px">Your own visits don't count while you're logged in here. Someone who comes back on another day counts again.</p></div>
-<div id="v-emails" hidden><p style="margin:0 0 18px"><a class="solid" id="csv" href="/admin/api/emails.csv" download>Download news list</a></p><p class="mute" id="mailhint"></p><div id="people"></div></div></section>
+<div id="v-emails" hidden><p style="margin:0 0 18px"><a class="solid" id="csv" href="/admin/api/emails.csv" download>Download news list</a></p><p class="mute" id="mailhint"></p><div id="people"></div></div>
+<div id="v-reviews" hidden><p class="mute" id="revhint" style="margin:0 4px 18px"></p><div id="revs"></div><div class="card" id="revset" style="margin-top:26px"><h2>Ask buyers by email</h2><p class="mute">Each paid order gets one email with a link to review it. Refunded orders don't.</p><div class="seg" role="radiogroup" aria-label="When to ask"><label><input type="radio" name="review_days" value="0"><span>Off</span></label><label><input type="radio" name="review_days" value="7"><span>After 1 week</span></label><label><input type="radio" name="review_days" value="14"><span>After 2 weeks</span></label></div></div></div></section>
 
 <form id="product" hidden novalidate><div class="top"><h1 id="title">Add product</h1></div>
 <div class="cols"><div>
@@ -145,6 +146,7 @@ dialog{width:min(380px,calc(100% - 32px));padding:28px;border:1px solid var(--li
 <span class="ql-formats"><button class="ql-link" title="Link"></button><button class="ql-image" title="Image"></button><button class="ql-video" title="YouTube or Vimeo"></button></span>
 <span class="ql-formats"><button class="ql-divider" title="Line"><svg viewBox="0 0 18 18"><line class="ql-stroke" x1="3" x2="15" y1="9" y2="9"></line></svg></button><button class="ql-clean" title="Clear formatting"></button></span></div>
 <div id="editor"></div></div>
+<div class="card" id="c-slider"><h2>Before and after</h2><p class="mute">Optional slider for this product's page, under the main cover. Shows once both are set. Use the same shot at the same size.</p><div class="duo"><div><div class="lab" style="margin-top:0">Before</div><div class="single" data-one="p_before"><label class="drop"><input type="file" name="p_before" accept="image/jpeg,image/png,image/webp"><b data-i="up"></b><span>Choose</span></label><div class="shot" id="p-p_before"></div><input type="checkbox" name="remove_p_before" hidden></div></div><div><div class="lab" style="margin-top:0">After</div><div class="single" data-one="p_after"><label class="drop"><input type="file" name="p_after" accept="image/jpeg,image/png,image/webp"><b data-i="up"></b><span>Choose</span></label><div class="shot" id="p-p_after"></div><input type="checkbox" name="remove_p_after" hidden></div></div></div></div>
 <div class="card" id="c-files"><h2>Product files</h2><p class="mute">Up to 20, any type. Buyers get all of them.</p><label class="drop"><input type="file" id="add-files" multiple><b data-i="up"></b><span>Add files</span></label><div id="p-files"></div></div>
 </div><div>
 <div class="card" id="c-price"><h2>Price</h2><div class="seg" role="radiogroup" aria-label="Paid or free"><label><input type="radio" name="free" value="0" checked><span>Paid</span></label><label><input type="radio" name="free" value="1"><span>Free for an email</span></label></div><p class="mute why" id="freewhy" hidden>Visitors type in their email and the download gets sent there.</p><div id="paid" style="margin-top:18px"><label class="field">Buyers pay <small>USD</small><input name="price" type="number" inputmode="decimal" min="0.5" step="0.01" required></label><label class="field">Original price <small>for a sale, optional</small><input name="was" type="number" inputmode="decimal" min="0" step="0.01"></label><p id="sale" class="mute" role="status"></p></div></div>
@@ -185,11 +187,13 @@ const touch=()=>{dirty=true;$('homesave').hidden=$('home').hidden;document.body.
 const settled=()=>{dirty=false;$('homesave').hidden=true;document.body.classList.toggle('busy',!$('product').hidden)};
 for(const f of ['product','home'])$(f).addEventListener('input',touch);
 
+// what is saved now for a one-image box. Names starting with p_ belong to the product being edited
+const kept1=k=>(k.startsWith('p_')?editing?.[k.slice(2)]:saved[k])||'';
 // one-image boxes: preview, replace, and × to remove (or to undo a new pick)
 function shot(k,src,isVideo,fresh){const box=$('p-'+k);box.replaceChildren();if(!src)return;
  const m=el(isVideo??/\.(mp4|webm)$/.test(src)?'video':'img'),x=el('button','kill');m.src=src;if(m.tagName==='VIDEO')m.muted=m.autoplay=m.loop=m.playsInline=true;else m.alt='';
  x.type='button';x.setAttribute('aria-label','Remove');x.append(icon('x'));
- x.onclick=()=>{const f=$('home').elements;f[k].value='';if(fresh)shot(k,f['remove_'+k].checked?'':saved[k]);else{f['remove_'+k].checked=true;shot(k,'')}touch();looks()};
+ x.onclick=()=>{const f=box.closest('form').elements;f[k].value='';if(fresh)shot(k,f['remove_'+k].checked?'':kept1(k));else{f['remove_'+k].checked=true;shot(k,'')}touch();looks()};
  box.append(m,x)}
 document.querySelectorAll('[data-one]').forEach(d=>{const k=d.dataset.one,i=d.querySelector('[type=file]');
  i.onchange=()=>{const f=i.files[0];if(f){shot(k,URL.createObjectURL(f),f.type.startsWith('video/'),true);touch();looks()}}});
@@ -325,13 +329,13 @@ async function route(){
  const s=await getSettings(),form=view==='new'||view==='edit';await getProducts();
  if(view==='home'){const f=$('home');f.reset();saved=s;
   for(const k of ['brand','headline','sub','heading','wipe_text','contact_title','contact_text','policy','about','instagram','tiktok','youtube','spotify','gear','glow_mode','product_glow','name_mode','color1','color2','color3'])f.elements[k].value=s[k];
-  document.querySelectorAll('[data-one]').forEach(d=>shot(d.dataset.one,s[d.dataset.one]));looks();
+  document.querySelectorAll('#home [data-one]').forEach(d=>shot(d.dataset.one,s[d.dataset.one]));looks();
   $('contact-state').textContent=s.contact?'It is on, and opens from the envelope next to the bag.':'It is hidden until RESEND_API_KEY and CONTACT_EMAIL are set in Railway.';kept=s.stills;fresh=[];drawStills();tab(id)}
  else if(form){const f=$('product');f.reset();editing=list.find(p=>p.id===id)||null;
   $('title').textContent=editing?'Edit product':'Add product';
   if(editing)for(const k of ['title','price','was','vis','video'])f.elements[k].value=editing[k]||'';
   if(editing?.free){f.elements.free.value='1';f.elements.price.value=''}
-  pick.covers=(editing?.covers||[]).map((src,old)=>({src,old}));pick.files=(editing?.files||[]).map((f,old)=>({...f,old}));drawPick('covers');drawPick('files');setDesc(editing?.desc||'');sale();vis()}
+  pick.covers=(editing?.covers||[]).map((src,old)=>({src,old}));pick.files=(editing?.files||[]).map((f,old)=>({...f,old}));drawPick('covers');drawPick('files');for(const k of ['p_before','p_after'])shot(k,kept1(k));setDesc(editing?.desc||'');sale();vis()}
  else if(view==='sales'){saved=s;salesView(id)}else drawList();
  $('products').hidden=view==='home'||view==='sales'||form;$('sales').hidden=view!=='sales';$('product').hidden=!form;$('home').hidden=view!=='home';$('back').hidden=!form;$('brand').hidden=form;
  document.querySelectorAll('nav a').forEach(a=>a.hash==='#'+(/^(home|sales)$/.test(view)?view:'products')?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
@@ -360,10 +364,10 @@ const cash=(c,cur='usd')=>new Intl.NumberFormat('en-US',{style:'currency',curren
 const box=(v,t)=>{const x=el('div');x.append(el('b','',v),el('span','',t));return x},days=()=>document.querySelector('#range :checked').value;
 const tally=(ul,rows,none)=>$(ul).replaceChildren(...(rows.length?rows.map(([t,n])=>{const l=el('li');l.append(el('span','',t),el('span','',n.toLocaleString()));return l}):[el('li','mute',none)]));
 let view3='orders';
-function salesView(v){view3=['visitors','emails'].includes(v)?v:'orders';for(const k of ['orders','visitors','emails'])$('v-'+k).hidden=k!==view3;$('range').hidden=view3==='emails';
+function salesView(v){view3=['visitors','emails','reviews'].includes(v)?v:'orders';for(const k of ['orders','visitors','emails','reviews'])$('v-'+k).hidden=k!==view3;$('range').hidden=view3==='emails'||view3==='reviews';
  document.querySelectorAll('.views a').forEach(a=>a.hash==='#sales'+(view3==='orders'?'':'/'+view3)?a.setAttribute('aria-current','true'):a.removeAttribute('aria-current'));
  const s=saved;for(const k of ['bundle_pct','bundle_min'])if(s[k])document.querySelector(`[name=${k}][value="${s[k]}"]`).checked=true;
- return{orders:drawSales,visitors:drawVisits,emails:drawEmails}[view3]()}
+ return{orders:drawSales,visitors:drawVisits,emails:drawEmails,reviews:drawReviews}[view3]()}
 async function drawVisits(){const now=++ask;$('sums').replaceChildren();let d;try{d=await (await fetch('/admin/api/stats?days='+days())).json()}catch{return say('Stats could not load. Try again.')}if(now!==ask)return;
  $('sums').append(box(d.visitors.toLocaleString(),d.visitors===1?'visitor':'visitors'),box(d.pages.toLocaleString(),'pages opened'),box(d.checkouts.toLocaleString(),'went to checkout'));
  tally('opened',d.products,'Nobody has opened a product in this time yet.');tally('from',d.from,'No visitors in this time yet.')}
@@ -374,6 +378,20 @@ async function drawEmails(){const now=++ask;$('sums').replaceChildren();let d;tr
  $('people').replaceChildren(...d.slice(0,300).map(x=>{const r=el('div','order'),who=el('div','who'),acts=el('div','acts'),b=el('button','round');who.append(el('strong','',x.email),el('span','',x.title),el('span','',new Date(x.at).toLocaleDateString([],{month:'short',day:'numeric',year:'numeric'})+(x.news?', wants news':'')+(x.waiting?', waiting to send':x.failed?', could not be sent':'')));
   b.type='button';b.title='Delete this person';b.setAttribute('aria-label','Delete '+x.email);b.append(icon('trash'));let sure;b.onclick=async()=>{if(!sure){b.classList.add('sure');b.textContent='Delete?';sure=setTimeout(()=>{sure=0;b.classList.remove('sure');b.replaceChildren(icon('trash'))},3500);return}clearTimeout(sure);b.disabled=true;await fetch('/admin/api/emails/'+x.token,{method:'DELETE'});drawEmails()};
   acts.append(b);r.append(who,acts);return r}))}
+async function drawReviews(){const now=++ask;$('sums').replaceChildren();let d;try{const r=await fetch('/admin/api/reviews');if(!r.ok)throw 0;d=await r.json()}catch{return say('Reviews could not load. Try again.')}if(now!==ask)return;
+ const all=d.reviews,on=all.filter(x=>x.state==='on'),fresh=all.filter(x=>x.state==='new').length;
+ $('sums').append(box(String(fresh),'to check'),box(String(on.length),'on your store'),box(on.length?(on.reduce((n,x)=>n+x.stars,0)/on.length).toFixed(1):'–','average'));
+ document.querySelector(`[name=review_days][value="${d.days}"]`).checked=true;$('revset').hidden=!d.canEmail;
+ $('revhint').textContent=all.length?'Nothing shows on your store until you approve it.':'No reviews yet. They show up here first, and nothing goes on your store until you approve it.';
+ $('revs').replaceChildren(...all.slice(0,300).map(x=>{const r=el('div','order rev'),who=el('div','who'),top=el('strong'),st=el('span','stars','★'.repeat(x.stars)),acts=el('div','acts');st.style.cssText='display:inline;color:#fff;font-size:16px';st.setAttribute('aria-label',x.stars+' of 5');if(x.stars<5)st.append(el('i','','★'.repeat(5-x.stars)));top.append(st,x.name);
+  who.append(top);if(x.text)who.append(el('p','',x.text));who.append(el('span','',x.title),el('span','',new Date(x.at).toLocaleDateString([],{month:'short',day:'numeric',year:'numeric'})+', '+{new:'waiting for you',on:'on your store',off:'hidden'}[x.state]));
+  const set=(state,done)=>async()=>{try{const q=await fetch('/admin/api/reviews/'+x.id,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({state})});if(!q.ok)throw 0;say(done);drawReviews()}catch{say('That did not save. Try again.')}};
+  const btn=(i,label,fn)=>{const b=el('button','round');b.type='button';b.title=label;b.setAttribute('aria-label',label);b.append(icon(i));b.onclick=()=>fn(b);acts.append(b);return b};
+  if(x.state!=='on'){const b=btn('check','Show it on my store',set('on','It is on your store now.'));b.classList.add('go');b.replaceChildren('Approve')}
+  if(x.state!=='off')btn('x','Hide it',set('off','Hidden.'));
+  btn('trash','Delete it',async b=>{if(!b.sure){b.classList.add('sure');b.textContent='Delete?';b.sure=setTimeout(()=>{b.sure=0;b.classList.remove('sure');b.replaceChildren(icon('trash'))},3500);return}clearTimeout(b.sure);b.disabled=true;await fetch('/admin/api/reviews/'+x.id,{method:'DELETE'});drawReviews()});
+  r.append(who,acts);return r}))}
+$('revset').addEventListener('change',async e=>{const d=new FormData();d.append('review_days',e.target.value);try{const r=await fetch('/admin/api/settings',{method:'PUT',body:d});if(!r.ok)throw 0;say('Saved.')}catch{say('That did not save. Try again.')}});
 $('bundle').addEventListener('change',async e=>{const d=new FormData();d.append(e.target.name,e.target.value);try{const r=await fetch('/admin/api/settings',{method:'PUT',body:d});if(!r.ok)throw 0;saved[e.target.name]=e.target.value;say('Saved.')}catch{say('That did not save. Try again.')}});
 async function drawSales(){const now=++ask;
  $('sums').replaceChildren();$('best').hidden=true;$('orders').replaceChildren(el('p','mute','Loading from Stripe...'));
@@ -416,6 +434,7 @@ $('product').onsubmit=e=>{e.preventDefault();const f=e.target.elements;
  if(f.free.value!=='1'&&!(+f.price.value>=.5))return point(f.price,'Set a price of at least $0.50.');
  if(!sale())return point(f.was,'The original price has to be higher than what buyers pay.');
  if(!f.video.checkValidity())return point(f.video,'The video link has to start with https://');
+ if(!!$('p-p_before').children.length!==!!$('p-p_after').children.length)return point($('c-slider'),'The slider needs both a before and an after.');
  if(!pick.files.length)return point($('c-files'),'Add at least one product file.');
  send(e.target,editing?'PUT':'POST','/admin/api/products'+(editing?'/'+editing.id:''),()=>{location.hash='products';setTimeout(()=>say('Saved.'),500)},addPicks)};
 $('home').onsubmit=e=>{e.preventDefault();const f=e.target.elements;
