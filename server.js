@@ -120,7 +120,7 @@ app.get('/success', async (req, res) => {
 <style>body{margin:0;background:#000;color:#f4f4f5;font:15px/1.5 Geist,system-ui,sans-serif;display:grid;place-items:center;min-height:100vh}
 main{width:min(440px,100% - 32px);text-align:center;padding:40px 0}i{display:inline-grid;place-items:center;width:64px;height:64px;border-radius:50%;background:#fff;color:#000}
 h2{font-size:15px;font-weight:500;margin:32px 0 12px}a{display:flex;justify-content:space-between;gap:12px;align-items:center;text-align:left;overflow-wrap:anywhere;color:inherit;text-decoration:none;border:1px solid #ffffff24;border-radius:14px;padding:16px 18px;margin-top:10px}
-a:hover{background:#fff;color:#000}svg{flex:none}p{color:#94949c;margin-top:32px}</style>
+a:hover{background:#fff;color:#000}svg{flex:none}p{color:#94949c;margin-top:32px}main>*{animation:in 1.3s cubic-bezier(.16,.84,.3,1) backwards}main>:nth-child(2){animation-delay:.25s}main>:nth-child(n+3){animation-delay:.45s}@keyframes in{from{opacity:0;translate:0 24px}}@media(prefers-reduced-motion:reduce){@keyframes in{from{opacity:0}}}</style>
 <main><i>${icon('M5 12l5 5 9-10')}</i>${links}<p>Bookmark this page to download again.</p></main><script>localStorage.removeItem('cart')</script>`);
 });
 app.get('/download/:session/:product/:i', async (req, res) => {
