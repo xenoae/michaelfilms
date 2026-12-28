@@ -39,6 +39,9 @@ h1{font-weight:600;letter-spacing:-.05em;line-height:1}
 #grid:has(.muted)::before,#grid:has(.muted)::after{display:none}
 #grid .muted{width:100%}
 .card{flex:none;scroll-snap-align:center;perspective:1200px}
+.card{animation:float 7s ease-in-out infinite alternate}.card:nth-child(2n){animation-delay:-3.5s;animation-duration:8.5s}.card:nth-child(3n){animation-delay:-5s}
+#grid:hover .card{animation-play-state:paused}
+@keyframes float{from{transform:translateY(-7px)}to{transform:translateY(7px)}}
 .pose{display:flex;flex-direction:column;align-items:center;opacity:0;translate:0 36px;transition:opacity 1.3s ease,translate 1.5s var(--slow)}
 .in .pose{opacity:1;translate:0 0}
 .card img{display:block;width:auto;height:auto;max-height:58vh;max-width:82vw;border-radius:12px;box-shadow:0 30px 70px #000c;transition:translate .8s var(--slow),box-shadow .8s,filter .8s}
@@ -139,7 +142,7 @@ main{transition:opacity .4s}.quick .rv{transition-duration:.6s,.75s,.4s,.4s}.qui
 @keyframes drift{from{transform:translate(-7%,-5%) scale(1.1)}to{transform:translate(7%,6%) scale(1.3) rotate(8deg)}}
 @keyframes grain{0%{transform:translate(0,0)}14%{transform:translate(-60px,40px)}28%{transform:translate(50px,-70px)}42%{transform:translate(-90px,-30px)}56%{transform:translate(80px,60px)}70%{transform:translate(-30px,90px)}84%{transform:translate(40px,-20px)}}
 /* people who turn off motion in their system still get the fades, without movement */
-@media(prefers-reduced-motion:reduce){#glow,body::before,.solo::before,.solo::after{animation:none}.rv,.pose{translate:none!important}#cart{transition:none}#name span,#name.window span{animation:fade 2s backwards}#down{animation:none}#stills{overflow-x:auto}#stills div{animation:none}}
+@media(prefers-reduced-motion:reduce){#glow,body::before,.card,.solo::before,.solo::after{animation:none}.rv,.pose{translate:none!important}#cart{transition:none}#name span,#name.window span{animation:fade 2s backwards}#down{animation:none}#stills{overflow-x:auto}#stills div{animation:none}}
 </style></head><body>
 <div id="glow"><i></i><i></i></div>
 <header><a href="/" id="brand">Michaelfilms</a><button class="round" id="open" aria-label="Cart" title="Cart"><span id="count"></span></button></header>
@@ -246,19 +249,30 @@ function reel(){
  cards().forEach(c=>c.classList.toggle('mid',c===best));
  $('grid').parentElement.style.setProperty('--roll',-g.scrollLeft*.6);
  glow(homeGlow(best?.querySelector('img')?.getAttribute('src')))}
-function center(n,smooth){const g=$('grid'),c=cards()[n];if(!c)return;
+function center(n,smooth,ms=1100){const g=$('grid'),c=cards()[n];if(!c)return;
  const to=c.offsetLeft-g.offsetLeft-(g.clientWidth-c.offsetWidth)/2,from=g.scrollLeft;cancelAnimationFrame(raf);
  if(!smooth||calm){g.scrollTo({left:to,behavior:'instant'});return}
  g.style.scrollSnapType='none';let t0;
- const tick=t=>{t0??=t;const k=Math.min(1,(t-t0)/1100),e=k<.5?4*k**3:1-(2-2*k)**3/2;g.scrollLeft=from+(to-from)*e;
+ const tick=t=>{t0??=t;const k=Math.min(1,(t-t0)/ms),e=k<.5?4*k**3:1-(2-2*k)**3/2;g.scrollLeft=from+(to-from)*e;
   if(k<1)raf=requestAnimationFrame(tick);else g.style.scrollSnapType=''};
  raf=requestAnimationFrame(tick)}
-const grab=()=>{touched=true;cancelAnimationFrame(raf);$('grid').style.scrollSnapType=''};
+const grab=()=>{touched=true;rest();cancelAnimationFrame(raf);$('grid').style.scrollSnapType=''};
 const settle=()=>{if(!touched)center(want);reel()};
-const step=n=>{touched=true;center(Math.max(0,Math.min(cards().length-1,focus+n)),true)};
+const step=n=>{touched=true;rest();center(Math.max(0,Math.min(cards().length-1,focus+n)),true)};
 $('grid').onscroll=()=>requestAnimationFrame(reel);
 $('grid').onpointerdown=$('grid').onwheel=grab;
 $('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);
+/* left alone, the posters move on by themselves, back and forth. Any touch, scroll, hover or open cart holds them */
+let nextAt=0,way=1,hover=false;
+function rest(ms=5000){nextAt=performance.now()+ms}
+$('grid').onpointerenter=e=>hover=e.pointerType==='mouse';$('grid').onpointerleave=()=>{hover=false;rest(2500)};
+$('grid').addEventListener('touchmove',()=>rest(),{passive:true});
+setInterval(()=>{const g=$('grid').getBoundingClientRect(),n=cards().length,mid=g.top+g.height/2;
+ if(calm||n<2||document.hidden||hover||$('home').hidden||document.body.classList.contains('open')||$('grid').querySelector(':focus-visible')||mid<0||mid>innerHeight){rest(3000);return}
+ if(performance.now()<nextAt)return;
+ if(focus+way<0||focus+way>=n)way=-way;
+ touched=true;center(focus+way,true,1900);rest(5600)},400);
+
 onresize=()=>{center(focus);reel();fit()};
 
 function card(p,n){
