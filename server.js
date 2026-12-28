@@ -17,15 +17,17 @@ const view = ({ files, ...p }) => ({ ...p, files: files.map(f => {
   return { ext: path.extname(f.name).slice(1).toUpperCase() || 'FILE', size };
 }) });
 
+const MEDIA = ['covers', 'before', 'after', 'hero', 'stills', 'photo'];
 const IMG = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp' };
+const VID = { 'video/mp4': '.mp4', 'video/webm': '.webm' };
 const upload = multer({
   storage: multer.diskStorage({
-    destination: (req, f, cb) => cb(null, data(['covers', 'before', 'after'].includes(f.fieldname) ? 'uploads' : 'files')),
-    filename: (req, f, cb) => cb(null, crypto.randomUUID() + (['covers', 'before', 'after'].includes(f.fieldname) ? IMG[f.mimetype] : ''))
+    destination: (req, f, cb) => cb(null, data(MEDIA.includes(f.fieldname) ? 'uploads' : 'files')),
+    filename: (req, f, cb) => cb(null, crypto.randomUUID() + (MEDIA.includes(f.fieldname) ? IMG[f.mimetype] || VID[f.mimetype] : ''))
   }),
-  fileFilter: (req, f, cb) => cb(null, !['covers', 'before', 'after'].includes(f.fieldname) || f.mimetype in IMG),
+  fileFilter: (req, f, cb) => cb(null, !MEDIA.includes(f.fieldname) || f.mimetype in IMG || (f.fieldname === 'hero' && f.mimetype in VID)),
   limits: { fileSize: 5 * 1024 ** 3 }
-}).fields([{ name: 'files', maxCount: 20 }, { name: 'covers', maxCount: 9 }, { name: 'before', maxCount: 1 }, { name: 'after', maxCount: 1 }]);
+}).fields([{ name: 'files', maxCount: 20 }, { name: 'covers', maxCount: 9 }, { name: 'before', maxCount: 1 }, { name: 'after', maxCount: 1 }, { name: 'hero', maxCount: 1 }, { name: 'photo', maxCount: 1 }, { name: 'stills', maxCount: 20 }]);
 
 const app = express();
 const hash = s => crypto.createHash('sha256').update(s).digest();
@@ -64,15 +66,27 @@ app.put('/admin/api/products/:id', upload, (req, res) => {
 });
 
 const SET = data('settings.json');
-let settings = { brand: 'Michaelfilms', headline: '', sub: '', heading: '', before: '', after: '' };
+let settings = { brand: 'Michaelfilms', headline: '', sub: '', heading: '', before: '', after: '', hero: '', stills: [], photo: '/about.jpg',
+  about: `I'm Michael, and I live in Pennsylvania.
+
+I edited on TikTok for four years before photography. In December 2025 I picked up a Canon R50 with the kit lens, and spent that winter and spring photographing places like New York City.
+
+Then summer came, and I was lucky enough to go to Alaska and Hawaii. I came home from both trips with nothing but photos, and realized I wanted to film too. Showing motion, telling stories. Editing has always been my thing.`,
+  instagram: 'https://www.instagram.com/michaelfilmsx/', tiktok: 'https://www.tiktok.com/@prim.vfx', youtube: 'https://www.youtube.com/@michaelfilmss',
+  spotify: 'https://open.spotify.com/user/e0p1bfmoz85zy7pvzzcfoj1da', gear: 'https://www.amazon.com/shop/prim.vfx' };
 if (fs.existsSync(SET)) settings = { ...settings, ...JSON.parse(fs.readFileSync(SET)) };
 app.get('/api/settings', (req, res) => res.json(settings));
 app.put('/admin/api/settings', upload, (req, res) => {
-  for (const k of ['brand', 'headline', 'sub', 'heading']) if (typeof req.body[k] === 'string') settings[k] = req.body[k];
-  for (const k of ['before', 'after']) {
+  for (const k of ['brand', 'headline', 'sub', 'heading', 'about', 'instagram', 'tiktok', 'youtube', 'spotify', 'gear']) if (typeof req.body[k] === 'string') settings[k] = req.body[k];
+  for (const k of ['before', 'after', 'hero', 'photo']) {
     if (req.files?.[k]) settings[k] = '/uploads/' + req.files[k][0].filename;
     else if (req.body['remove_' + k]) settings[k] = '';
   }
+  if (typeof req.body.keep_stills === 'string') {
+    const keep = req.body.keep_stills.split('|');
+    settings.stills = settings.stills.filter(x => keep.includes(x));
+  }
+  settings.stills = [...settings.stills, ...(req.files?.stills || []).map(f => '/uploads/' + f.filename)].slice(0, 20);
   fs.writeFileSync(SET, JSON.stringify(settings, null, 2));
   res.json(settings);
 });
@@ -129,6 +143,7 @@ app.get('/download/:session/:product/:i', async (req, res) => {
 });
 
 app.use('/uploads', express.static(data('uploads')));
+app.get('/about.jpg', (req, res) => res.sendFile(dir('about.jpg')));
 app.get(['/', '/index.html'], (req, res) => res.sendFile(dir('index.html')));
 app.use((err, req, res, next) => { console.error(err); res.status(500).json({ error: 'Something went wrong. Try again.' }); });
 app.listen(PORT, () => console.log('http://localhost:' + PORT));

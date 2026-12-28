@@ -47,7 +47,7 @@ h1{font-weight:600;letter-spacing:-.05em;line-height:1}
 .tag{margin-top:18px;padding:4px 18px;border-radius:99px;background:#fff;color:#000;font-weight:600}
 .nav{display:flex;justify-content:center;gap:14px;margin-top:20px}
 
-.wipe{position:relative;--x:50%;max-width:960px;margin:80px auto 0;border-radius:18px;overflow:hidden}
+.wipe{position:relative;--x:50%;max-width:960px;margin:14vh auto 0;border-radius:18px;overflow:hidden}
 .wipe:focus-within{outline:2px solid #fff;outline-offset:3px}
 .wipe img{display:block;width:100%;height:auto}
 .wipe #before{position:absolute;inset:0;height:100%;object-fit:contain;clip-path:inset(0 calc(100% - var(--x)) 0 0)}
@@ -91,28 +91,57 @@ h1{font-weight:600;letter-spacing:-.05em;line-height:1}
 
 @media(max-width:760px){.product{grid-template-columns:1fr;gap:28px}.info{position:static}.card img{max-height:54vh}.card .noimg{height:54vh}}
 
+/* opening */
+#hero{position:relative;height:100vh;height:100svh;margin:-80px calc(50% - 50vw) 0;display:grid;place-items:center;overflow:hidden}
+#hero .media{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;mask-image:linear-gradient(#000 60%,#0000)}
+#hero .shade{position:absolute;inset:0;background:linear-gradient(#000c 70%,#0000)}#hero .media~.shade{background:radial-gradient(#0005,#0000 70%)}
+#name{position:relative;margin:0;padding:.12em .06em;white-space:nowrap;font-size:14vw;line-height:1;letter-spacing:-.055em;will-change:transform}
+#name span{display:block;padding:.1em .06em;margin:-.1em -.06em;color:#fff;animation:title 2.6s var(--slow) backwards}
+#name.window span{color:#0000;background:linear-gradient(#ffffff26,#ffffff26),var(--art) 50% 0/100% 230%;filter:brightness(1.45) saturate(1.25);-webkit-background-clip:text;background-clip:text;animation:title 2.6s var(--slow) backwards,pan 24s ease-in-out infinite alternate}
+@keyframes pan{from{background-position:0 0,50% 0}to{background-position:0 0,50% 100%}}
+#down{position:absolute;bottom:34px;left:50%;margin-left:-24px;border-color:#0000;background:none;animation:fade 1.5s 2s backwards,nudge 2.8s ease-in-out infinite}
+@keyframes nudge{50%{translate:0 9px}}
+#brand{transition:opacity .6s}.top #brand{opacity:0;pointer-events:none}
+
+/* stills drift past, whole and uncropped */
+#stills{margin:14vh calc(50% - 50vw) 0;overflow:hidden}
+#stills div{display:flex;width:max-content;animation:drift-by var(--t,60s) linear infinite}
+#stills:hover div{animation-play-state:paused}
+#stills img{display:block;height:min(46vh,70vw);width:auto;margin-right:18px;border-radius:10px}
+@keyframes drift-by{to{transform:translateX(-50%)}}
+#home .stage{margin-top:16vh}
+
+/* about */
+#about{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:7vw;align-items:center;margin-top:22vh}
+#about img{display:block;width:100%;height:auto;border-radius:16px;box-shadow:0 40px 100px #000d}
+#bio p{margin:0 0 1.3em;color:#c9c9cf;font-size:17px;line-height:1.7}#bio p:first-child{color:#fff;font-size:clamp(24px,2.6vw,34px);line-height:1.2;letter-spacing:-.03em;font-weight:500}
+#links{display:flex;gap:12px;flex-wrap:wrap;margin-top:30px}
+
+@media(max-width:760px){#about{grid-template-columns:1fr;gap:36px;margin-top:16vh}}
+
 /* motion */
 .rv{opacity:0;translate:0 26px;transition:opacity 1.2s ease,translate 1.4s var(--slow),background .4s,color .4s}.rv.in{opacity:1;translate:0 0}
 main{transition:opacity .6s}.out main,.out #glow{opacity:0;pointer-events:none}
-#intro{position:fixed;inset:0;z-index:30;display:grid;place-items:center;background:#000;transition:opacity 1.1s}
-#intro span{font-size:clamp(28px,5vw,56px);font-weight:600;letter-spacing:-.04em;opacity:0}#intro.play span{animation:title 1.9s var(--slow) forwards}#intro.done{opacity:0;pointer-events:none}
 #fly{position:fixed;z-index:11;border-radius:16px;pointer-events:none;transform-origin:0 0}
 @keyframes fade{from{opacity:0}}
-@keyframes title{from{opacity:0;filter:blur(14px);scale:1.06}to{opacity:1;filter:blur(0);scale:1}}
+@keyframes title{from{opacity:0;filter:blur(14px);scale:1.06}}
 @keyframes drift{from{transform:translate(-7%,-5%) scale(1.1)}to{transform:translate(7%,6%) scale(1.3) rotate(8deg)}}
 @keyframes grain{0%{transform:translate(0,0)}14%{transform:translate(-60px,40px)}28%{transform:translate(50px,-70px)}42%{transform:translate(-90px,-30px)}56%{transform:translate(80px,60px)}70%{transform:translate(-30px,90px)}84%{transform:translate(40px,-20px)}}
 /* people who turn off motion in their system still get the fades, without movement */
-@media(prefers-reduced-motion:reduce){#glow,body::before,.solo::before,.solo::after{animation:none}.rv,.pose{translate:none!important}#cart{transition:none}}
+@media(prefers-reduced-motion:reduce){#glow,body::before,.solo::before,.solo::after{animation:none}.rv,.pose{translate:none!important}#cart{transition:none}#name span,#name.window span{animation:fade 2s backwards}#down{animation:none}#stills{overflow-x:auto}#stills div{animation:none}}
 </style></head><body>
-<div id="intro" hidden><span></span></div>
 <div id="glow"><i></i><i></i></div>
 <header><a href="/" id="brand">Michaelfilms</a><button class="round" id="open" aria-label="Cart" title="Cart"><span id="count"></span></button></header>
 <main>
-<div id="home" hidden><h1 id="headline" class="rv"></h1><p id="sub" class="rv"></p><h2 id="heading" class="rv"></h2>
+<div id="home" hidden>
+<section id="hero"><div class="shade"></div><h1 id="name" aria-label="Michaelfilms"><span></span></h1><button class="round" id="down" aria-label="Scroll down" title="Scroll down"></button></section>
+<div id="stills" class="rv" hidden><div></div></div>
+<div class="wipe rv" id="wipe" hidden><img id="after" alt="After"><img id="before" alt="Before"><i id="handle"></i><input type="range" aria-label="Compare before and after" oninput="wipe.style.setProperty('--x',this.value+'%')"></div>
+<h1 id="headline" class="rv"></h1><p id="sub" class="rv"></p><h2 id="heading" class="rv"></h2>
 <div class="stage"><div id="grid"></div></div>
-<div class="nav rv" id="arrows"><button class="round" id="prev" aria-label="Previous" title="Previous"></button><button class="round" id="next" aria-label="Next" title="Next"></button></div>
-<div class="wipe rv" id="wipe" hidden><img id="after" alt="After"><img id="before" alt="Before"><i id="handle"></i><input type="range" aria-label="Compare before and after" oninput="wipe.style.setProperty('--x',this.value+'%')"></div></div>
+<div class="nav rv" id="arrows"><button class="round" id="prev" aria-label="Previous" title="Previous"></button><button class="round" id="next" aria-label="Next" title="Next"></button></div></div>
 <div id="page"></div>
+<section id="about" hidden><img id="photo" class="rv" alt="Michael standing on a foggy green hill" loading="lazy"><div><div id="bio"></div><div id="links" class="rv"></div></div></section>
 </main>
 <div id="veil"></div>
 <aside id="cart" aria-label="Cart">
@@ -125,10 +154,10 @@ main{transition:opacity .6s}.out main,.out #glow{opacity:0;pointer-events:none}
 const $=id=>document.getElementById(id);
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x)e.textContent=x;return e};
 const get=u=>fetch(u).then(r=>r.ok?r.json():null);
-const P={bag:'M5 8h14l-1 12H6zM9 8V6a3 3 0 0 1 6 0v2',add:'M5 8h14l-1 12H6zM9 8V6a3 3 0 0 1 6 0v2M12 11v6M9 14h6',check:'M5 12l5 5 9-10',x:'M6 6l12 12M18 6L6 18',trash:'M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13',bolt:'M13 2L5 14h6l-1 8 8-12h-6z',play:'M8 5l11 7-11 7z',down:'M12 4v11M7 11l5 5 5-5M5 20h14',lock:'M6 11h12v9H6zM9 11V8a3 3 0 0 1 6 0v3',left:'M15 5l-7 7 7 7',right:'M9 5l7 7-7 7',back:'M19 12H5M11 6l-6 6 6 6',split:'M9 7l-5 5 5 5M15 7l5 5-5 5'};
+const P={bag:'M5 8h14l-1 12H6zM9 8V6a3 3 0 0 1 6 0v2',add:'M5 8h14l-1 12H6zM9 8V6a3 3 0 0 1 6 0v2M12 11v6M9 14h6',check:'M5 12l5 5 9-10',x:'M6 6l12 12M18 6L6 18',trash:'M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13',bolt:'M13 2L5 14h6l-1 8 8-12h-6z',play:'M8 5l11 7-11 7z',down:'M12 4v11M7 11l5 5 5-5M5 20h14',lock:'M6 11h12v9H6zM9 11V8a3 3 0 0 1 6 0v3',left:'M15 5l-7 7 7 7',right:'M9 5l7 7-7 7',back:'M19 12H5M11 6l-6 6 6 6',dn:'M6 9l6 6 6-6',cam:'M4 8h3l2-3h6l2 3h3v11H4zM12 10a3.2 3.2 0 1 0 0 6.4a3.2 3.2 0 0 0 0-6.4',note:'M10 18V5c1 3 3 4.500 6 4.500M10 18a3 3 0 1 1-3-3a3 3 0 0 1 3 3',video:'M3 6h18v12H3zM10 9.500l5 2.500-5 2.500z',waves:'M4 10v4M8 7v10M12 4v16M16 8v8M20 10v4',lens:'M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18M12 8a4 4 0 1 0 0 8a4 4 0 0 0 0-8',split:'M9 7l-5 5 5 5M15 7l5 5-5 5'};
 const icon=n=>{const t=document.createElement('template');t.innerHTML=`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${P[n]}"/></svg>`;return t.content.firstChild};
 const iconBtn=(cls,n,label)=>{const b=el('button',cls);b.setAttribute('aria-label',label);b.title=label;b.append(icon(n));return b};
-for(const [id,n] of [['open','bag'],['bag','bag'],['close','x'],['prev','left'],['next','right'],['handle','split']])$(id).append(icon(n));
+for(const [id,n] of [['open','bag'],['bag','bag'],['close','x'],['prev','left'],['next','right'],['handle','split'],['down','dn']])$(id).append(icon(n));
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const money=n=>'$'+Number(n).toFixed(2);
@@ -158,10 +187,28 @@ function glow(src=''){if(src===glowing)return;glowing=src;
 
 /* things fade in one after another as they come on screen */
 const seen=new IntersectionObserver(list=>{let n=0;for(const e of list)if(e.isIntersecting){
- const t=e.target;seen.unobserve(t);t.style.transitionDelay=n++*130+'ms';t.classList.add('in');setTimeout(()=>t.style.transitionDelay='',2200)}},{rootMargin:'0px 0px -6% 0px'});
+ const t=e.target;seen.unobserve(t);if(t.id==='grid'){cards().forEach((c,n)=>setTimeout(()=>c.classList.add('in'),Math.abs(n-focus)*220));continue}
+ if(t.id==='wipe')sweep();
+ t.style.transitionDelay=n++*130+'ms';t.classList.add('in');setTimeout(()=>t.style.transitionDelay='',2200)}},{rootMargin:'0px 0px -6% 0px'});
 function reveal(){
  document.querySelectorAll('.rv').forEach(e=>seen.observe(e));
- cards().forEach((c,n)=>setTimeout(()=>c.classList.add('in'),Math.abs(n-focus)*220))}
+ seen.unobserve($('grid'));seen.observe($('grid'))}
+
+/* the divider moves once by itself so people know they can drag it */
+let sweeping=0;
+function sweep(){if(calm)return;let t0;cancelAnimationFrame(sweeping);
+ const tick=t=>{t0??=t;const k=Math.min(1,(t-t0)/3600);$('wipe').style.setProperty('--x',50+34*Math.sin(k*Math.PI*2)*(1-k*.35)+'%');if(k<1)sweeping=requestAnimationFrame(tick)};
+ setTimeout(()=>sweeping=requestAnimationFrame(tick),900)}
+$('wipe').onpointerdown=()=>cancelAnimationFrame(sweeping);
+
+/* opening: the name grows and dissolves as you scroll into the page */
+function onHero(){const h=$('home').hidden?1:Math.min(1,scrollY/innerHeight);
+ document.body.classList.toggle('top',h<.55);if(h>=1)return;
+ $('name').style.opacity=Math.max(0,1-h*1.5);if(!calm)$('name').style.transform=`translateY(${h*22}vh) scale(${1+h*.35})`}
+addEventListener('scroll',()=>requestAnimationFrame(onHero),{passive:true});
+function fit(){const n=$('name');n.style.fontSize='100px';const w=n.offsetWidth;n.style.fontSize=w?Math.min(innerWidth*.93/w*100,innerHeight*.42)+'px':''}
+$('down').onclick=()=>document.querySelector('#stills:not([hidden]),#wipe:not([hidden]),.stage').scrollIntoView({behavior:calm?'instant':'smooth',block:'center'});
+
 
 /* reel: the centred poster faces you, the others turn away */
 const cards=()=>[...$('grid').querySelectorAll('.card')];
@@ -187,7 +234,7 @@ const step=n=>{touched=true;center(Math.max(0,Math.min(cards().length-1,focus+n)
 $('grid').onscroll=()=>requestAnimationFrame(reel);
 $('grid').onpointerdown=$('grid').onwheel=grab;
 $('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);
-onresize=()=>{center(focus);reel()};
+onresize=()=>{center(focus);reel();fit()};
 
 function card(p,n){
  const a=el('a','card'),pose=el('span','pose');a.href='/?p='+p.id;a.title=p.title;a.setAttribute('aria-label',`${p.title}, ${money(p.price)}`);
@@ -236,7 +283,7 @@ async function render(first){
  if(!first){document.body.classList.add('out');await wait(620)}
  const p=await load;if(now!==turn)return;
  $('home').hidden=!!id;$('page').replaceChildren();scrollTo({top:0,behavior:'instant'});
- document.querySelectorAll('.rv.in').forEach(e=>{seen.unobserve(e);e.classList.remove('in')});
+ document.querySelectorAll('.rv').forEach(e=>{seen.unobserve(e);e.classList.remove('in')});
  let main;
  if(id){last=id;$('page').append(p?product(p):el('p','muted','That product is not available.'));glow(p?.covers[0]);main=$('page').querySelector('.cover')}
  else{
@@ -244,30 +291,36 @@ async function render(first){
   $('grid').replaceChildren(...(all.length?all.map(card):[el('p','muted','New presets are on the way.')]));
   $('arrows').hidden=all.length<2;$('grid').parentElement.classList.toggle('solo',all.length<2);settle();main=cards()[want]?.querySelector('img')}
  if(main)await Promise.race([main.decode().catch(()=>{}),wait(2500)]);
- await opened;if(now!==turn)return;
- if(!id)settle();
+ if(now!==turn)return;
+ if(!id){fit();settle();if(last)document.querySelector('.stage').scrollIntoView({block:'center',behavior:'instant'})}
+ onHero();
  document.body.classList.remove('out');reveal()}
 function go(url){history.pushState(null,'',url);render()}
 onpageshow=e=>{if(e.persisted){drawCart();render(true)}};
 onpopstate=()=>render();
-$('brand').onclick=e=>{e.preventDefault();go('/')};
+$('brand').onclick=e=>{e.preventDefault();if(!$('home').hidden){scrollTo({top:0,behavior:calm?'instant':'smooth'});return}last='';go('/')};
 $('open').onclick=()=>toggle(true);$('close').onclick=$('veil').onclick=()=>toggle(false);
 $('pay').onclick=()=>checkout(cart.map(c=>c.id),$('pay'));
 onkeydown=e=>{if(e.key==='Escape')toggle(false);
  if(!$('home').hidden&&e.target.tagName!=='INPUT'&&(e.key==='ArrowLeft'||e.key==='ArrowRight'))step(e.key==='ArrowLeft'?-1:1)};
-let open_;const opened=new Promise(r=>open_=r);
-/* title card, once per visit, home page only */
-async function intro(name){
- let skip=!!location.search;try{skip||=!!sessionStorage.intro;sessionStorage.intro=1}catch{}
- if(!skip){const i=$('intro');i.firstChild.textContent=name;i.hidden=false;i.classList.add('play');
-  await Promise.race([wait(2300),new Promise(r=>i.onclick=r)]);i.classList.add('done');setTimeout(()=>i.remove(),1200);await wait(350)}
- open_()}
 (async()=>{
  const [s,list]=await Promise.all([get('/api/settings'),get('/api/products')]);all=list;
  for(const k of ['headline','sub','heading'])$(k).textContent=s[k];
  $('brand').textContent=document.title=s.brand;
  if(s.before&&s.after){$('before').src=s.before;$('after').src=s.after;$('wipe').hidden=false}
  cart=cart.filter(c=>all.some(p=>p.id===c.id)).map(c=>{const p=all.find(p=>p.id===c.id);return{id:p.id,title:p.title,price:p.price,cover:p.covers[0]}});
- keep();intro(s.brand);render(true);
+ keep();
+ $('name').setAttribute('aria-label',s.brand);$('name').firstChild.textContent=s.brand;
+ const art=all[Math.floor((all.length-1)/2)]?.covers[0];
+ if(s.hero){const v=/\.(mp4|webm)$/.test(s.hero),m=el(v?'video':'img','media');if(v)Object.assign(m,{muted:true,loop:true,autoplay:!calm,playsInline:true});else m.alt='';m.src=s.hero;$('hero').prepend(m)}
+ else if(art){$('name').style.setProperty('--art',`url("${art}")`);$('name').classList.add('window')}
+ if(s.stills.length){const row=$('stills').firstChild;let set=[];while(set.length<8)set=set.concat(s.stills);
+  for(const src of [...set,...set]){const i=el('img');i.src=src;i.alt='';row.append(i)}$('stills').style.setProperty('--t',set.length*9+'s');$('stills').hidden=false}
+ for(const t of s.about.replace(/\r/g,'').split(/\n{2,}/).filter(Boolean))$('bio').append(el('p','rv',t));
+ if(s.photo)$('photo').src=s.photo;else $('photo').hidden=true;
+ for(const [k,n,label] of [['instagram','cam','Instagram'],['tiktok','note','TikTok'],['youtube','video','YouTube'],['spotify','waves','Spotify'],['gear','lens','My gear']])if(/^https?:\/\//.test(s[k])){const a=el('a','round');a.href=s[k];a.target='_blank';a.rel='noopener';a.title=label;a.setAttribute('aria-label',label);a.append(icon(n));$('links').append(a)}
+ $('about').hidden=!s.about&&!s.photo;
+ await Promise.race([document.fonts.load('600 100px Geist'),wait(1500)]);
+ render(true);
  if(location.search==='?cart=1')toggle(true)})();
 </script></body></html>
