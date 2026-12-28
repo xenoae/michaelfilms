@@ -40,14 +40,24 @@ button{border:0;border-radius:9px;background:var(--text);color:#000;font-weight:
 form>button{width:100%;margin-top:20px}
 .del{background:none;color:var(--mute);border:1px solid var(--line);padding:5px 12px;margin-top:8px}
 #msg{color:#ff8a80}
+#coverView{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin:12px 0;align-items:start}
+#coverView figure{margin:0;border:1px solid var(--line);border-radius:10px;padding:8px;background:#000}
+#coverView figure:first-child{grid-column:1/-1}
+#coverView img{display:block;width:100%;height:auto;max-height:520px;object-fit:contain}
+#fileView{margin:12px 0 0}
+.item{display:flex;gap:12px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:10px;margin-top:8px;background:#000}
+.item b{font-size:11px;background:#1c1c20;border-radius:6px;padding:8px;min-width:46px;text-align:center}
+.item span{flex:1;min-width:0;overflow-wrap:anywhere;font-weight:400}
+.acts{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px;font-weight:400}
+.mini{background:none;color:var(--mute);border:1px solid var(--line);padding:4px 10px;font-size:13px}
 </style></head><body>
 </head><body>
 <header><b>Michaelfilms admin</b><a href="/">View store</a></header><main>
 <form id="form">
 <h1>Add new digital product</h1>
-<div class="box"><label>Product files<span class="drop"><span data-for="files">Drop files or click to upload, max 5 GB</span><input type="file" name="files" id="files" required multiple></span></label></div>
+<div class="box"><label>Product files<span class="drop"><span data-for="files">Drop files or click to upload, max 5 GB</span><input type="file" name="files" id="files" multiple></span></label><div id="fileView"></div></div>
 <div class="box"><label>Title<input name="title" id="title" required></label><label>Price (USD)<input name="price" id="price" type="number" min="0.5" step="0.01" required></label><label>Original price, to show a sale (optional)<input name="was" type="number" min="0" step="0.01"></label></div>
-<div class="box"><label>Cover<span class="drop"><span data-for="covers">Up to 9 images, at least 1000 px wide</span><input type="file" name="covers" id="covers" accept="image/*" multiple></span></label><label>Preview video link<input name="video" id="video" type="url"></label></div>
+<div class="box"><label>Cover<span class="drop"><span data-for="covers">Up to 9 images, at least 1000 px wide</span><input type="file" name="covers" id="covers" accept="image/*" multiple></span></label><div id="coverView"></div><label>Preview video link<input name="video" id="video" type="url"></label></div>
 <div class="box"><label>Description<textarea name="desc" id="desc" rows="6"></textarea></label></div>
 <div class="box vis"><label><input type="radio" name="vis" value="Visible" checked>Visible to everyone</label><label><input type="radio" name="vis" value="Invisible">Invisible to all but you</label><label><input type="radio" name="vis" value="Unlisted">Unlisted, direct link only</label></div>
 <button>Add product</button><p id="msg" role="alert"></p>
@@ -56,17 +66,43 @@ form>button{width:100%;margin-top:20px}
 </main>
 <script>
 const $=id=>document.getElementById(id);
-const hints={};
-for(const id of ['files','covers']){const s=document.querySelector(`[data-for=${id}]`);hints[id]=s.textContent;$(id).onchange=e=>s.textContent=[...e.target.files].map(f=>f.name).join(', ')||hints[id]}
+const picked={files:[],covers:[]};
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x)e.textContent=x;return e};
+const size=n=>n<1e6?Math.ceil(n/1e3)+' KB':n<1e9?(n/1e6).toFixed(1)+' MB':(n/1e9).toFixed(2)+' GB';
+const btn=(text,fn)=>{const b=el('button','mini',text);b.type='button';b.onclick=fn;return b};
+const drop=(k,i)=>btn('Remove',()=>{picked[k].splice(i,1);draw()});
+let urls=[];
+function draw(){
+ urls.forEach(URL.revokeObjectURL);urls=[];
+ $('fileView').replaceChildren(...picked.files.map((f,i)=>{const r=el('div','item');
+  r.append(el('b','',(f.name.includes('.')?f.name.split('.').pop():'file').toUpperCase().slice(0,6)),el('span','',`${f.name} (${size(f.size)})`),drop('files',i));return r}));
+ $('coverView').replaceChildren(...picked.covers.map((f,i)=>{const fig=el('figure'),img=el('img'),acts=el('div','acts');
+  img.src=URL.createObjectURL(f);urls.push(img.src);img.alt=f.name;
+  img.onload=()=>acts.prepend(el('small','',`${img.naturalWidth} × ${img.naturalHeight}`));
+  if(i)acts.append(btn('Make main',()=>{picked.covers.unshift(...picked.covers.splice(i,1));draw()}));else acts.append(el('small','','Main cover'));
+  acts.append(drop('covers',i));fig.append(img,acts);return fig}));
+}
+for(const k of ['files','covers']){const input=$(k),zone=input.parentElement;
+ const add=list=>{let f=[...list];if(k==='covers')f=f.filter(x=>/^image\/(jpeg|png|webp)$/.test(x.type));picked[k]=picked[k].concat(f).slice(0,k==='covers'?9:20);input.value='';draw()};
+ input.onchange=()=>add(input.files);
+ zone.ondragover=e=>e.preventDefault();zone.ondrop=e=>{e.preventDefault();add(e.dataTransfer.files)}}
 async function load(){
  const list=await (await fetch('/admin/api/products')).json();
  $('mine').replaceChildren(...list.map(p=>{const d=document.createElement('div'),a=document.createElement('a'),b=document.createElement('button');
   d.className='row';a.href='/?p='+p.id;a.textContent=`${p.title}, $${p.price}, ${p.vis}`;b.className='del';b.textContent='Delete';
   b.onclick=async()=>{if(b.textContent==='Delete'){b.textContent='Confirm delete';return}await fetch('/admin/api/products/'+p.id,{method:'DELETE'});load()};
   d.append(a,b);return d}))}
-$('form').onsubmit=async e=>{e.preventDefault();const btn=e.target.querySelector('button');btn.disabled=true;$('msg').textContent='Uploading...';
- try{const r=await fetch('/admin/api/products',{method:'POST',body:new FormData(e.target)});if(!r.ok)throw Error((await r.json()).error);
-  e.target.reset();for(const id in hints)document.querySelector(`[data-for=${id}]`).textContent=hints[id];$('msg').textContent='';load()}
- catch(err){$('msg').textContent=err.message}btn.disabled=false};
+$('form').onsubmit=e=>{e.preventDefault();
+ const form=e.target,go=form.querySelector(':scope>button'),msg=$('msg');
+ if(!picked.files.length){msg.textContent='Add at least one product file.';return}
+ const data=new FormData(form);data.delete('files');data.delete('covers');
+ for(const k in picked)picked[k].forEach(f=>data.append(k,f));
+ go.disabled=true;
+ const x=new XMLHttpRequest();x.open('POST','/admin/api/products');
+ x.upload.onprogress=p=>msg.textContent=`Uploading ${Math.round(p.loaded/p.total*100)}%`;
+ x.onloadend=()=>{go.disabled=false;
+  if(x.status!==200){let m='Upload failed. Try again.';try{m=JSON.parse(x.responseText).error||m}catch{}msg.textContent=m;return}
+  form.reset();picked.files=[];picked.covers=[];draw();msg.textContent='Product added.';load()};
+ x.send(data)};
 load();
 </script></body></html>
