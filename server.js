@@ -29,6 +29,12 @@ const upload = multer({
   limits: { fileSize: 5 * 1024 ** 3 }
 }).fields([{ name: 'files', maxCount: 20 }, { name: 'covers', maxCount: 9 }, { name: 'before', maxCount: 1 }, { name: 'after', maxCount: 1 }, { name: 'hero', maxCount: 1 }, { name: 'photo', maxCount: 1 }, { name: 'stills', maxCount: 20 }, { name: 'glow_image', maxCount: 1 }, { name: 'name_image', maxCount: 1 }]);
 
+// the admin sends the order as "old:2,new:0,..." so existing and new uploads can be mixed, moved and removed
+const arrange = (order, old, fresh) => typeof order !== 'string' ? (fresh.length ? fresh : old)
+  : [...new Set(order.split(','))].map(x => { const [k, i] = x.split(':'); return (k === 'new' ? fresh : k === 'old' ? old : [])[i]; }).filter(Boolean);
+const coversOf = req => (req.files?.covers || []).map(f => '/uploads/' + f.filename);
+const filesOf = req => (req.files?.files || []).map(f => ({ stored: f.filename, name: Buffer.from(f.originalname, 'latin1').toString() }));
+
 const app = express();
 const hash = s => crypto.createHash('sha256').update(s).digest();
 app.use('/admin', (req, res, next) => {
@@ -40,16 +46,18 @@ app.use('/admin', (req, res, next) => {
   next();
 });
 app.get('/admin', (req, res) => res.sendFile(dir('admin.html')));
-app.get('/admin/api/products', (req, res) => res.json(products.filter(p => !p.deleted).map(view)));
+app.get('/admin/api/products', (req, res) => res.json(products.filter(p => !p.deleted).map(p => {
+  const v = view(p); return { ...v, files: v.files.map((f, i) => ({ ...f, name: p.files[i].name })) };
+})));
 app.post('/admin/api/products', upload, (req, res) => {
   const { title, price, was, desc = '', video = '', vis } = req.body;
-  const files = req.files?.files || [];
+  const files = arrange(req.body.file_order, [], filesOf(req));
   if (!title || !(Number(price) >= 0.5) || !files.length) return res.status(400).json({ error: 'Title, a file and a price of at least $0.50 are required.' });
   products.push({
     id: crypto.randomUUID(), title, price: Number(price).toFixed(2), was: Number(was) > Number(price) ? Number(was).toFixed(2) : '', desc, video,
     vis: ['Visible', 'Invisible', 'Unlisted'].includes(vis) ? vis : 'Invisible',
-    covers: (req.files.covers || []).map(f => '/uploads/' + f.filename),
-    files: files.map(f => ({ stored: f.filename, name: Buffer.from(f.originalname, 'latin1').toString() }))
+    covers: arrange(req.body.cover_order, [], coversOf(req)).slice(0, 9),
+    files
   });
   save(); res.json({ ok: true });
 });
@@ -58,11 +66,10 @@ app.put('/admin/api/products/:id', upload, (req, res) => {
   if (!p) return res.status(404).json({ error: 'Product not found.' });
   const before = inUse();
   if (!title || !(Number(price) >= 0.5)) return res.status(400).json({ error: 'Title and a price of at least $0.50 are required.' });
-  Object.assign(p, { title, price: Number(price).toFixed(2), was: Number(was) > Number(price) ? Number(was).toFixed(2) : '', desc, video });
+  const files = arrange(req.body.file_order, p.files, filesOf(req));
+  if (!files.length) return res.status(400).json({ error: 'Keep or add at least one product file.' });
+  Object.assign(p, { files, covers: arrange(req.body.cover_order, p.covers, coversOf(req)).slice(0, 9), title, price: Number(price).toFixed(2), was: Number(was) > Number(price) ? Number(was).toFixed(2) : '', desc, video });
   if (['Visible', 'Invisible', 'Unlisted'].includes(vis)) p.vis = vis;
-  // new uploads replace the old ones; nothing uploaded keeps them
-  if (req.files?.covers) p.covers = req.files.covers.map(f => '/uploads/' + f.filename);
-  if (req.files?.files) p.files = req.files.files.map(f => ({ stored: f.filename, name: Buffer.from(f.originalname, 'latin1').toString() }));
   save(); tidy(before); res.json({ ok: true });
 });
 

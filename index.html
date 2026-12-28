@@ -61,12 +61,10 @@ h1{font-weight:600;letter-spacing:-.05em;line-height:1}
 
 /* product page */
 .back{margin:8px 0 20px}
-.product{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,5fr);gap:6vw;align-items:start}
+.product{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,5fr);column-gap:6vw;align-items:start;grid-template:auto 1fr/minmax(0,6fr) minmax(0,5fr);grid-template-areas:'main info' 'more info'}
+.main{grid-area:main}.info{grid-area:info}.more{grid-area:more}.more .frame{margin-top:24px}
 .frame{position:relative;border-radius:16px;overflow:hidden;box-shadow:0 40px 100px #000d}
 .cover{display:block;width:100%;height:auto}
-.strip{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
-.strip button{border-radius:8px;overflow:hidden;opacity:.45;transition:opacity .5s}.strip button[aria-pressed=true],.strip button:hover{opacity:1}
-.strip img{display:block;height:72px;width:auto}
 .info{position:sticky;top:96px}
 .info h1{font-size:clamp(28px,3.4vw,44px);line-height:1.08;margin:0 0 16px}
 .price{display:flex;align-items:center;gap:12px;font-size:30px;font-weight:500;margin-bottom:24px}
@@ -93,7 +91,7 @@ h1{font-weight:600;letter-spacing:-.05em;line-height:1}
 
 #toast{position:fixed;z-index:12;left:50%;bottom:24px;translate:-50% 0;background:#fff;color:#000;border-radius:99px;padding:10px 20px;font-weight:500}#toast:empty{display:none}#toast:not(:empty){animation:fade .5s}
 
-@media(max-width:760px){.product{grid-template-columns:1fr;gap:28px}.info{position:static}.card img{max-height:54vh}.card .noimg{height:54vh}}
+@media(max-width:760px){.product{grid-template:none/minmax(0,1fr);grid-template-areas:'main' 'info' 'more';row-gap:28px}.more .frame:first-child{margin-top:0}.info{position:static}.card img{max-height:54vh}.card .noimg{height:54vh}}
 
 /* opening */
 #hero{position:relative;height:100vh;height:100svh;margin:-80px calc(50% - 50vw) 0;display:grid;place-items:center;overflow:hidden}
@@ -274,10 +272,9 @@ async function fly(img){if(!img||calm)return;
 function product(p){
  const wrap=el('div'),back=iconBtn('round back','back','Back to store'),a=el('div','product'),left=el('div'),info=el('div','info');
  back.onclick=()=>go('/');
- if(p.covers.length){const box=el('div','frame'),main=el('img','cover');main.src=p.covers[0];main.alt=p.title;box.append(main);left.append(box);
-  if(p.covers.length>1){const s=el('div','strip');p.covers.forEach((src,n)=>{const b=el('button'),i=el('img');i.src=src;i.alt='';b.setAttribute('aria-label','Image '+(n+1));b.setAttribute('aria-pressed',!n);b.append(i);
-    b.onclick=async()=>{s.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));
-     await main.animate({opacity:[1,0]},{duration:300,fill:'forwards'}).finished;main.src=src;await main.decode().catch(()=>{});main.animate({opacity:[0,1]},{duration:600,fill:'forwards'})};s.append(b)});left.append(s)}}
+ const shot=(src,n)=>{const box=el('div','frame rv'),i=el('img','cover');if(n)i.loading='lazy';i.src=src;i.alt=n?`${p.title}, image ${n+1}`:p.title;box.append(i);return box};
+ left.className='main';if(p.covers.length)left.append(shot(p.covers[0],0));
+ const more=el('div','more');more.append(...p.covers.slice(1).map((src,n)=>shot(src,n+1)));
  const price=el('div','price');price.append(money(p.price));
  if(p.was)price.append(el('s','',money(p.was)),el('small','',`−${Math.round((1-p.price/p.was)*100)}%`));
  const actions=el('div','actions'),buy=el('button','pay'),has=cart.some(c=>c.id===p.id),add=iconBtn('round',has?'check':'add','Add to cart');
@@ -291,8 +288,8 @@ function product(p){
  const d=el('div','desc');p.desc.replace(/\r/g,'').replace(/\n{3,}/g,'\n\n').split('\n\n').forEach(x=>{const q=el('p','rv');x.split(/\*\*(.+?)\*\*/s).forEach((t,i)=>q.append(i%2?el('b','',t):t));d.append(q)});
  const files=el('div','files');for(const f of p.files){const t=el('span');t.append(icon('down'),`${f.ext} ${f.size<1e6?Math.ceil(f.size/1e3)+' KB':Math.round(f.size/1e6)+' MB'}`);files.append(t)}
  info.append(el('h1','',p.title),price,actions,d,files);
- for(const e of [back,...left.children,info.firstChild,price,actions,files])e.classList.add('rv');
- a.append(left,info);wrap.append(back,a);return wrap}
+ for(const e of [back,info.firstChild,price,actions,files])e.classList.add('rv');
+ a.append(left,info,more);wrap.append(back,a);return wrap}
 
 /* fade to black, swap the page, fade back in */
 async function render(first){

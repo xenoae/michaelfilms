@@ -25,6 +25,10 @@ input[type=file]{display:block;width:100%;margin-top:6px;border:1px dashed #3a3a
 .thumbs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}.thumbs img{max-width:100%;max-height:220px;border-radius:8px}
 .swatches{display:flex;gap:10px;margin-top:8px}.swatches input{width:64px;height:44px;padding:0;border:1px solid var(--line);border-radius:8px;background:none;cursor:pointer}#try{height:140px;border-radius:10px;background-color:#000;margin-bottom:14px}
 .thumbs video{max-width:100%;max-height:220px;border-radius:8px}.thumbs figure{position:relative;margin:0}.thumbs figure img{height:120px}.thumbs figure button{position:absolute;top:6px;right:6px;padding:0;width:26px;height:26px;border-radius:50%}
+.tiles figure{border:1px solid var(--line);border-radius:10px;padding:8px;background:#000;cursor:grab}.tiles figure img{height:150px;border-radius:5px;display:block}
+.moves{display:flex;gap:6px;align-items:center;margin-top:8px}.moves span{flex:1;font-size:12px;color:var(--mute)}
+.moves button,.tiles figure .moves button{position:static;width:30px;height:30px;padding:0;border-radius:8px;background:#1b1b1f;color:#f2f2f3}.moves button:hover:not(:disabled){background:#fff!important;color:#000!important}.moves button:disabled{opacity:.25;cursor:default}
+.file{display:flex;gap:12px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:8px;background:#000;cursor:grab}.file>span{flex:1;min-width:0;overflow-wrap:anywhere}.file .moves{margin:0}.over{outline:2px solid #fff}
 .row{display:flex;gap:14px;align-items:center;padding:12px;border-bottom:1px solid var(--line)}.row:last-child{border:0}
 .row img{width:88px;height:auto;border-radius:6px}.row .grow{flex:1;min-width:0;overflow-wrap:anywhere}
 #msg{min-height:20px}
@@ -37,8 +41,8 @@ input[type=file]{display:block;width:100%;margin-top:6px;border:1px dashed #3a3a
 <form id="product" hidden><div class="top"><h1 id="title">Add product</h1><a href="#products">Back</a></div>
 <div class="cols"><div>
 <div class="box"><label>Title<input name="title" required></label><label>Description <small>wrap words in **stars** to bold them</small><textarea name="desc" rows="10"></textarea></label></div>
-<div class="box"><label>Cover images <small>up to 9, first one is the main cover</small><input type="file" name="covers" accept="image/jpeg,image/png,image/webp" multiple></label><div class="thumbs" id="p-covers"></div>
-<label>Product files <small id="filehint"></small><input type="file" name="files" multiple></label><div class="mute" id="p-files"></div></div>
+<div class="box"><label>Covers <small>up to 9. The first shows everywhere, the rest only on the product page, under it in this order</small><input type="file" id="add-covers" accept="image/jpeg,image/png,image/webp" multiple></label><div class="thumbs tiles" id="p-covers"></div></div>
+<div class="box"><label>Product files <small>up to 20, any type, buyers get all of them</small><input type="file" id="add-files" multiple></label><div id="p-files"></div></div>
 </div><div>
 <div class="box"><label>Price (USD)<input name="price" type="number" min="0.5" step="0.01" required></label><label>Original price <small>shows a sale</small><input name="was" type="number" min="0" step="0.01"></label></div>
 <div class="box"><label>Visibility<select name="vis"><option>Visible</option><option>Unlisted</option><option>Invisible</option></select></label><label>Preview video link<input name="video" type="url"></label></div>
@@ -68,9 +72,32 @@ const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x)e.t
 const say=t=>$('msg').textContent=t;
 let list=[],editing=null;
 const pics=(box,srcs)=>$(box).replaceChildren(...srcs.filter(Boolean).map(src=>{const v=src.vid||/\.(mp4|webm)$/.test(src),i=el(v?'video':'img');i.src=src.url||src;if(v)i.muted=i.autoplay=i.loop=true;else i.alt='';return i}));
-for(const [name,box] of [['covers','p-covers'],['before','p-before'],['after','p-after'],['hero','p-hero'],['photo','p-photo'],['glow_image','p-glow_image'],['name_image','p-name_image']])
+for(const [name,box] of [['before','p-before'],['after','p-after'],['hero','p-hero'],['photo','p-photo'],['glow_image','p-glow_image'],['name_image','p-name_image']])
  document.querySelector(`[name=${name}]`).onchange=e=>pics(box,[...e.target.files].map(f=>({url:URL.createObjectURL(f),vid:f.type.startsWith('video/')})));
-document.querySelector('[name=files]').onchange=e=>$('p-files').textContent=[...e.target.files].map(f=>f.name).join(', ');
+// covers and files: each entry is an uploaded one ("old") or one picked just now ("new")
+const pick={covers:[],files:[]},most={covers:9,files:20};
+const size=n=>n<1e6?Math.ceil(n/1e3)+' KB':n<1e9?(n/1e6).toFixed(1)+' MB':(n/1e9).toFixed(2)+' GB';
+let held=null;
+function drawPick(k){const a=pick[k];
+ $('p-'+k).replaceChildren(...a.map((x,i)=>{
+  const box=el(k==='covers'?'figure':'div',k==='covers'?'':'file'),bar=el('div','moves');
+  const btn=(t,label,off,fn)=>{const b=el('button','',t);b.type='button';b.title=label;b.setAttribute('aria-label',label);b.disabled=off;b.onclick=()=>{fn();drawPick(k)};bar.append(b)};
+  if(k==='covers'){const m=el('img');m.src=x.src;m.alt='';m.draggable=false;box.append(m);bar.append(el('span','',i?String(i+1):'Main'))}
+  else box.append(el('span','',x.name+' ('+size(x.size)+')'));
+  btn('↑','Move earlier',!i,()=>a.splice(i-1,0,a.splice(i,1)[0]));btn('↓','Move later',i===a.length-1,()=>a.splice(i+1,0,a.splice(i,1)[0]));btn('×','Remove',false,()=>a.splice(i,1));
+  box.append(bar);box.draggable=true;
+  box.ondragstart=()=>held={k,i};box.ondragend=()=>held=null;
+  box.ondragover=e=>{if(held?.k===k){e.preventDefault();box.classList.add('over')}};box.ondragleave=()=>box.classList.remove('over');
+  box.ondrop=e=>{if(held?.k!==k)return;e.preventDefault();a.splice(i,0,a.splice(held.i,1)[0]);held=null;drawPick(k)};
+  return box}))}
+for(const k of ['covers','files'])$('add-'+k).onchange=e=>{
+ for(const f of [...e.target.files]){
+  if(k==='covers'&&!/^image\/(jpeg|png|webp)$/.test(f.type)){say(f.name+' is not a JPG, PNG or WebP.');continue}
+  if(pick[k].length>=most[k]){say(`${most[k]} ${k} is the most.`);break}
+  pick[k].push({file:f,name:f.name,size:f.size,src:k==='covers'?URL.createObjectURL(f):''})}
+ e.target.value='';drawPick(k)};
+function addPicks(d){for(const [k,one] of [['covers','cover'],['files','file']]){let n=0;
+ d.append(one+'_order',pick[k].map(x=>x.file?(d.append(k,x.file),'new:'+n++):'old:'+x.old).join(','))}}
 
 // only show the fields that match the choices, and preview the colors
 function looks(){const f=$('home').elements;
@@ -100,9 +127,8 @@ async function route(){
  list=await (await fetch('/admin/api/products')).json();
  if(view==='new'||view==='edit'){const f=$('product');f.reset();editing=list.find(p=>p.id===id)||null;
   $('title').textContent=editing?'Edit product':'Add product';
-  $('filehint').textContent=editing?'choosing new files or covers replaces the old ones':'';
   if(editing)for(const k of ['title','desc','price','was','vis','video'])f.elements[k].value=editing[k]||'';
-  pics('p-covers',editing?editing.covers:[]);$('p-files').textContent=editing?`${editing.files.length} file(s) uploaded`:'';return}
+  pick.covers=(editing?.covers||[]).map((src,old)=>({src,old}));pick.files=(editing?.files||[]).map((f,old)=>({...f,old}));drawPick('covers');drawPick('files');return}
  $('list').replaceChildren(...list.map(p=>{
   const r=el('div','row'),info=el('div','grow'),edit=el('a','','Edit'),del=el('button','ghost','Delete');
   if(p.covers[0]){const i=el('img');i.src=p.covers[0];i.alt='';r.append(i)}
@@ -120,8 +146,8 @@ function send(form,method,url,done,extra){
   let m='Save failed. Try again.';try{m=JSON.parse(x.responseText).error||m}catch{}say(m)};
  x.send(data)}
 $('product').onsubmit=e=>{e.preventDefault();
- if(!editing&&!e.target.elements.files.files.length)return say('Add at least one product file.');
- send(e.target,editing?'PUT':'POST','/admin/api/products'+(editing?'/'+editing.id:''),()=>location.hash='products')};
+ if(!pick.files.length)return say('Add at least one product file.');
+ send(e.target,editing?'PUT':'POST','/admin/api/products'+(editing?'/'+editing.id:''),()=>location.hash='products',addPicks)};
 $('home').onsubmit=e=>{e.preventDefault();const f=e.target.elements;
  for(const [m,i] of [['glow_mode','glow_image'],['name_mode','name_image']])if(f[m].value==='image'&&!f[i].files.length&&!$('p-'+i).children.length)return say('Choose an image for the '+(m==='glow_mode'?'background':'letters')+' first.');
  send(e.target,'PUT','/admin/api/settings',async()=>{await route();say('Saved.')},d=>{d.append('keep_stills',kept.join('|'));fresh.forEach(x=>d.append('stills',x.blob,'still.jpg'))})};
