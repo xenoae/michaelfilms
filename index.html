@@ -35,8 +35,10 @@ h1{font-weight:600;letter-spacing:-.05em;line-height:1}
 #stills,#wipe,#wipe_text,#headline,.stage{scroll-margin:100px}
 .line{display:flex;justify-content:center;align-items:flex-start;gap:var(--gap);margin-bottom:56px}.line:last-child{margin-bottom:0}
 .card{flex:none;min-width:0;display:flex;flex-direction:column;align-items:center}
-.card img{display:block;width:100%;height:auto;border-radius:12px;box-shadow:0 24px 60px #000b;transition:translate .8s var(--slow),box-shadow .8s,filter .8s}
-@media(hover:hover){.card:hover img{translate:0 -10px;filter:brightness(1.07);box-shadow:0 40px 80px #000e,0 0 60px #ffffff26}}
+.card img{display:block;width:100%;height:auto;border-radius:12px;box-shadow:0 24px 40px -14px #000b;transition:translate .8s var(--slow),box-shadow .8s,filter .8s}
+@media(hover:hover){.card:hover img{translate:0 -10px;filter:brightness(1.07);box-shadow:0 40px 50px -20px #000e,0 0 60px #ffffff26}}
+/* text sits above every cover's shadow, so hovering never darkens it */
+.title,.tag,#like :is(b,span){position:relative;z-index:1}
 .card .noimg{width:100%;aspect-ratio:3/4;display:grid;place-items:center;border:1px solid var(--line);border-radius:12px;padding:20px}
 .title{width:100%;margin-top:18px;text-align:center;font-size:19px;font-weight:500;letter-spacing:-.02em;line-height:1.25;text-wrap:balance;overflow-wrap:anywhere}
 .tag{margin-top:10px;padding:4px 18px;border-radius:99px;background:#fff;color:#000;font-weight:600}
