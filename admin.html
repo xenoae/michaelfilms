@@ -42,6 +42,11 @@ h1{flex:1;min-width:0;margin:0;font-size:clamp(38px,6vw,64px);line-height:1;lett
 .acts{display:flex;gap:8px}.acts .sure{width:auto;padding:0 16px;border-radius:99px;background:#ff5a4f;color:#000;border-color:#0000;font-weight:600;font-size:15px}
 .none{display:grid;justify-items:center;gap:16px;padding:70px 20px;text-align:center}
 
+/* films */
+#filmhint{margin:-14px 0 20px}#reel{display:grid;gap:10px}#reel .pic{width:120px}
+#uses{display:grid;gap:8px}#uses label{display:flex;align-items:center;gap:14px;padding:9px 16px 9px 9px;border:1px solid var(--line);border-radius:16px;background:#0008;cursor:pointer;transition:border-color .3s,background .3s}#uses label:has(:checked){border-color:#fff;background:#ffffff12}#uses label:has(:focus-visible){outline:2px solid #fff;outline-offset:2px}#uses img{width:auto;height:52px;max-width:90px;object-fit:contain;border-radius:8px}#uses span{flex:1;min-width:0;overflow-wrap:anywhere;font-weight:500}#uses input{width:22px;height:22px;margin:0;accent-color:#fff}
+@media(max-width:700px){#reel .pic{width:84px}}
+
 /* sales */
 .views{display:flex;gap:6px;margin:0 0 18px}.views a{padding:10px 17px;border-radius:99px;border:1px solid var(--line);background:#0008;color:var(--mute);font-size:15px;font-weight:500}.views a[aria-current]{background:#fff;color:#000}
 .tally{margin:12px 0 0;padding:0;list-style:none}.tally li{display:flex;justify-content:space-between;gap:14px;padding:11px 0}.tally li+li{border-top:1px solid var(--line)}.tally li span:first-child{min-width:0;overflow-wrap:anywhere}.tally li span+span{flex:none;color:var(--mute)}#people,#revs{display:grid;gap:10px}.rev .who p{margin:6px 0;white-space:pre-line}.rev{align-items:flex-start}.rev .stars{letter-spacing:2px;margin-right:8px}.rev .stars i{font-style:normal;color:#ffffff38}.views{overflow-x:auto;scrollbar-width:none}.views::-webkit-scrollbar{display:none}.views a{flex:none}
@@ -106,7 +111,7 @@ dialog{width:min(380px,calc(100% - 32px));padding:28px;border:1px solid var(--li
 @media(max-width:700px){
  header{padding-bottom:12px}
  nav{position:fixed;z-index:6;left:50%;bottom:calc(14px + var(--b));translate:-50% 0;width:min(400px,calc(100% - 28px));padding:6px;box-shadow:0 20px 60px #000c}
- nav a{flex:1;flex-direction:column;gap:2px;padding:7px 4px 5px;font-size:12px;border-radius:22px}nav{border-radius:28px}
+ nav a{flex:1 1 auto;flex-direction:column;gap:2px;padding:7px 3px 5px;font-size:11.5px;white-space:nowrap;border-radius:22px}nav{border-radius:28px}
  .busy nav{display:none}
  .top{margin:8px 0 20px}.card{padding:18px;border-radius:22px}.duo{gap:12px}
  .row{gap:6px;padding:12px 12px 12px 2px}.row .main{gap:13px}.row .pic{width:62px}.row strong{font-size:17px}.grip{width:32px}.acts .view,.acts .edit{display:none}.acts .round{border-color:#0000;background:none;color:var(--mute)}.acts .sure{background:#ff5a4f;color:#000}
@@ -117,7 +122,7 @@ dialog{width:min(380px,calc(100% - 32px));padding:28px;border:1px solid var(--li
 </style></head><body>
 <div id="glow"></div>
 <header><a href="#products" class="round" id="back" aria-label="Back to products" title="Back" hidden></a><a href="#products" id="brand">Michaelfilms</a>
-<nav aria-label="Admin"><a href="#products"><b data-i="grid"></b>Products</a><a href="#sales"><b data-i="chart"></b>Sales</a><a href="#home"><b data-i="tune"></b>Home page</a><a href="/" target="_blank" rel="noopener"><b data-i="out"></b>Store</a></nav></header>
+<nav aria-label="Admin"><a href="#products"><b data-i="grid"></b>Products</a><a href="#sales"><b data-i="chart"></b>Sales</a><a href="#films"><b data-i="film"></b>Films</a><a href="#home"><b data-i="tune"></b>Home page</a><a href="/" target="_blank" rel="noopener"><b data-i="out"></b>Store</a></nav></header>
 <main>
 <section id="products" hidden><div class="top"><h1>Products</h1><a class="solid" href="#new"><b data-i="plus"></b>Add</a></div><p class="mute" id="listhint">Drag to change the order. The top one shows first on your store.</p><div id="list"></div></section>
 
@@ -131,6 +136,14 @@ dialog{width:min(380px,calc(100% - 32px));padding:28px;border:1px solid var(--li
 <div id="v-visitors" hidden><div class="card"><h2>Products opened</h2><ol class="tally" id="opened"></ol></div><div class="card" style="margin-top:12px"><h2>Where they came from</h2><ol class="tally" id="from"></ol></div><p class="mute" style="margin:16px 4px">Your own visits don't count while you're logged in here. Someone who comes back on another day counts again.</p></div>
 <div id="v-emails" hidden><p style="margin:0 0 18px"><a class="solid" id="csv" href="/admin/api/emails.csv" download>Download news list</a></p><p class="mute" id="mailhint"></p><div id="people"></div></div>
 <div id="v-reviews" hidden><p class="mute" id="revhint" style="margin:0 4px 18px"></p><div id="revs"></div><div class="card" id="revset" style="margin-top:26px"><h2>Ask buyers by email</h2><p class="mute">Each paid order gets one email with a link to review it. Refunded orders don't.</p><div class="seg" role="radiogroup" aria-label="When to ask"><label><input type="radio" name="review_days" value="0"><span>Off</span></label><label><input type="radio" name="review_days" value="7"><span>After 1 week</span></label><label><input type="radio" name="review_days" value="14"><span>After 2 weeks</span></label></div></div></div></section>
+
+<section id="films" hidden><div class="top"><h1>Films</h1><a class="solid" href="#film/new"><b data-i="plus"></b>Add</a></div><p class="mute" id="filmhint"></p><div id="reel"></div></section>
+
+<form id="film" hidden novalidate><div class="top"><h1 id="filmtitle">Add film</h1></div><div class="cols"><div>
+<div class="card"><h2>Video</h2><p class="mute">Paste the YouTube link. The title and picture fill in by themselves. Unlisted videos work too.</p><label class="field">YouTube link<input name="link" type="url" inputmode="url" autocapitalize="off" autocomplete="off" placeholder="https://youtu.be/"></label><p class="mute why" id="ytsay" role="status"></p><label class="field">Title<input name="title" maxlength="120" autocomplete="off"></label><div class="lab">Shape</div><div class="seg" role="radiogroup" aria-label="Shape"><label><input type="radio" name="shape" value="wide" checked><span>Wide</span></label><label><input type="radio" name="shape" value="tall"><span>Tall, like a Short</span></label></div></div>
+<div class="card"><h2>Presets used</h2><p class="mute">They show under the film with a buy button, and the film shows on their pages.</p><div id="uses"></div></div></div><div>
+<div class="card"><h2>Picture</h2><p class="mute">Shows before it plays. Leave it alone to use the YouTube one.</p><div class="single" data-one="f_poster"><label class="drop"><input type="file" name="f_poster" accept="image/jpeg,image/png,image/webp"><b data-i="up"></b><span>Use my own</span></label><div class="shot" id="p-f_poster"></div><input type="checkbox" name="remove_f_poster" hidden></div></div></div></div>
+<div class="save"><a class="quiet" href="#films">Cancel</a><button type="submit" class="solid"><b data-i="check"></b>Save</button></div></form>
 
 <form id="product" hidden novalidate><div class="top"><h1 id="title">Add product</h1></div>
 <div class="cols"><div>
@@ -178,17 +191,17 @@ dialog{width:min(380px,calc(100% - 32px));padding:28px;border:1px solid var(--li
 <script>
 const $=id=>document.getElementById(id);
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x)e.textContent=x;return e};
-const P={lock:'M6 11h12v9H6zM9 11V8a3 3 0 0 1 6 0v3',open:'M6 11h12v9H6zM9 11V8a3 3 0 0 1 5.800-1',chart:'M4 20h16M7 16v-5M12 16V5M17 16v-8',mail:'M3 6h18v12H3zM3 7l9 7 9-7',link:'M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1',grid:'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',tune:'M4 8h9M17 8h3M4 16h3M11 16h9M13 8a2 2 0 1 0 4 0a2 2 0 1 0-4 0M7 16a2 2 0 1 0 4 0a2 2 0 1 0-4 0',out:'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6',plus:'M12 5v14M5 12h14',up:'M12 16V4M7 9l5-5 5 5M4 16v4h16v-4',check:'M5 12l5 5 9-10',back:'M19 12H5M11 6l-6 6 6 6',edit:'M4 20l1-5L16 4l4 4L9 19zM14 6l4 4',trash:'M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13',eye:'M2 12s4-7 10-7s10 7 10 7s-4 7-10 7s-10-7-10-7M12 9a3 3 0 1 0 0 6a3 3 0 0 0 0-6',x:'M6 6l12 12M18 6L6 18'};
+const P={film:'M4 5h16v14H4zM8 5v14M16 5v14M4 9.7h4M4 14.3h4M16 9.7h4M16 14.3h4',lock:'M6 11h12v9H6zM9 11V8a3 3 0 0 1 6 0v3',open:'M6 11h12v9H6zM9 11V8a3 3 0 0 1 5.800-1',chart:'M4 20h16M7 16v-5M12 16V5M17 16v-8',mail:'M3 6h18v12H3zM3 7l9 7 9-7',link:'M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1',grid:'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',tune:'M4 8h9M17 8h3M4 16h3M11 16h9M13 8a2 2 0 1 0 4 0a2 2 0 1 0-4 0M7 16a2 2 0 1 0 4 0a2 2 0 1 0-4 0',out:'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6',plus:'M12 5v14M5 12h14',up:'M12 16V4M7 9l5-5 5 5M4 16v4h16v-4',check:'M5 12l5 5 9-10',back:'M19 12H5M11 6l-6 6 6 6',edit:'M4 20l1-5L16 4l4 4L9 19zM14 6l4 4',trash:'M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13',eye:'M2 12s4-7 10-7s10 7 10 7s-4 7-10 7s-10-7-10-7M12 9a3 3 0 1 0 0 6a3 3 0 0 0 0-6',x:'M6 6l12 12M18 6L6 18'};
 const icon=n=>{const t=document.createElement('template');t.innerHTML=`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${P[n]}"/></svg>`;return t.content.firstChild};
 document.querySelectorAll('[data-i]').forEach(b=>b.replaceWith(icon(b.dataset.i)));$('back').append(icon('back'));
 let hush;const say=(t,stay)=>{clearTimeout(hush);$('msg').textContent=t;if(t&&!stay)hush=setTimeout(()=>$('msg').textContent='',4000)};
-let list=[],editing=null,dirty=false,at='',saved={};
-const touch=()=>{dirty=true;$('homesave').hidden=$('home').hidden;document.body.classList.toggle('busy',!$('home').hidden||!$('product').hidden)};
-const settled=()=>{dirty=false;$('homesave').hidden=true;document.body.classList.toggle('busy',!$('product').hidden)};
-for(const f of ['product','home'])$(f).addEventListener('input',touch);
+let list=[],editing=null,reel=[],film=null,dirty=false,at='',saved={};
+const touch=()=>{dirty=true;$('homesave').hidden=$('home').hidden;document.body.classList.toggle('busy',!$('home').hidden||!$('product').hidden||!$('film').hidden)};
+const settled=()=>{dirty=false;$('homesave').hidden=true;document.body.classList.toggle('busy',!$('product').hidden||!$('film').hidden)};
+for(const f of ['product','home','film'])$(f).addEventListener('input',touch);
 
 // what is saved now for a one-image box. Names starting with p_ belong to the product being edited
-const kept1=k=>(k.startsWith('p_')?editing?.[k.slice(2)]:saved[k])||'';
+const kept1=k=>(k==='f_poster'?film?.poster:k.startsWith('p_')?editing?.[k.slice(2)]:saved[k])||'';
 // one-image boxes: preview, replace, and × to remove (or to undo a new pick)
 function shot(k,src,isVideo,fresh){const box=$('p-'+k);box.replaceChildren();if(!src)return;
  const m=el(isVideo??/\.(mp4|webm)$/.test(src)?'video':'img'),x=el('button','kill');m.src=src;if(m.tagName==='VIDEO')m.muted=m.autoplay=m.loop=m.playsInline=true;else m.alt='';
@@ -241,12 +254,12 @@ const setDesc=h=>{quill.setContents(quill.clipboard.convert({html:h.replace(/<p>
 const getDesc=()=>quill.getText().trim()||quill.root.querySelector('img,iframe')?quill.getSemanticHTML().replace(/&nbsp;|\u00a0/g,' '):'';
 quill.on('text-change',(d,o,by)=>by==='user'&&touch());
 // drag products into a new order: mouse anywhere on the row, finger on the dots, or arrow keys on the dots
-async function saveOrder(){const ids=[...$('list').querySelectorAll('.row')].map(r=>r.dataset.id);
- if(ids.join()===list.map(p=>p.id).join())return;
- try{const r=await fetch('/admin/api/order',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({ids})});if(!r.ok)throw 0;
-  list.sort((a,b)=>ids.indexOf(a.id)-ids.indexOf(b.id));say('Order saved.')}
+async function saveOrder(box='list',arr=list,url='/admin/api/order'){const ids=[...$(box).querySelectorAll('.row')].map(r=>r.dataset.id);
+ if(ids.join()===arr.map(p=>p.id).join())return;
+ try{const r=await fetch(url,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({ids})});if(!r.ok)throw 0;
+  arr.sort((a,b)=>ids.indexOf(a.id)-ids.indexOf(b.id));say('Order saved.')}
  catch{await route();say('The order could not be saved. Try again.')}}
-function movable(r,grip){
+function movable(r,grip,done=()=>saveOrder()){
  r.onpointerdown=e=>{const onGrip=grip.contains(e.target);
   if(e.button||(!onGrip&&(e.pointerType!=='mouse'||e.target.closest('.acts'))))return;
   let y0=e.clientY,live=false;const start=()=>{live=true;r.setPointerCapture(e.pointerId);r.classList.add('held')};
@@ -258,9 +271,9 @@ function movable(r,grip){
    r.style.transform=`translateY(${e.clientY-y0}px)`;
    if(e.clientY<90)scrollBy(0,-12);else if(e.clientY>innerHeight-110)scrollBy(0,12)};
   const end=()=>{r.onpointermove=r.onpointerup=r.onpointercancel=null;r.classList.remove('held');r.style.transform='';if(!live)return;
-   const stop=c=>{c.preventDefault();c.stopPropagation()};r.addEventListener('click',stop,{capture:true,once:true});setTimeout(()=>r.removeEventListener('click',stop,true),50);saveOrder()};
+   const stop=c=>{c.preventDefault();c.stopPropagation()};r.addEventListener('click',stop,{capture:true,once:true});setTimeout(()=>r.removeEventListener('click',stop,true),50);done()};
   r.onpointermove=move;r.onpointerup=r.onpointercancel=end};
- grip.onkeydown=e=>{const n=e.key==='ArrowUp'?r.previousElementSibling:e.key==='ArrowDown'?r.nextElementSibling:null;if(!n)return;e.preventDefault();e.key==='ArrowUp'?n.before(r):n.after(r);grip.focus();saveOrder()}}
+ grip.onkeydown=e=>{const n=e.key==='ArrowUp'?r.previousElementSibling:e.key==='ArrowDown'?r.nextElementSibling:null;if(!n)return;e.preventDefault();e.key==='ArrowUp'?n.before(r):n.after(r);grip.focus();done()}}
 
 // says what the two prices will look like before saving
 function sale(){const f=$('product').elements,gratis=f.free.value==='1';$('paid').hidden=gratis;$('freewhy').hidden=!gratis;if(gratis)return true;const n=+f.price.value,w=+f.was.value;
@@ -326,7 +339,7 @@ const getProducts=async()=>{list=await (await fetch('/admin/api/products')).json
  try{localStorage.setItem('owner',Date.now()+30*864e5)}catch{}};
 async function route(){
  const [view,id]=(location.hash.slice(1)||'products').split('/');say('');at=location.hash;
- const s=await getSettings(),form=view==='new'||view==='edit';await getProducts();
+ const s=await getSettings(),form=view==='new'||view==='edit',cut=view==='film';await getProducts();if(cut||view==='films')reel=await (await fetch('/admin/api/films')).json();
  if(view==='home'){const f=$('home');f.reset();saved=s;
   for(const k of ['brand','headline','sub','heading','wipe_text','contact_title','contact_text','policy','about','instagram','tiktok','youtube','spotify','gear','glow_mode','product_glow','name_mode','color1','color2','color3'])f.elements[k].value=s[k];
   document.querySelectorAll('#home [data-one]').forEach(d=>shot(d.dataset.one,s[d.dataset.one]));looks();
@@ -336,9 +349,15 @@ async function route(){
   if(editing)for(const k of ['title','price','was','vis','video'])f.elements[k].value=editing[k]||'';
   if(editing?.free){f.elements.free.value='1';f.elements.price.value=''}
   pick.covers=(editing?.covers||[]).map((src,old)=>({src,old}));pick.files=(editing?.files||[]).map((f,old)=>({...f,old}));drawPick('covers');drawPick('files');for(const k of ['p_before','p_after'])shot(k,kept1(k));setDesc(editing?.desc||'');sale();vis()}
- else if(view==='sales'){saved=s;salesView(id)}else drawList();
- $('products').hidden=view==='home'||view==='sales'||form;$('sales').hidden=view!=='sales';$('product').hidden=!form;$('home').hidden=view!=='home';$('back').hidden=!form;$('brand').hidden=form;
- document.querySelectorAll('nav a').forEach(a=>a.hash==='#'+(/^(home|sales)$/.test(view)?view:'products')?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
+ else if(view==='sales'){saved=s;salesView(id)}
+ else if(view==='films')drawFilms();
+ else if(cut){const f=$('film');f.reset();film=reel.find(x=>x.id===id)||null;$('filmtitle').textContent=film?'Edit film':'Add film';$('ytsay').textContent='';looked='';
+  if(film){f.elements.link.value=looked=film.tall?'https://www.youtube.com/shorts/'+film.yt:'https://youtu.be/'+film.yt;f.elements.title.value=film.title;f.elements.shape.value=film.tall?'tall':'wide'}
+  shot('f_poster',film?.poster);
+  $('uses').replaceChildren(...(list.length?list.map(p=>{const l=el('label'),c=el('input');c.type='checkbox';c.name='products';c.value=p.id;c.checked=!!film?.products.includes(p.id);if(p.covers[0]){const i=el('img');i.src=p.covers[0];i.alt='';l.append(i)}l.append(el('span','',p.title+(p.vis==='Visible'?'':' (not visible, so it won\'t show)')),c);return l}):[el('p','mute','Add a product first.')]))}
+ else drawList();
+ $('products').hidden=/^(home|sales|films|film)$/.test(view)||form;$('films').hidden=view!=='films';$('film').hidden=!cut;$('sales').hidden=view!=='sales';$('product').hidden=!form;$('home').hidden=view!=='home';$('back').hidden=$('brand').hidden=!form&&!cut;$('brand').hidden=form||cut;$('back').href=cut?'#films':'#products';
+ document.querySelectorAll('nav a').forEach(a=>a.hash==='#'+(cut?'films':/^(home|sales|films)$/.test(view)?view:'products')?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
  settled();scrollTo(0,0)}
 async function getSettings(){const s=await (await fetch('/api/settings')).json();$('brand').textContent=s.brand;
  $('glow').style.background=blend(s.color1,s.color2,s.color3);$('glow').classList.add('on');return s}
@@ -357,6 +376,21 @@ function drawList(){
   acts.append(del);r.append(grip,main,acts);movable(r,grip);return r}));
  $('listhint').hidden=list.length<2;
  if(!list.length){const n=el('div','card none'),a=el('a','solid','Add your first product');a.href='#new';n.append(el('p','mute','Nothing here yet.'),a);$('list').append(n)}}
+
+// films
+function drawFilms(){
+ $('filmhint').textContent=reel.length?'Drag to change the order. The top one shows first on your films page.':'Your films page turns on once you add one.';
+ $('reel').replaceChildren(...reel.map(f=>{const r=el('div','row'),grip=el('button','grip'),main=el('a','main'),pic=el('span','pic'),info=el('span'),acts=el('div','acts'),i=el('img'),n=f.products.filter(id=>list.some(p=>p.id===id)).length;r.dataset.id=f.id;
+  grip.type='button';grip.title='Drag to reorder';grip.setAttribute('aria-label','Move '+f.title+', use the up and down arrow keys');grip.innerHTML='<svg viewBox="0 0 14 20"><circle cx="4" cy="4" r="1.7"/><circle cx="10" cy="4" r="1.7"/><circle cx="4" cy="10" r="1.7"/><circle cx="10" cy="10" r="1.7"/><circle cx="4" cy="16" r="1.7"/><circle cx="10" cy="16" r="1.7"/></svg>';
+  main.href='#film/'+f.id;main.draggable=false;i.src=f.poster;i.alt='';i.draggable=false;pic.append(i);info.append(el('strong','',f.title),el('span','meta',n===1?'1 preset':n?n+' presets':'No presets picked'));main.append(pic,info);
+  const e=el('a','round edit');e.href=main.href;e.title='Edit';e.setAttribute('aria-label','Edit '+f.title);e.append(icon('edit'));
+  const del=el('button','round');del.type='button';del.title='Delete';del.setAttribute('aria-label','Delete '+f.title);del.append(icon('trash'));let sure;
+  del.onclick=async()=>{if(!sure){del.classList.add('sure');del.textContent='Delete?';sure=setTimeout(()=>{sure=0;del.classList.remove('sure');del.replaceChildren(icon('trash'))},3500);return}clearTimeout(sure);del.disabled=true;await fetch('/admin/api/films/'+f.id,{method:'DELETE'});await route();say('Deleted. The video is still on YouTube.')};
+  acts.append(e,del);r.append(grip,main,acts);movable(r,grip,()=>saveOrder('reel',reel,'/admin/api/films/order'));return r}))}
+// a pasted link gets checked with YouTube right away
+let looked='',typing;
+$('film').elements.link.addEventListener('input',()=>{clearTimeout(typing);typing=setTimeout(async()=>{const f=$('film').elements,link=f.link.value.trim();if(!link||link===looked)return;looked=link;$('ytsay').style.color='';$('ytsay').textContent='Checking...';
+ try{const r=await fetch('/admin/api/youtube?link='+encodeURIComponent(link)),d=await r.json();if(f.link.value.trim()!==link)return;$('ytsay').textContent=r.ok?(d.title?'Found it.':'YouTube did not answer, so type the title yourself.'):d.error;$('ytsay').style.color=r.ok?'':'#ff8a80';if(r.ok){if(d.title)f.title.value=d.title;f.shape.value=d.tall?'tall':'wide'}}catch{$('ytsay').textContent=''}},500)});
 
 // sales, read from Stripe
 let orders=[],canEmail=false,ask=0;
@@ -437,6 +471,8 @@ $('product').onsubmit=e=>{e.preventDefault();const f=e.target.elements;
  if(!!$('p-p_before').children.length!==!!$('p-p_after').children.length)return point($('c-slider'),'The slider needs both a before and an after.');
  if(!pick.files.length)return point($('c-files'),'Add at least one product file.');
  send(e.target,editing?'PUT':'POST','/admin/api/products'+(editing?'/'+editing.id:''),()=>{location.hash='products';setTimeout(()=>say('Saved.'),500)},addPicks)};
+$('film').onsubmit=e=>{e.preventDefault();const f=e.target.elements;if(!f.link.value.trim())return point(f.link,'Paste a YouTube link.');if(!f.title.value.trim())return point(f.title,'Add a title.');
+ send(e.target,film?'PUT':'POST','/admin/api/films'+(film?'/'+film.id:''),()=>{location.hash='films';setTimeout(()=>say('Saved.'),500)})};
 $('home').onsubmit=e=>{e.preventDefault();const f=e.target.elements;
  for(const [m,i] of [['glow_mode','glow_image'],['name_mode','name_image']])if(f[m].value==='image'&&!$('p-'+i).children.length){tab('colors');return say('Choose an image for the '+(m==='glow_mode'?'background':'letters')+' first.')}
  const bad=[...f].find(x=>!x.checkValidity());if(bad){tab(bad.closest('.pane').id.slice(2));return point(bad,'Links have to start with https://')}
