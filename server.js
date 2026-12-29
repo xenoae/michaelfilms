@@ -431,7 +431,7 @@ app.get('/admin/api/peek', async (req, res) => {
   res.on('close', () => stop.abort());
   try {
     const r = await fetch(clip, { signal: stop.signal, headers: req.headers.range ? { Range: req.headers.range } : {} });
-    if (!r.ok || !r.body) return res.sendStatus(500);
+    if (!r.ok || !r.body) return res.status(500).json({ status: r.status });
     res.status(r.status);
     for (const h of ['content-type', 'content-length', 'content-range', 'accept-ranges']) if (r.headers.get(h)) res.set(h, r.headers.get(h));
     const body = require('stream').Readable.fromWeb(r.body);

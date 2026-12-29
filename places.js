@@ -2,8 +2,8 @@
 (() => {
 const css = document.createElement('style');
 css.textContent = `#places{position:relative;height:100vh;height:100svh;min-height:600px;margin:-80px calc(50% - 50vw) -100px;overflow:hidden;user-select:none;-webkit-user-select:none}
-#places canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y;cursor:grab;opacity:0;transition:opacity 1.6s}#places.on canvas{opacity:1}#places canvas:active{cursor:grabbing}#places.open canvas{cursor:zoom-out}
-#places h1{position:absolute;left:0;right:0;top:calc(92px + 1vh);margin:0;text-align:center;font-size:clamp(44px,7vw,96px);letter-spacing:-.06em;pointer-events:none;transition:opacity .7s,translate 1.2s var(--slow)}#places.open h1{opacity:0;translate:0 -30px}
+#places canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y;cursor:grab;opacity:0;transition:opacity 1.6s}#places.on canvas{opacity:1}#places canvas:active{cursor:grabbing}#places.deep canvas{touch-action:none}#places.open canvas{cursor:zoom-out}
+#places h1{position:absolute;left:0;right:0;top:calc(92px + 1vh);margin:0;text-align:center;font-size:clamp(44px,7vw,96px);letter-spacing:-.06em;pointer-events:none;transition:opacity .7s,translate 1.2s var(--slow)}#places:is(.open,.deep) h1{opacity:0;translate:0 -30px}
 .pin{position:absolute;left:0;top:0;width:0;height:0;transition:opacity .5s;z-index:1}.pin::before{content:"";position:absolute;inset:-20px}.pin i{position:absolute;left:-5px;top:-5px;width:10px;height:10px;border-radius:50%;background:#fff;box-shadow:0 0 18px 4px #ffffff8c;transition:scale .5s var(--slow)}.pin i::after{content:"";position:absolute;inset:0;border-radius:50%;border:1px solid #fff;animation:ping 3.2s cubic-bezier(.2,.6,.3,1) infinite}@keyframes ping{from{scale:1;opacity:.8}to{scale:4.6;opacity:0}}
 .pin span{position:absolute;left:16px;top:-14px;line-height:28px;white-space:nowrap;font-weight:500;font-size:15px;letter-spacing:-.01em;text-shadow:0 1px 14px #000,0 0 4px #000;transition:opacity .45s}.pin.left span{left:auto;right:16px}.pin.mute span{opacity:0}.pin:hover{z-index:3}.pin:hover i{scale:1.5}.pin:hover span{opacity:1}.pin:focus-visible{outline:0}.pin:focus-visible i{outline:2px solid #fff;outline-offset:5px}
 #places.open .pin:not(.here){opacity:.28!important}#places.open .pin:not(.here) span{opacity:0}
@@ -60,7 +60,7 @@ vec3 c=vec3(.012,.015,.022)+vec3(.05,.06,.08)*lit+ice*rim*.42;float halo=exp(-ma
 window.placesPage = list => {
   const box = el('section'), cv = el('canvas'), h1 = el('h1', '', 'Places'), stops = el('div'), spot = el('div'); box.id = 'places'; stops.id = 'stops'; spot.id = 'spot'; cv.setAttribute('aria-hidden', 'true'); spot.setAttribute('role', 'group');
   let paint = null; try { paint = painter(cv); } catch (e) { console.error(e); }
-  let W = 0, H = 0, dpr = 1, here = -1, fly = null, spin = 0, drag = null, dirty = true, was = 0, video = null, showing = 0, over = false, loud = false, sorted = 0;
+  let W = 0, H = 0, dpr = 1, here = -1, fly = null, spin = 0, drag = null, dirty = true, was = 0, video = null, showing = 0, over = false, loud = false, sorted = 0, aim = 0, spotX = 0, spotY = 0, rolled = 0;
   const v = { lng: list[0].lng + 55, lat: 24, r: 1, x: 0, y: 0 }, wide = () => W >= 900 && W > H;
   const rest = () => ({ r: Math.min(W * .43, H * .345), x: W / 2, y: H * (wide() ? .545 : .5) });
   const close = () => wide() ? { r: Math.min(W, H) * 1.5, x: W * .235, y: H * .5 } : { r: Math.min(W, H) * 1.35, x: W / 2, y: Math.max(150, H * .245) };
@@ -70,6 +70,7 @@ window.placesPage = list => {
   stops.append(...tabs); box.append(cv, h1, ...pins, spot, stops);
 
   function go(to, ms) {
+    aim = 0;
     let dl = (to.lng ?? v.lng) - v.lng; dl = ((dl + 180) % 360 + 360) % 360 - 180; const from = { ...v }, far = Math.hypot(dl, (to.lat ?? v.lat) - v.lat);
     fly = { from, to: { ...to, lng: v.lng + dl, lat: to.lat ?? v.lat }, t0: 0, ms: calm ? 1 : ms, dip: here >= 0 && from.r > rest().r * 1.3 ? Math.min(.55, far / 90) : 0 }; spin = 0; dirty = true;
   }
@@ -113,6 +114,34 @@ window.placesPage = list => {
     lay(); spot.classList.add('up'); calm ? reel.classList.add('halt') : play();
   }
 
+  // scrolling zooms toward the mouse. All the way out, it goes back to scrolling the page
+  const turn = (dl, da) => { v.lng += dl; v.lat = clamp(v.lat + da, -80, 80); if (fly) for (const k of [fly.from, fly.to]) { k.lng += dl; k.lat = clamp(k.lat + da, -80, 80); } dirty = true; };
+  function zoom(by, x, y) {
+    const low = rest().r, to = clamp((aim || v.r) * by, low, low * 10);
+    // while a place is open, zooming far enough out goes back to the whole globe
+    if (here >= 0 && by < 1 && to < close().r * .55) return leave();
+    if (here < 0) spin = 0; aim = to; spotX = x; spotY = y; dirty = true;
+  }
+  box.addEventListener('wheel', e => {
+    if (stops.contains(e.target)) return; const out = e.deltaY > 0, t = e.timeStamp, resting = here < 0 && (aim || v.r) <= rest().r * 1.01;
+    if (!e.ctrlKey && ((!out && scrollY > 2) || (out && resting && t - rolled > 350))) return;
+    e.preventDefault(); rolled = t; if (fly || !e.deltaY || (out && resting)) return;
+    const b = box.getBoundingClientRect(); zoom(Math.exp(-clamp(e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode ? 400 : 1) * (e.ctrlKey ? .012 : .0022), -.4, .4)), e.clientX - b.left, e.clientY - b.top);
+  }, { passive: false });
+  // eases to the wanted size, keeping the spot under the mouse where it is
+  function closer(dt) {
+    const r = v.r, k = calm ? 1 : 1 - Math.exp(-dt * 9); let n = Math.exp(mix(Math.log(r), Math.log(aim), k)); if (Math.abs(n / aim - 1) < .001) n = aim;
+    if (here < 0) {
+      const x = (spotX - v.x) / r, y = (v.y - spotY) / r, q = 1 - x * x - y * y;
+      if (q > .06) {
+        // which spot on Earth that is, then a few small turns until it is back under the mouse
+        const z = Math.sqrt(q), s = Math.sin(v.lat * RAD), c = Math.cos(v.lat * RAD), la = Math.asin(clamp(y * c + z * s, -1, 1)), lo = v.lng * RAD + Math.atan2(x, z * c - y * s);
+        for (let i = 0; i < 5; i++) { const l = lo - v.lng * RAD, S = Math.sin(v.lat * RAD), C = Math.cos(v.lat * RAD), ex = spotX - v.x - Math.cos(la) * Math.sin(l) * n, ey = spotY - v.y + (Math.sin(la) * C - Math.cos(la) * Math.cos(l) * S) * n; turn(-ex / n / RAD / Math.max(.3, C), ey / n / RAD); }
+      }
+    }
+    v.r = n; dirty = true; if (n === aim) aim = 0;
+  }
+
   // names sit right or left of their light, and step aside when two would overlap
   function names() {
     const taken = [], order = pins.map((b, i) => i).filter(i => pins[i].z > .2).sort((a, b) => (b === here) - (a === here) || pins[b].z - pins[a].z), hit = r => r[0] < 6 || r[2] > W - 6 || taken.some(q => r[0] < q[2] && r[2] > q[0] && r[1] < q[3] && r[3] > q[1]);
@@ -125,20 +154,23 @@ window.placesPage = list => {
     if (box.offsetWidth !== W || box.offsetHeight !== H) { W = box.offsetWidth; H = box.offsetHeight; dpr = Math.min(2, devicePixelRatio || 1); cv.width = W * dpr; cv.height = H * dpr; if (!fly) Object.assign(v, here < 0 ? rest() : close()); else if (fly.to.r) Object.assign(fly.to, here < 0 ? rest() : close()); lay(); dirty = true; }
     if (fly) {
       fly.t0 ||= t; const k = Math.min(1, (t - fly.t0) / fly.ms), e = ease(k), { from, to, dip } = fly; v.lng = mix(from.lng, to.lng, e); v.lat = mix(from.lat, to.lat, e); v.x = mix(from.x, to.x, e); v.y = mix(from.y, to.y, e); v.r = Math.exp(mix(Math.log(from.r), Math.log(to.r), e)) * (1 - dip * Math.sin(Math.PI * e)); dirty = true; if (k === 1) fly = null;
-    } else if (here < 0 && !drag) {
+    } else if (aim) closer(dt);
+    else if (here < 0 && !drag) {
       // drifts by itself, and keeps rolling for a moment after a push
-      spin *= Math.exp(-dt * 1.7); const own = calm || over || stops.contains(document.activeElement) ? 0 : -3.4; if (Math.abs(spin) > .3 || own) { v.lng += (spin + own) * dt; dirty = true; }
+      spin *= Math.exp(-dt * 1.7); const own = calm || over || v.r > rest().r * 1.25 || stops.contains(document.activeElement) ? 0 : -3.4; if (Math.abs(spin) > 100 / v.r || own) { v.lng += (spin + own) * dt; dirty = true; }
     }
-    if (!dirty) return; dirty = false;
+    if (!dirty) return; dirty = false; box.classList.toggle('deep', here < 0 && v.r > rest().r * 1.05);
     const near = clamp((v.r / rest().r - 1.2) / 2, 0, 1), sl = Math.sin(v.lat * RAD), cl = Math.cos(v.lat * RAD); paint?.draw(v, W, H, dpr, near);
     list.forEach((p, i) => { const la = p.lat * RAD, l = (p.lng - v.lng) * RAD, c = Math.cos(la), y = Math.sin(la), z = c * Math.cos(l), b = pins[i]; b.z = y * sl + z * cl; b.x = v.x + c * Math.sin(l) * v.r; b.y = v.y - (y * cl - z * sl) * v.r; b.style.transform = `translate(${b.x.toFixed(1)}px,${b.y.toFixed(1)}px)`; const o = clamp((b.z - .06) * 5, 0, 1); b.style.opacity = o; b.style.visibility = o && b.x > -20 && b.x < W + 20 ? '' : 'hidden'; });
     if (t - sorted > 160 || !fly) { sorted = t; names(); }
   }
 
-  cv.onpointerdown = e => { if (e.button) return; drag = { id: e.pointerId, x: e.clientX, y: e.clientY, at: e.timeStamp, far: 0 }; if (here < 0) { fly = null; Object.assign(v, rest()); spin = 0; } };
-  cv.onpointermove = e => { if (!drag || e.pointerId !== drag.id) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y, ms = Math.max(8, e.timeStamp - drag.at); drag.far += Math.hypot(dx, dy); if (drag.far > 5 && !drag.held) { drag.held = true; try { cv.setPointerCapture(e.pointerId); } catch {} } drag.x = e.clientX; drag.y = e.clientY; drag.at = e.timeStamp; if (here >= 0) return; const k = 57.3 / v.r; v.lng -= dx * k; v.lat = clamp(v.lat + dy * k, -75, 75); spin = mix(spin, -dx * k / ms * 1000, .5); dirty = true; };
-  cv.onpointerup = cv.onpointercancel = e => { if (!drag) return; const tap = drag.far < 6 && e.type === 'pointerup', slow = e.timeStamp - drag.at > 90; drag = null; if (slow) spin = 0; spin = clamp(spin, -260, 260); if (tap && here >= 0) leave(); };
-  const key = e => { if (document.body.classList.contains('open') || document.querySelector('dialog[open]') || e.ctrlKey || e.metaKey || e.altKey) return; if (e.key === 'Escape') leave(); else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); const n = list.length, d = e.key === 'ArrowRight' ? 1 : -1; open(here < 0 ? (d > 0 ? 0 : n - 1) : (here + d + n) % n); } };
+  // two fingers do the same on a phone
+  const fingers = new Map(), gap = () => { const [a, b] = [...fingers.values()]; return { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; };
+  cv.onpointerdown = e => { if (e.button) return; if (e.pointerType === 'touch') { fingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (fingers.size > 1) { drag = null; spin = 0; return; } } drag = { id: e.pointerId, x: e.clientX, y: e.clientY, at: e.timeStamp, far: 0 }; spin = 0; if (here < 0) aim = 0; };
+  cv.onpointermove = e => { if (fingers.has(e.pointerId)) { const two = fingers.size === 2, a = two && gap(); fingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (two) { if (fly) return; const b = gap(), o = box.getBoundingClientRect(); zoom(b.d / a.d, b.x - o.left, b.y - o.top); return; } } if (!drag || e.pointerId !== drag.id) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y, ms = Math.max(8, e.timeStamp - drag.at); drag.far += Math.hypot(dx, dy); if (drag.far > 5 && !drag.held) { drag.held = true; try { cv.setPointerCapture(e.pointerId); } catch {} } drag.x = e.clientX; drag.y = e.clientY; drag.at = e.timeStamp; if (here >= 0) return; const k = 57.3 / v.r; turn(-dx * k / Math.max(.35, Math.cos(v.lat * RAD)), dy * k); spin = mix(spin, -dx * k / ms * 1000, .5); dirty = true; };
+  cv.onpointerup = cv.onpointercancel = e => { fingers.delete(e.pointerId); if (!drag) return; const tap = drag.far < 6 && e.type === 'pointerup', slow = e.timeStamp - drag.at > 90; drag = null; if (slow) spin = 0; spin = clamp(spin, -260, 260); if (tap && here >= 0) leave(); };
+  const key = e => { if (document.body.classList.contains('open') || document.querySelector('dialog[open]') || e.ctrlKey || e.metaKey || e.altKey) return; if (e.key === 'Escape') { if (here < 0 && !fly) { spotX = v.x; spotY = v.y; aim = rest().r; } else leave(); } else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); const n = list.length, d = e.key === 'ArrowRight' ? 1 : -1; open(here < 0 ? (d > 0 ? 0 : n - 1) : (here + d + n) % n); } };
   addEventListener('keydown', key);
 
   load().then(w => { paint?.add(w); dirty = true; }).catch(() => {}).then(() => box.classList.add('on'));
