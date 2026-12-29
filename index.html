@@ -182,7 +182,7 @@ h1{font-weight:600;letter-spacing:-.05em;line-height:1}
 #made .film{width:calc(50% - 10px)}#made .film.tall{width:calc(25% - 15px)}#made .film:only-child:not(.tall){width:100%}#made .screen{box-shadow:0 18px 44px #000a}#made .screen button svg{width:56px;height:56px;padding:18px}#made b{display:block;margin-top:13px;font-weight:500;letter-spacing:-.015em;line-height:1.3;overflow-wrap:anywhere}
 @media(max-width:760px){#films{gap:9vh 0}#films h1{margin:2vh 0 -3vh}.film.tall{width:min(400px,100%)}.screen,.screen button{border-radius:14px}.credit{margin-top:16px;gap:14px}.uses,.use{width:100%}.use a{flex:1}#made{margin-top:52px}#made .film{width:100%}#made .film.tall{width:calc(50% - 10px)}}
 
-#foot{position:relative;text-align:center;padding:0 20px calc(44px + env(safe-area-inset-bottom,0px));font-size:14px;color:var(--mute);transition:opacity .4s}#foot a{padding:12px}#foot a:hover{color:#fff}.out #foot{opacity:0}
+#foot{position:relative;text-align:center;padding:0 20px calc(44px + env(safe-area-inset-bottom,0px));font-size:14px;color:var(--mute);transition:opacity .4s}#foot a{padding:12px}body:has(#places) #foot{display:none}#foot a:hover{color:#fff}.out #foot{opacity:0}
 
 /* contact popup */
 .tools{display:flex;gap:10px}@media(max-width:400px){.tools .round{width:42px;height:42px}}
@@ -588,7 +588,7 @@ async function render(first){
  if(!first)setTimeout(()=>me===turn&&document.body.classList.remove('quick'),900)}
 /* the globe is its own file, fetched the first time someone opens Places */
 let spots=[],globing;
-const globe=()=>globing??=new Promise((ok,no)=>{const s=el('script');s.src='/places.js';s.onload=ok;s.onerror=()=>{globing=null;no()};document.head.append(s)});
+const globe=()=>globing??=new Promise((ok,no)=>{const s=el('script');s.src='/places.js?v='+(look.globe||'');s.onload=ok;s.onerror=()=>{globing=null;no()};document.head.append(s)});
 for(const k of ['roam','roam2'])$(k).onclick=e=>{if(e.ctrlKey||e.metaKey||e.shiftKey)return;e.preventDefault();if(location.pathname!=='/places')go('/places')};
 /* leaving the films page remembers the spot, so coming back from a preset lands on the same film */
 function go(url,back){const reel=location.pathname==='/films';if(reel){spot=scrollY;came='/films'}else if(!location.search.includes('p='))came='/';if(!back&&/\/films$/.test(url))spot=0;history.pushState(null,'',url);render()}

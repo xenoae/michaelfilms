@@ -312,7 +312,7 @@ if (fs.existsSync(DB) && fs.existsSync(SET)) {
   for (const d of ['uploads', 'files']) for (const n of fs.readdirSync(data(d)))
     if (/^[0-9a-f]{8}-[0-9a-f-]{27}(\.\w+)*$/.test(n) && !now.has(`/${d}/${n}`) && Date.now() - fs.statSync(data(`${d}/${n}`)).mtimeMs > 36e5) drop(`/${d}/${n}`);
 }
-app.get('/api/settings', (req, res) => res.set('Cache-Control', 'private, no-store').json({ ...settings, stills: undefined, address: undefined, up_id: upsell()?.id || '', up_pick: settings.up_id, contact: !!(RESEND_API_KEY && CONTACT_EMAIL), admin: isAdmin(req) }));
+app.get('/api/settings', (req, res) => res.set('Cache-Control', 'private, no-store').json({ ...settings, globe: GLOBE, stills: undefined, address: undefined, up_id: upsell()?.id || '', up_pick: settings.up_id, contact: !!(RESEND_API_KEY && CONTACT_EMAIL), admin: isAdmin(req) }));
 
 // contact form: emails you, with the visitor as the reply address
 const sent = new Map(); let today = '', messages = 0;
@@ -1045,6 +1045,8 @@ app.use('/uploads', express.static(data('uploads'), { maxAge: '1y', immutable: t
 for (const f of ['favicon.ico', 'icon.png']) app.get('/' + f, (req, res) => res.sendFile(dir(f), { maxAge: '1d' }));
 app.get('/about.jpg', (req, res) => res.sendFile(dir('about.jpg'), { maxAge: '1d' }));
 app.get(['/', '/index.html'], page);
+// its address changes whenever the file does, because Cloudflare has browsers keep the old one for hours
+const GLOBE = crypto.createHash('sha1').update(fs.readFileSync(dir('places.js'))).digest('hex').slice(0, 10);
 app.get('/places.js', (req, res) => res.sendFile(dir('places.js'), { cacheControl: false, headers: { 'Cache-Control': 'no-cache' } }));
 app.get('/globe.bin', (req, res) => res.type('application/octet-stream').sendFile(dir('globe.bin'), { maxAge: '30d' }));
 app.get('/places', (req, res) => places.length ? page(req, res) : res.redirect('/'));

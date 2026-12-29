@@ -1,7 +1,7 @@
 // The Places page: a globe to spin, with a light on every place filmed. Only loaded when someone opens the page
 (() => {
 const css = document.createElement('style');
-css.textContent = `#places{position:relative;height:100vh;height:100svh;min-height:600px;margin:-80px calc(50% - 50vw) -100px;overflow:hidden;user-select:none;-webkit-user-select:none}
+css.textContent = `#places{position:relative;height:100vh;height:100svh;min-height:480px;margin:-80px calc(50% - 50vw) -100px;overscroll-behavior:none;overflow:hidden;user-select:none;-webkit-user-select:none}
 #places canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y;cursor:grab;opacity:0;transition:opacity 1.6s}#places.on canvas{opacity:1}#places canvas:active{cursor:grabbing}#places.deep canvas{touch-action:none}#places.open canvas{cursor:zoom-out}
 #places h1{position:absolute;left:0;right:0;top:calc(92px + 1vh);margin:0;text-align:center;font-size:clamp(44px,7vw,96px);letter-spacing:-.06em;pointer-events:none;transition:opacity .7s,translate 1.2s var(--slow)}#places:is(.open,.deep) h1{opacity:0;translate:0 -30px}
 .pin{position:absolute;left:0;top:0;width:0;height:0;transition:opacity .5s;z-index:1}.pin::before{content:"";position:absolute;inset:-20px}.pin i{position:absolute;left:-5px;top:-5px;width:10px;height:10px;border-radius:50%;background:#fff;box-shadow:0 0 18px 4px #ffffff8c;transition:scale .5s var(--slow)}.pin i::after{content:"";position:absolute;inset:0;border-radius:50%;border:1px solid #fff;animation:ping 3.2s cubic-bezier(.2,.6,.3,1) infinite}@keyframes ping{from{scale:1;opacity:.8}to{scale:4.6;opacity:0}}
