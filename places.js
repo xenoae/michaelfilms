@@ -21,11 +21,11 @@ document.head.append(css);
 
 const RAD = Math.PI / 180, clamp = (x, a, b) => Math.max(a, Math.min(b, x)), mix = (a, b, t) => a + (b - a) * t, ease = t => t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
 let world; // the outlines, fetched once
-const load = () => world ??= fetch('/globe.bin?v=1').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(b => {
-  const [dots, coast, soft] = new Uint32Array(b, 0, 3), lens = new Uint16Array(b, 12, coast + soft), pts = new Int16Array(b, 12 + lens.length * 2);
+const load = () => world ??= fetch('/globe.bin?v=2').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(b => {
+  const [dots, coast, lands, soft] = new Uint32Array(b, 0, 4), lens = new Uint16Array(b, 16, coast + lands + soft), pts = new Int16Array(b, 16 + lens.length * 2);
   // lines as pairs of points, so everything is drawn in one go
   const pair = (from, to, at) => { const out = []; for (let i = from; i < to; i++) { for (let k = 0; k < lens[i] - 1; k++) out.push(pts[at * 2], pts[at * 2 + 1], pts[++at * 2], pts[at * 2 + 1]); at++; } return [new Int16Array(out), at]; };
-  const [a, at] = pair(0, coast, dots), [c] = pair(coast, coast + soft, at); return { dots: pts.slice(0, dots * 2), coast: a, soft: c };
+  const [a, at] = pair(0, coast, dots), [l, at2] = pair(coast, coast + lands, at), [c] = pair(coast + lands, lens.length, at2); return { dots: pts.slice(0, dots * 2), coast: a, lands: l, soft: c };
 }).catch(e => { world = null; throw e; });
 
 function painter(canvas) {
@@ -44,13 +44,14 @@ vec3 c=vec3(.012,.015,.022)+vec3(.05,.06,.08)*lit+ice*rim*.42;float halo=exp(-ma
   const quad = buf(new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1])); let land;
   gl.enableVertexAttribArray(0); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   return {
-    add(w) { land = { dots: buf(w.dots), nd: w.dots.length / 2, coast: buf(w.coast), nc: w.coast.length / 2, soft: buf(w.soft), ns: w.soft.length / 2 }; },
+    add(w) { land = { dots: buf(w.dots), nd: w.dots.length / 2, coast: buf(w.coast), nc: w.coast.length / 2, lands: buf(w.lands), nl: w.lands.length / 2, soft: buf(w.soft), ns: w.soft.length / 2 }; },
     free() { gl.getExtension('WEBGL_lose_context')?.loseContext(); },
     draw(v, W, H, dpr, near) {
       gl.viewport(0, 0, canvas.width, canvas.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
       const use = (g, b, type, look, dot) => { gl.useProgram(g.p); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.vertexAttribPointer(0, 2, type, false, 0, 0); gl.uniform2f(g.u.size, W * dpr, H * dpr); gl.uniform3f(g.u.ball, v.x * dpr, v.y * dpr, v.r * dpr); gl.uniform2f(g.u.view, v.lng * RAD, v.lat * RAD); if (look) gl.uniform4f(g.u.look, ...look); gl.uniform1f(g.u.dot, (dot || 1) * dpr); };
       use(ball, quad, gl.FLOAT); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); if (!land) return;
-      use(line, land.soft, gl.SHORT, [.75, .85, 1, .05 + .2 * near]); gl.drawArrays(gl.LINES, 0, land.ns);
+      use(line, land.soft, gl.SHORT, [.75, .85, 1, .03 + .3 * near]); gl.drawArrays(gl.LINES, 0, land.ns);
+      use(line, land.lands, gl.SHORT, [.8, .88, 1, .08 + .34 * near]); gl.drawArrays(gl.LINES, 0, land.nl);
       use(line, land.coast, gl.SHORT, [.82, .9, 1, .13 + .5 * near]); gl.drawArrays(gl.LINES, 0, land.nc);
       use(dots, land.dots, gl.SHORT, [.86, .92, 1, .62 - .3 * near], clamp(v.r * .0085, 1.7, 3.6)); gl.drawArrays(gl.POINTS, 0, land.nd);
     }
