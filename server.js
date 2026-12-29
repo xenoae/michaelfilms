@@ -30,6 +30,10 @@ const mail = async (body, key) => {
 const FILMS = data('films.json');
 let films = fs.existsSync(FILMS) ? JSON.parse(fs.readFileSync(FILMS)) : [];
 const saveFilms = () => { fs.writeFileSync(FILMS + '.tmp', JSON.stringify(films, null, 2)); fs.renameSync(FILMS + '.tmp', FILMS); };
+// the places page. places.json holds { id, name, when, lat, lng, clips: [{ src, ratio, poster }] }
+const PLACES = data('places.json');
+let places = fs.existsSync(PLACES) ? JSON.parse(fs.readFileSync(PLACES)) : [];
+const savePlaces = () => { fs.writeFileSync(PLACES + '.tmp', JSON.stringify(places, null, 2)); fs.renameSync(PLACES + '.tmp', PLACES); };
 // descriptions are saved as cleaned-up HTML. Older ones are plain text with **stars** and get converted when shown
 const COLOR = [/^#[0-9a-f]{3,8}$/i, /^rgba?\([\d\s.,%]+\)$/, /^[a-z]+$/i];
 const clean = html => sanitize(html, {
@@ -47,7 +51,7 @@ const view = ({ files, sound_on, sounds, ...p }) => ({ ...p, sounds: sound_on &&
   return { ext: path.extname(f.name).slice(1).toUpperCase() || 'FILE', size };
 }) });
 
-const MEDIA = ['covers', 'before', 'after', 'hero', 'photo', 'glow_image', 'name_image', 'desc_image', 'p_before', 'p_after', 'f_poster', 'f_clip', 's_files'];
+const MEDIA = ['covers', 'before', 'after', 'hero', 'photo', 'glow_image', 'name_image', 'desc_image', 'p_before', 'p_after', 'f_poster', 'f_clip', 's_files', 'pl_clips', 'pl_posters'];
 const IMG = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp' };
 const GIF = ['covers', 'desc_image']; // these can also be animated GIFs
 const VID = { 'video/mp4': '.mp4', 'video/webm': '.webm' };
@@ -57,9 +61,9 @@ const upload = multer({
     destination: (req, f, cb) => cb(null, data(MEDIA.includes(f.fieldname) ? 'uploads' : 'files')),
     filename: (req, f, cb) => cb(null, crypto.randomUUID() + (MEDIA.includes(f.fieldname) ? IMG[f.mimetype] || VID[f.mimetype] || AUD[f.mimetype] || '.gif' : ''))
   }),
-  fileFilter: (req, f, cb) => cb(null, !MEDIA.includes(f.fieldname) || (f.fieldname === 's_files' && f.mimetype in AUD) || (f.mimetype in IMG && !['f_clip', 's_files'].includes(f.fieldname)) || (f.fieldname === 'f_clip' && f.mimetype in VID) || (GIF.includes(f.fieldname) && f.mimetype === 'image/gif') || (f.fieldname === 'hero' && f.mimetype in VID)),
+  fileFilter: (req, f, cb) => cb(null, !MEDIA.includes(f.fieldname) || (f.fieldname === 's_files' && f.mimetype in AUD) || (f.mimetype in IMG && !['f_clip', 's_files', 'pl_clips'].includes(f.fieldname)) || (['f_clip', 'pl_clips'].includes(f.fieldname) && f.mimetype in VID) || (GIF.includes(f.fieldname) && f.mimetype === 'image/gif') || (f.fieldname === 'hero' && f.mimetype in VID)),
   limits: { fileSize: 5 * 1024 ** 3 }
-}).fields([{ name: 'files', maxCount: 20 }, { name: 'covers', maxCount: 9 }, { name: 'before', maxCount: 1 }, { name: 'after', maxCount: 1 }, { name: 'hero', maxCount: 1 }, { name: 'photo', maxCount: 1 }, { name: 'glow_image', maxCount: 1 }, { name: 'name_image', maxCount: 1 }, { name: 'desc_image', maxCount: 1 }, { name: 'p_before', maxCount: 1 }, { name: 'p_after', maxCount: 1 }, { name: 'f_poster', maxCount: 1 }, { name: 'f_clip', maxCount: 1 }, { name: 's_files', maxCount: 40 }]);
+}).fields([{ name: 'files', maxCount: 20 }, { name: 'covers', maxCount: 9 }, { name: 'before', maxCount: 1 }, { name: 'after', maxCount: 1 }, { name: 'hero', maxCount: 1 }, { name: 'photo', maxCount: 1 }, { name: 'glow_image', maxCount: 1 }, { name: 'name_image', maxCount: 1 }, { name: 'desc_image', maxCount: 1 }, { name: 'p_before', maxCount: 1 }, { name: 'p_after', maxCount: 1 }, { name: 'f_poster', maxCount: 1 }, { name: 'f_clip', maxCount: 1 }, { name: 's_files', maxCount: 40 }, { name: 'pl_clips', maxCount: 8 }, { name: 'pl_posters', maxCount: 8 }]);
 
 // the admin sends the order as "old:2,new:0,..." so existing and new uploads can be mixed, moved and removed
 const STATS = data('stats.json');
@@ -296,7 +300,7 @@ if (fs.existsSync(SET)) {
 }
 // every uploaded file the site still needs. Deleted products keep their preset files so past buyers can download, but not their covers
 const inUse = () => new Set([
-  ...['before', 'after', 'hero', 'photo', 'glow_image', 'name_image'].map(k => settings[k]), ...settings.stills, /* no longer shown, but the photos are not deleted */ ...films.flatMap(f => [f.poster, f.clip]),
+  ...['before', 'after', 'hero', 'photo', 'glow_image', 'name_image'].map(k => settings[k]), ...settings.stills, /* no longer shown, but the photos are not deleted */ ...films.flatMap(f => [f.poster, f.clip]), ...places.flatMap(p => p.clips.flatMap(c => [c.src, c.poster])),
   ...products.flatMap(p => [...(p.deleted ? [] : [...p.covers, p.before, p.after, ...(p.sounds || []).map(s => s.src), ...(p.desc || '').match(/\/uploads\/[\w.-]+/g) || []]), ...p.files.map(f => '/files/' + f.stored)])
 ].filter(x => /^\/(uploads|files)\/[\w.-]+$/.test(x || '')));
 const drop = x => fs.unlink(data(x.slice(1)), e => e && e.code !== 'ENOENT' && console.error(e.message));
@@ -462,6 +466,47 @@ app.put('/admin/api/films/order', express.json(), (req, res) => {
 });
 app.put('/admin/api/films/:id', upload, saveFilm);
 app.delete('/admin/api/films/:id', (req, res) => { const before = inUse(); films = films.filter(f => f.id !== req.params.id); saveFilms(); tidy(before); res.json({ ok: true }); });
+
+// ---- places: a globe with a light on every spot filmed, and the clips from there
+app.get('/api/places', (req, res) => res.json(places));
+app.get('/admin/api/places', (req, res) => res.json(places));
+// finds a spot by name on OpenStreetMap. Their rules ask for a name to reach us by and at most one search a second
+let asking1 = Promise.resolve();
+app.get('/admin/api/where', async (req, res) => {
+  const q = String(req.query.q || '').trim().slice(0, 120); if (!q) return res.json([]);
+  const turn = asking1; let done; asking1 = new Promise(r => done = r); await turn; setTimeout(done, 1100);
+  try {
+    const r = await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&accept-language=en&q=' + encodeURIComponent(q), { signal: AbortSignal.timeout(9000), headers: { 'User-Agent': `${settings.brand} store (${BASE_URL})` } });
+    if (!r.ok) throw new Error('status ' + r.status);
+    res.json((await r.json()).map(x => ({ name: String(x.display_name), lat: Number(x.lat), lng: Number(x.lon) })).filter(x => isFinite(x.lat) && isFinite(x.lng)));
+  } catch (e) { console.error('Places search:', e.message); res.status(500).json({ error: "The search didn't answer. Try again, or paste the numbers from Google Maps, like 61.21, -149.89." }); }
+});
+function savePlace(req, res) {
+  const old = places.find(p => p.id === req.params.id), clipFiles = req.files?.pl_clips || [], pics = req.files?.pl_posters || [];
+  const no = (error, code = 400) => { for (const x of [...clipFiles, ...pics]) drop('/uploads/' + x.filename); res.status(code).json({ error }); };
+  if (req.params.id && !old) return no('That place was not found.', 404);
+  const name = String(req.body.name || '').trim().slice(0, 60), when = String(req.body.when || '').trim().slice(0, 60), num = x => String(x ?? '').trim() === '' ? NaN : Number(x), lat = num(req.body.lat), lng = num(req.body.lng);
+  if (!name) return no('Add a name.');
+  if (!(Math.abs(lat) <= 90 && Math.abs(lng) <= 180)) return no('Find where it is first.');
+  if (!old && places.length >= 100) return no('100 places is the most.');
+  let list; try { list = JSON.parse(req.body.clips); } catch {} if (!Array.isArray(list)) list = [];
+  const clips = list.slice(0, 8).map(c => {
+    if (Number.isInteger(c?.old)) return old?.clips[c.old];
+    const f = clipFiles[c?.file], src = f ? '/uploads/' + f.filename : direct(c?.link), ratio = Number(c?.ratio), pic = pics[c?.pic];
+    return src && { src, ratio: ratio >= .3 && ratio <= 4 ? ratio : 0, poster: pic ? '/uploads/' + pic.filename : '' };
+  }).filter(Boolean);
+  if (!clips.length) return no('Add at least one clip.');
+  const before = inUse(), p = { id: old?.id || crypto.randomUUID(), name, when, lat, lng, clips };
+  places = old ? places.map(x => x.id === p.id ? p : x) : [...places, p];
+  savePlaces(); tidy(before); res.json({ ok: true });
+}
+app.post('/admin/api/places', upload, savePlace);
+app.put('/admin/api/places/order', express.json(), (req, res) => {
+  const ids = [].concat(req.body?.ids || []), at = p => { const i = ids.indexOf(p.id); return i < 0 ? ids.length : i; };
+  places.sort((a, b) => at(a) - at(b)); savePlaces(); res.json({ ok: true });
+});
+app.put('/admin/api/places/:id', upload, savePlace);
+app.delete('/admin/api/places/:id', (req, res) => { const before = inUse(); places = places.filter(p => p.id !== req.params.id); savePlaces(); tidy(before); res.json({ ok: true }); });
 
 // the pack offered in the cart: the one picked in admin, or the cheapest one
 const upsell = () => {
@@ -961,11 +1006,11 @@ h1{color:#f4f4f5;font-size:clamp(40px,8vw,68px);line-height:1;letter-spacing:-.0
 });
 
 // ---- link previews: what shows when a page is shared in a message or post
-const previews = new Map();
+const previews = new Map(), seen1 = () => places.flatMap(p => p.clips).find(c => c.poster)?.poster;
 app.get('/preview/:id.jpg', async (req, res) => {
   const p = req.params.id === 'home' ? products.find(p => !p.deleted && p.vis === 'Visible' && p.covers[0]) : find(req.params.id);
   if (p?.vis === 'Invisible') return res.sendStatus(404);
-  const cover = req.params.id === 'films' ? playable()[0]?.poster : p?.covers[0], src = cover ? data(cover.slice(1)) : dir('about.jpg');
+  const cover = req.params.id === 'films' ? playable()[0]?.poster : req.params.id === 'places' ? seen1() : p?.covers[0], src = cover ? data(cover.slice(1)) : dir('about.jpg');
   try {
     if (!sharp) return res.sendFile(src);
     if (!previews.has(src)) {
@@ -983,9 +1028,9 @@ const shorten = t => t.length > 180 ? t.slice(0, 177).replace(/\s+\S*$/, '') + '
 const PAGE = fs.readFileSync(dir('index.html'), 'utf8');
 function page(req, res) {
   const p = typeof req.query.p === 'string' && find(req.query.p), shown = p && p.vis !== 'Invisible' ? p : null;
-  const reel = req.path === '/films', title = shown ? shown.title : reel ? 'Films by ' + settings.brand : settings.brand, url = BASE_URL + (shown ? '/?p=' + shown.id : reel ? '/films' : '/');
-  const about = shorten(shown && !released(shown) ? `Drops ${when(shown.drop)}. ${plain(describe(shown.desc))}`.trim() : shown ? `${shown.free ? 'Free' : '$' + shown.price}${shown.was ? ` (was $${shown.was})` : ''}. ${plain(describe(shown.desc))}`.trim() : reel ? 'My films, and the presets behind them.' : settings.headline || settings.sub || 'After Effects and DaVinci Resolve presets.');
-  const cover = reel ? playable()[0].poster : shown?.covers[0] || products.find(p => !p.deleted && p.vis === 'Visible' && p.covers[0])?.covers[0] || '0', image = `${BASE_URL}/preview/${reel ? 'films' : shown ? shown.id : 'home'}.jpg?v=${path.basename(cover).slice(0, 8)}`;
+  const reel = req.path === '/films', world = req.path === '/places', title = shown ? shown.title : reel ? 'Films by ' + settings.brand : world ? 'Places, ' + settings.brand : settings.brand, url = BASE_URL + (shown ? '/?p=' + shown.id : reel ? '/films' : world ? '/places' : '/');
+  const about = shorten(shown && !released(shown) ? `Drops ${when(shown.drop)}. ${plain(describe(shown.desc))}`.trim() : shown ? `${shown.free ? 'Free' : '$' + shown.price}${shown.was ? ` (was $${shown.was})` : ''}. ${plain(describe(shown.desc))}`.trim() : reel ? 'My films, and the presets behind them.' : world ? `Spin the globe and see what I filmed in ${places.slice(0, 3).map(p => p.name).join(', ')}${places.length > 3 ? ' and more' : ''}.` : settings.headline || settings.sub || 'After Effects and DaVinci Resolve presets.');
+  const cover = reel ? playable()[0].poster : world ? seen1() || '0' : shown?.covers[0] || products.find(p => !p.deleted && p.vis === 'Visible' && p.covers[0])?.covers[0] || '0', image = `${BASE_URL}/preview/${reel ? 'films' : world ? 'places' : shown ? shown.id : 'home'}.jpg?v=${path.basename(cover).slice(0, 8)}`;
   const tag = (k, v, a = 'property') => `<meta ${a}="${k}" content="${esc(String(v))}">`;
   res.set('Cache-Control', 'no-cache').type('html').send(PAGE.replace('<title>Michaelfilms</title>', () => [`<title>${esc(shown ? shown.title + ', ' + settings.brand : title)}</title>`,
     tag('description', about, 'name'), `<link rel="canonical" href="${esc(url)}">`, shown?.vis === 'Unlisted' ? tag('robots', 'noindex', 'name') : '', tag('theme-color', '#000000', 'name'),
@@ -996,15 +1041,18 @@ function page(req, res) {
 // every upload gets a new random name, so a saved copy can never be out of date
 app.use('/uploads', express.static(data('uploads'), { maxAge: '1y', immutable: true, index: false,
   // whole films are kept by browsers but not by Cloudflare, whose free plan isn't meant for storing video
-  setHeaders: (res, file) => { if (films.some(f => f.clip && f.clip.endsWith(path.basename(file)))) res.set('Cloudflare-CDN-Cache-Control', 'no-store'); } }));
+  setHeaders: (res, file) => { if (/\.(mp4|webm)$/.test(file) && [...films.map(f => f.clip), ...places.flatMap(p => p.clips.map(c => c.src))].some(c => c && c.endsWith(path.basename(file)))) res.set('Cloudflare-CDN-Cache-Control', 'no-store'); } }));
 for (const f of ['favicon.ico', 'icon.png']) app.get('/' + f, (req, res) => res.sendFile(dir(f), { maxAge: '1d' }));
 app.get('/about.jpg', (req, res) => res.sendFile(dir('about.jpg'), { maxAge: '1d' }));
 app.get(['/', '/index.html'], page);
+app.get('/places.js', (req, res) => res.sendFile(dir('places.js'), { cacheControl: false, headers: { 'Cache-Control': 'no-cache' } }));
+app.get('/globe.bin', (req, res) => res.type('application/octet-stream').sendFile(dir('globe.bin'), { maxAge: '30d' }));
+app.get('/places', (req, res) => places.length ? page(req, res) : res.redirect('/'));
 app.get('/films', (req, res) => playable().length ? page(req, res) : res.redirect('/'));
 // ---- backup: everything on the volume as one zip, and the way back.
 // Files go in as they are (photos, videos and presets don't get smaller), one at a time, so the size never matters for memory
 const zlib = require('zlib'), { pipeline } = require('stream/promises');
-const shelf = () => ({ products, settings, films, orders, leads, subs, reviews, news, stats: { ...stats, seen: [] } });
+const shelf = () => ({ products, settings, films, places, orders, leads, subs, reviews, news, stats: { ...stats, seen: [] } });
 const mediaNow = () => [...new Set([...inUse(), ...settings.stills])].map(x => x.slice(1)).filter(n => { try { return fs.statSync(data(n)).isFile(); } catch {} }).map(n => ({ name: n, size: fs.statSync(data(n)).size }));
 function zipOf(list) {
   const t = new Date(), time = t.getHours() << 11 | t.getMinutes() << 5 | t.getSeconds() >> 1, date = t.getFullYear() - 1980 << 9 | t.getMonth() + 1 << 5 | t.getDate(), BIG = 0xffffffff;
@@ -1063,6 +1111,7 @@ app.post('/admin/api/restore', express.json({ limit: '80mb' }), (req, res) => {
   const ids = new Set(good.map(p => p.id)), gone = new Set(stats.forgot || []);
   products = [...good, ...products.filter(p => !ids.has(p.id)).map(p => p.deleted ? p : { ...p, vis: 'Invisible' })];
   films = plus(list(b.films).map(f => ({ ...f, products: [].concat(f.products || []) })), films, 'id');
+  places = plus(list(b.places).filter(p => typeof p.name === 'string' && isFinite(p.lat) && isFinite(p.lng) && Array.isArray(p.clips) && p.clips.length && p.clips.every(c => /^(\/uploads\/[\w.-]+|https:\/\/.+)$/.test(c?.src))), places, 'id');
   const s = obj(b.settings), was = settings;
   settings = { ...settings, ...s, stills: [].concat(s.stills || []) };
   for (const k of ['color1', 'color2', 'color3']) if (!/^#[0-9a-f]{6}$/i.test(settings[k])) settings[k] = was[k];
@@ -1074,7 +1123,7 @@ app.post('/admin/api/restore', express.json({ limit: '80mb' }), (req, res) => {
   news = plus(news, list(b.news).map(n => ({ ...n, left: [].concat(n.left || []), stopped: n.stopped || !!n.left?.length })), 'id');
   stats.days = { ...obj(b.stats?.days), ...stats.days };
   salesCache = {};
-  save(); saveFilms(); saveLeads(); saveSubs(); saveReviews(); saveNews(); saveStats(); saveOrders();
+  save(); saveFilms(); savePlaces(); saveLeads(); saveSubs(); saveReviews(); saveNews(); saveStats(); saveOrders();
   fs.writeFileSync(SET, JSON.stringify(settings, null, 2));
   res.json({ ok: true });
 });

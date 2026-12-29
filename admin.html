@@ -45,9 +45,9 @@ h1{flex:1;min-width:0;margin:0;font-size:clamp(38px,6vw,64px);line-height:1;lett
 #safe{display:flex;flex-wrap:wrap;align-items:center;gap:18px;margin-top:34px;--p:0%;position:relative;overflow:hidden}#safe>div:first-child{flex:1;min-width:220px}#safe h2+.mute{margin:0}dialog #undono{color:var(--mute)}#putback{position:relative;display:grid;place-items:center;min-height:46px;padding:0 22px;border-radius:99px;border:1px solid var(--line);font-weight:500;transition:background .3s;cursor:pointer;overflow:hidden}#putback input{position:absolute;inset:0;opacity:0;cursor:pointer;font-size:0}#putback:focus-within{outline:2px solid #fff;outline-offset:2px}#safe::after{content:"";position:absolute;left:0;bottom:0;height:3px;width:var(--p);background:#fff;transition:width .4s}#safe.going .acts{opacity:.4;pointer-events:none}@media(max-width:700px){#safe .acts{width:100%}#safe .acts>*{flex:1}}
 
 /* films */
-#filmhint{margin:-14px 0 20px}#reel{display:grid;gap:10px}#reel .pic{width:120px}
+:is(#filmhint,#placehint){margin:0 0 20px}:is(#reel,#atlas){display:grid;gap:10px}:is(#reel,#atlas) .pic{width:120px}.ask{display:flex;gap:8px}.ask input{flex:1;min-width:0;height:48px;padding:0 15px;font:inherit;font-size:16px;color:inherit;background:#ffffff0d;border:1px solid var(--line);border-radius:14px}.ask input:focus{outline:0;border-color:#fff}#wherelist{display:grid;gap:6px;margin-top:10px}#wherelist:empty{display:none}#wherelist button{padding:11px 15px;border:1px solid var(--line);border-radius:14px;background:#0008;text-align:left;font-size:15px;transition:border-color .3s}@media(hover:hover){#wherelist button:hover{border-color:#fff}}#p-clips:not(:empty){margin-top:14px}#wheresay a{color:#fff;text-decoration:underline;text-underline-offset:3px}
 #uses{display:grid;gap:8px}#uses label{display:flex;align-items:center;gap:14px;padding:9px 16px 9px 9px;border:1px solid var(--line);border-radius:16px;background:#0008;cursor:pointer;transition:border-color .3s,background .3s}#uses label:has(:checked){border-color:#fff;background:#ffffff12}#uses label:has(:focus-visible){outline:2px solid #fff;outline-offset:2px}#uses img{width:auto;height:52px;max-width:90px;object-fit:contain;border-radius:8px}#uses span{flex:1;min-width:0;overflow-wrap:anywhere;font-weight:500}#uses input{width:22px;height:22px;margin:0;accent-color:#fff}
-@media(max-width:700px){#reel .pic{width:84px}}
+@media(max-width:700px){:is(#reel,#atlas) .pic{width:84px}}
 
 /* sales */
 .views{display:flex;gap:6px;margin:0 0 18px}.views a{padding:10px 17px;border-radius:99px;border:1px solid var(--line);background:#0008;color:var(--mute);font-size:15px;font-weight:500}.views a[aria-current]{background:#fff;color:#000}
@@ -154,7 +154,12 @@ dialog{width:min(380px,calc(100% - 32px));padding:28px;border:1px solid var(--li
 <div id="v-emails" hidden><p style="margin:0 0 18px"><a class="solid" id="csv" href="/admin/api/emails.csv" download>Download news list</a></p><p class="mute" id="mailhint"></p><div id="people"></div></div>
 <div id="v-reviews" hidden><p class="mute" id="revhint" style="margin:0 4px 18px"></p><div id="revs"></div><div class="card" id="revset" style="margin-top:26px"><h2>Ask buyers by email</h2><p class="mute">Each paid order gets one email with a link to review it. Refunded orders don't.</p><div class="num" data-save><label><input type="number" inputmode="numeric" name="review_days" min="0" max="60" step="1" value="" aria-label="Days after buying"><span>days after</span></label><button type="button" data-v="0">Off</button><button type="button" data-v="7">1 week</button><button type="button" data-v="14">2 weeks</button></div></div></div></section>
 
-<section id="films" hidden><div class="top"><h1>Films</h1><a class="solid" href="#film/new"><b data-i="plus"></b>Add</a></div><p class="mute" id="filmhint"></p><div id="reel"></div></section>
+<section id="films" hidden><div class="top"><h1>Films</h1><a class="solid" href="#film/new"><b data-i="plus"></b>Add</a></div><div class="views"><a href="#films" aria-current="true">Films</a><a href="#places">Places</a></div><p class="mute" id="filmhint"></p><div id="reel"></div></section>
+<section id="places" hidden><div class="top"><h1>Places</h1><a class="solid" href="#place/new"><b data-i="plus"></b>Add</a></div><div class="views"><a href="#films">Films</a><a href="#places" aria-current="true">Places</a></div><p class="mute" id="placehint"></p><div id="atlas"></div></section>
+<form id="place" hidden novalidate><div class="top"><h1 id="placetitle">Add place</h1></div><div class="cols"><div>
+<div class="card"><h2>Where</h2><p class="mute">Search for a town, park or address, then pick it. You can also paste numbers from Google Maps, like 61.21, -149.89.</p><div class="ask"><input id="whereq" type="search" enterkeyhint="search" autocomplete="off" aria-label="Search for a place" placeholder="Denali National Park"><button type="button" class="solid" id="wherego">Find</button></div><div id="wherelist"></div><p class="mute why" id="wheresay" role="status"></p><input type="hidden" name="lat"><input type="hidden" name="lng"><label class="field">Name on the globe<input name="name" maxlength="60" autocomplete="off" placeholder="Alaska"></label><label class="field">When <small>optional</small><input name="when" maxlength="60" autocomplete="off" placeholder="Summer 2026"></label></div></div><div>
+<div class="card" id="c-clips"><h2>Clips</h2><p class="mute">Up to 8, played one after another. MP4, 1080p at most, up to 95 MB each. 5 to 15 seconds works best.</p><label class="drop"><input type="file" id="add-clips" accept="video/mp4,video/webm" multiple><b data-i="up"></b><span>Add clips</span></label><div class="lab">Or paste a Catbox link</div><div class="ask"><input id="cliplink" type="url" inputmode="url" autocapitalize="off" autocomplete="off" aria-label="Link to a clip" placeholder="https://files.catbox.moe/abc123.mp4"><button type="button" class="solid" id="clipgo">Add</button></div><div class="tiles" id="p-clips"></div></div></div></div>
+<div class="save"><a class="quiet" href="#places">Cancel</a><button type="submit" class="solid"><b data-i="check"></b>Save</button></div></form>
 
 <form id="film" hidden novalidate><div class="top"><h1 id="filmtitle">Add film</h1></div><div class="cols"><div>
 <div class="card"><h2>Video</h2><p class="mute">Paste a link to the video file, like the one Catbox gives you. 1080p is the most. The picture and shape fill in by themselves. YouTube links work too.</p><label class="field">Video link<input name="link" type="url" inputmode="url" autocapitalize="off" autocomplete="off" placeholder="https://files.catbox.moe/abc123.mp4"></label><p class="mute why" id="ytsay" role="status"></p><div class="lab">Or upload it here <small>MP4, 1080p, up to 95 MB</small></div><div class="single" data-one="f_clip"><label class="drop"><input type="file" name="f_clip" accept="video/mp4,video/webm"><b data-i="up"></b><span>Add the video</span></label><div class="shot" id="p-f_clip"></div><input type="checkbox" name="remove_f_clip" hidden></div><input type="hidden" name="ratio"><label class="field">Title<input name="title" maxlength="120" autocomplete="off"></label><div id="shapes"><div class="lab">Shape</div><div class="seg" role="radiogroup" aria-label="Shape"><label><input type="radio" name="shape" value="wide" checked><span>Wide</span></label><label><input type="radio" name="shape" value="tall"><span>Tall, like a Short</span></label></div></div></div>
@@ -205,7 +210,7 @@ dialog{width:min(380px,calc(100% - 32px));padding:28px;border:1px solid var(--li
 <div class="save" id="homesave" hidden><button type="button" class="quiet" id="discard">Discard</button><button type="submit" class="solid"><b data-i="check"></b>Save</button></div></form>
 </main>
 <p id="msg" role="status"></p>
-<dialog id="undo"><h2>Restore this backup?</h2><p id="undosay"></p><p>Products, films and your home page go back to how they were then. Sales, emails and reviews since then stay. Products you added since stay too, but hidden.</p><div><button class="solid" id="undogo">Restore</button><button class="quiet" id="undono">Cancel</button></div></dialog>
+<dialog id="undo"><h2>Restore this backup?</h2><p id="undosay"></p><p>Products, films, places and your home page go back to how they were then. Sales, emails and reviews since then stay. Products you added since stay too, but hidden.</p><div><button class="solid" id="undogo">Restore</button><button class="quiet" id="undono">Cancel</button></div></dialog>
 <dialog id="leave"><h2>Leave without saving?</h2><p>Your changes will be lost.</p><div><button class="solid" id="stay">Keep editing</button><button class="quiet" id="go">Leave</button></div></dialog>
 <script>
 const $=id=>document.getElementById(id);
@@ -214,10 +219,10 @@ const P={down:'M12 4v12M7 11l5 5 5-5M4 16v4h16v-4',play:'M8 5l11 7-11 7z',pause:
 const icon=n=>{const t=document.createElement('template');t.innerHTML=`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${P[n]}"/></svg>`;return t.content.firstChild};
 document.querySelectorAll('[data-i]').forEach(b=>b.replaceWith(icon(b.dataset.i)));$('back').append(icon('back'));
 let hush;const say=(t,stay)=>{clearTimeout(hush);$('msg').textContent=t;if(t&&!stay)hush=setTimeout(()=>$('msg').textContent='',4000)};
-let list=[],editing=null,reel=[],film=null,dirty=false,at='',saved={};
-const touch=()=>{dirty=true;$('homesave').hidden=$('home').hidden;document.body.classList.toggle('busy',!$('home').hidden||!$('product').hidden||!$('film').hidden)};
-const settled=()=>{dirty=false;$('homesave').hidden=true;document.body.classList.toggle('busy',!$('product').hidden||!$('film').hidden)};
-for(const f of ['product','home','film'])$(f).addEventListener('input',touch);
+let list=[],editing=null,reel=[],film=null,atlas=[],place=null,clips=[],dirty=false,at='',saved={};
+const touch=()=>{dirty=true;$('homesave').hidden=$('home').hidden;document.body.classList.toggle('busy',!$('home').hidden||!$('product').hidden||!$('film').hidden||!$('place').hidden)};
+const settled=()=>{dirty=false;$('homesave').hidden=true;document.body.classList.toggle('busy',!$('product').hidden||!$('film').hidden||!$('place').hidden)};
+for(const f of ['product','home','film','place'])$(f).addEventListener('input',touch);
 
 // what is saved now for a one-image box. Names starting with p_ belong to the product being edited
 const kept1=k=>(k==='f_poster'?film?.poster:k==='f_clip'?(film?.clip?.startsWith('/')?film.clip:''):k.startsWith('p_')?editing?.[k.slice(2)]:saved[k])||'';
@@ -382,11 +387,11 @@ async function unzip(f){
 $('putback').firstChild.onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
  let zip,b={},made=0,root='';say('Reading the backup');
  try{zip=await unzip(f);root=Object.keys(zip).find(n=>/(^|\/)products\.json$/.test(n)).slice(0,-13);
-  for(const k of ['products','settings','films','orders','leads','subs','reviews','news','stats'])if(zip[root+k+'.json'])b[k]=JSON.parse(await (await zip[root+k+'.json'].blob()).text());
+  for(const k of ['products','settings','films','places','orders','leads','subs','reviews','news','stats'])if(zip[root+k+'.json'])b[k]=JSON.parse(await (await zip[root+k+'.json'].blob()).text());
   if(zip[root+'backup.json'])made=JSON.parse(await (await zip[root+'backup.json'].blob()).text()).made;if(!Array.isArray(b.products)||!b.settings)throw 0}
  catch{return say('That is not a backup from this store.')}
  say('');const live=b.products.filter(p=>!p.deleted).length,some=(n,x)=>n+' '+x+(n===1?'':'s');
- $('undosay').textContent=(made?'Made '+new Date(made).toLocaleString([],{dateStyle:'long',timeStyle:'short'})+'. ':'')+`It has ${some(live,'product')} and ${some(b.films?.length||0,'film')}.`;
+ $('undosay').textContent=(made?'Made '+new Date(made).toLocaleString([],{dateStyle:'long',timeStyle:'short'})+'. ':'')+`It has ${some(live,'product')}, ${some(b.films?.length||0,'film')} and ${some(b.places?.length||0,'place')}.`;
  $('undo').showModal();$('undono').onclick=()=>$('undo').close();
  $('undogo').onclick=async()=>{$('undo').close();const box=$('safe');box.classList.add('going');dirty=true;
   const ask=async(u,o)=>{const r=await fetch('/admin/api/restore'+u,o);if(!r.ok)throw new Error((await r.json().catch(()=>({}))).error||'');return r.json()},json=(u,x)=>ask(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(x)});
@@ -403,7 +408,7 @@ const getProducts=async()=>{list=await (await fetch('/admin/api/products')).json
  try{localStorage.setItem('owner',Date.now()+30*864e5)}catch{}};
 async function route(){
  const [view,id]=(location.hash.slice(1)||'products').split('/');say('');at=location.hash;quietly();
- const s=await getSettings(),form=view==='new'||view==='edit',cut=view==='film';await getProducts();if(cut||view==='films')reel=await (await fetch('/admin/api/films')).json();
+ const s=await getSettings(),form=view==='new'||view==='edit',cut=view==='film',spot=view==='place';await getProducts();if(spot||view==='places')atlas=await (await fetch('/admin/api/places')).json();if(cut||view==='films')reel=await (await fetch('/admin/api/films')).json();
  if(view==='home'){const f=$('home');f.reset();saved=s;
   for(const k of ['brand','headline','sub','heading','wipe_text','contact_title','contact_text','policy','about','instagram','tiktok','youtube','spotify','gear','glow_mode','product_glow','name_mode','color1','color2','color3'])f.elements[k].value=s[k];
   document.querySelectorAll('#home [data-one]').forEach(d=>shot(d.dataset.one,s[d.dataset.one]));looks();
@@ -415,13 +420,15 @@ async function route(){
   pick.covers=(editing?.covers||[]).map((src,old)=>({src,old}));pick.files=(editing?.files||[]).map((f,old)=>({...f,old}));pick.sounds=(editing?.sounds||[]).map((s,old)=>({...s,old}));f.elements.sound_on.checked=!!editing?.sound_on;soundset();drawPick('covers');drawPick('files');drawPick('sounds');for(const k of ['p_before','p_after'])shot(k,kept1(k));setDesc(editing?.desc||'');if(editing?.drop>Date.now()){f.elements.when.value='later';f.elements.drop_at.value=local(editing.drop);put('early',editing.early||0)}drops();sale();vis()}
  else if(view==='sales'){saved=s;salesView(id)}
  else if(view==='films')drawFilms();
+ else if(view==='places')drawPlaces();
+ else if(spot)placeForm(id);
  else if(cut){const f=$('film');f.reset();film=reel.find(x=>x.id===id)||null;$('filmtitle').textContent=film?'Edit film':'Add film';$('ytsay').textContent='';looked='';
   if(film){f.elements.link.value=looked=film.yt?(film.tall?'https://www.youtube.com/shorts/':'https://youtu.be/')+film.yt:film.clip?.startsWith('https')?film.clip:'';f.elements.title.value=film.title;f.elements.shape.value=film.tall?'tall':'wide'}
   shot('f_poster',film?.poster);shot('f_clip',kept1('f_clip'));autopic=false;linkRatio=null;tooBig='';shapes();
   $('uses').replaceChildren(...(list.length?list.map(p=>{const l=el('label'),c=el('input');c.type='checkbox';c.name='products';c.value=p.id;c.checked=!!film?.products.includes(p.id);if(p.covers[0]){const i=el('img');i.src=p.covers[0];i.alt='';l.append(i)}l.append(el('span','',p.title+(p.vis==='Visible'?'':' (not visible, so it won\'t show)')),c);return l}):[el('p','mute','Add a product first.')]))}
  else{drawList();safe()}
- $('products').hidden=/^(home|sales|films|film)$/.test(view)||form;$('films').hidden=view!=='films';$('film').hidden=!cut;$('sales').hidden=view!=='sales';$('product').hidden=!form;$('home').hidden=view!=='home';$('back').hidden=$('brand').hidden=!form&&!cut;$('brand').hidden=form||cut;$('back').href=cut?'#films':'#products';
- document.querySelectorAll('nav a').forEach(a=>a.hash==='#'+(cut?'films':/^(home|sales|films)$/.test(view)?view:'products')?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
+ $('places').hidden=view!=='places';$('place').hidden=!spot;$('products').hidden=/^(home|sales|films|film|places|place)$/.test(view)||form;$('films').hidden=view!=='films';$('film').hidden=!cut;$('sales').hidden=view!=='sales';$('product').hidden=!form;$('home').hidden=view!=='home';$('brand').hidden=form||cut||spot;$('back').hidden=!$('brand').hidden;$('back').href=cut?'#films':spot?'#places':'#products';
+ document.querySelectorAll('nav a').forEach(a=>a.hash==='#'+(cut||spot||view==='places'?'films':/^(home|sales|films)$/.test(view)?view:'products')?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
  settled();scrollTo(0,0)}
 async function getSettings(){const s=await (await fetch('/api/settings')).json();$('brand').textContent=s.brand;
  $('glow').style.background=blend(s.color1,s.color2,s.color3);$('glow').classList.add('on');return s}
@@ -481,6 +488,37 @@ $('film').elements.link.addEventListener('input',()=>{clearTimeout(typing);typin
    if(got){linkRatio=got.ratio;shapes();usePic(got.pic)}
    const bad=!got;$('ytsay').style.color=bad?'#ff8a80':'';$('ytsay').textContent=bad?"This browser can't play that video. Check the link, and export it as an MP4 with H.264.":$('p-f_poster').children.length?'Found it. Just add a title.':'Found it, but no picture came through. Add one yourself.'}}catch{$('ytsay').textContent=''}},500)});
 
+// places
+function drawPlaces(){
+ $('placehint').textContent=atlas.length?'Drag to change the order. It is the order of the names under the globe.':'Your places page turns on once you add one.';
+ $('atlas').replaceChildren(...atlas.map(p=>{const r=el('div','row'),grip=el('button','grip'),main=el('a','main'),pic=el('span','pic'),info=el('span'),acts=el('div','acts'),e=el('a','round edit'),del=el('button','round');r.dataset.id=p.id;
+  grip.type='button';grip.setAttribute('aria-label','Move '+p.name);grip.innerHTML='<svg viewBox="0 0 14 20" aria-hidden="true"><circle cx="4" cy="4" r="1.6"/><circle cx="10" cy="4" r="1.6"/><circle cx="4" cy="10" r="1.6"/><circle cx="10" cy="10" r="1.6"/><circle cx="4" cy="16" r="1.6"/><circle cx="10" cy="16" r="1.6"/></svg>';
+  main.href=e.href='#place/'+p.id;main.draggable=false;const c=p.clips.find(c=>c.poster);if(c){const i=el('img');i.src=c.poster;i.alt='';i.draggable=false;pic.append(i)}info.append(el('strong','',p.name),el('span','meta',(p.when?p.when+', ':'')+p.clips.length+(p.clips.length===1?' clip':' clips')));main.append(pic,info);
+  e.title='Edit';e.setAttribute('aria-label','Edit '+p.name);e.append(icon('edit'));del.type='button';del.title='Delete';del.setAttribute('aria-label','Delete '+p.name);del.append(icon('trash'));let sure=0;
+  del.onclick=async()=>{if(!sure){del.classList.add('sure');del.textContent='Delete?';sure=setTimeout(()=>{sure=0;del.classList.remove('sure');del.replaceChildren(icon('trash'))},3500);return}clearTimeout(sure);del.disabled=true;await fetch('/admin/api/places/'+p.id,{method:'DELETE'});await route();say('Deleted.')};
+  acts.append(e,del);r.append(grip,main,acts);movable(r,grip,()=>saveOrder('atlas',atlas,'/admin/api/places/order'));return r}))}
+function spotted(lat,lng,name){const f=$('place').elements;f.lat.value=(+lat).toFixed(5);f.lng.value=(+lng).toFixed(5);const a=el('a','','See it on a map');a.href=`https://www.google.com/maps/search/?api=1&query=${f.lat.value},${f.lng.value}`;a.target='_blank';a.rel='noopener';$('wheresay').style.color='';$('wheresay').replaceChildren((name||f.lat.value+', '+f.lng.value)+'. ',a);$('wherelist').replaceChildren()}
+function placeForm(id){const f=$('place');f.reset();place=atlas.find(p=>p.id===id)||null;$('placetitle').textContent=place?'Edit place':'Add place';for(const k of ['lat','lng'])f.elements[k].value='';$('wheresay').textContent='';$('wherelist').replaceChildren();clips=(place?.clips||[]).map((c,old)=>({...c,old}));
+ if(place){f.elements.name.value=place.name;f.elements.when.value=place.when;spotted(place.lat,place.lng)}drawClips()}
+const where=async()=>{const q=$('whereq').value.trim();if(!q)return;const n=/^\(?\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*\)?$/.exec(q),bad=t=>{$('wheresay').style.color='#ff8a80';$('wheresay').textContent=t};
+ if(n){if(Math.abs(n[1])>90||Math.abs(n[2])>180)return bad('Those numbers are not a place on Earth.');spotted(n[1],n[2]);return touch()}
+ $('wherego').disabled=true;$('wheresay').style.color='';$('wheresay').textContent='Searching...';$('wherelist').replaceChildren();
+ try{const r=await fetch('/admin/api/where?q='+encodeURIComponent(q)),d=await r.json();if(!r.ok)throw new Error(d.error);if(!d.length)bad('Nothing found. Try a bigger place nearby.');else{$('wheresay').textContent='Pick one. Search by OpenStreetMap.';
+  $('wherelist').replaceChildren(...d.map(x=>{const b=el('button','',x.name);b.type='button';b.onclick=()=>{const f=$('place').elements;spotted(x.lat,x.lng,x.name);if(!f.name.value.trim())f.name.value=x.name.split(',')[0].slice(0,60);touch()};return b}))}}
+ catch(e){bad(e.message||'The search did not work. Try again.')}$('wherego').disabled=false};
+$('wherego').onclick=where;for(const [i,b] of [['whereq','wherego'],['cliplink','clipgo']]){$(i).onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$(b).click()}};$(i).addEventListener('input',e=>e.stopPropagation())}
+function drawClips(){$('p-clips').replaceChildren(...clips.map((c,i)=>{const box=el('figure'),bar=el('div','moves'),btn=(t,label,off,fn)=>{const b=el('button');b.append(t);b.type='button';b.title=label;b.setAttribute('aria-label',label);b.disabled=off;b.onclick=()=>{fn();touch();drawClips()};bar.append(b)};
+  const m=el(c.poster?'img':'video');m.src=c.poster||c.src;if(c.poster)m.alt='';else{m.muted=true;m.preload='metadata';m.style.cssText='display:block;width:100%;border-radius:11px'}bar.append(el('span','',String(i+1)));
+  if(clips.length>1){btn('←','Move earlier',!i,()=>clips.splice(i-1,0,clips.splice(i,1)[0]));btn('→','Move later',i===clips.length-1,()=>clips.splice(i+1,0,clips.splice(i,1)[0]))}btn(icon('x'),'Remove',false,()=>clips.splice(i,1));box.append(m,bar);return box}))}
+const addClip=(to,got,more)=>{to.push({ratio:+got.ratio,pic:got.pic,poster:got.pic?URL.createObjectURL(got.pic):'',...more});touch();drawClips()};
+$('add-clips').onchange=async e=>{const all=[...e.target.files],to=clips,bad=[];e.target.value='';for(const [n,f] of all.entries()){if(to.length>=8){bad.push('8 clips is the most.');break}say(all.length>1?`Reading clip ${n+1} of ${all.length}`:'Reading the clip',true);
+  if(f.size>95e6){bad.push(f.name+' is over 95 MB. Export it a bit smaller.');continue}const src=URL.createObjectURL(f),got=await sniff(src);if(to!==clips)return;if(!got)bad.push("This browser can't play "+f.name+'. Export it as an MP4 with H.264.');else if(got.big)bad.push(f.name+': '+got.big);else addClip(to,got,{file:f,src})}say(bad.slice(0,2).join(' '))};
+$('clipgo').onclick=async()=>{const link=$('cliplink').value.trim(),to=clips;if(!link)return;if(!/^https:\/\/[^\s]+\.(mp4|webm)(\?.*)?$/i.test(link))return say('Paste a link straight to the video file, ending in .mp4');if(to.length>=8)return say('8 clips is the most.');$('clipgo').disabled=true;say('Getting the clip',true);
+ let got=/^https:\/\/files\.catbox\.moe\//.test(link)?await sniff('/admin/api/peek?link='+encodeURIComponent(link)):null;if(!got?.pic&&!got?.big)got=await sniff(link,true)||await sniff(link)||got;$('clipgo').disabled=false;if(to!==clips)return;
+ if(!got)return say("That clip did not open. Check the link, and export it as an MP4 with H.264.");if(got.big)return say(got.big);$('cliplink').value='';addClip(to,got,{link,src:link});say('')};
+$('place').onsubmit=e=>{e.preventDefault();const f=e.target.elements;if(!f.lat.value)return point($('whereq'),'Find where it is first.');if(!f.name.value.trim())return point(f.name,'Add a name.');if(!clips.length)return point($('c-clips'),'Add at least one clip.');
+ send(e.target,place?'PUT':'POST','/admin/api/places'+(place?'/'+place.id:''),()=>{location.hash='places';setTimeout(()=>say('Saved.'),500)},d=>{let n=0,k=0;d.append('clips',JSON.stringify(clips.map(c=>{if(c.old!=null)return{old:c.old};const o={ratio:c.ratio};if(c.file){d.append('pl_clips',c.file);o.file=n++}else o.link=c.link;if(c.pic){d.append('pl_posters',new File([c.pic],'frame.jpg',{type:'image/jpeg'}));o.pic=k++}return o})))})};
+
 // sales, read from Stripe
 let orders=[],canEmail=false,ask=0;
 const cash=(c,cur='usd')=>new Intl.NumberFormat('en-US',{style:'currency',currency:cur}).format(c/100);
@@ -488,7 +526,7 @@ const box=(v,t)=>{const x=el('div');x.append(el('b','',v),el('span','',t));retur
 const tally=(ul,rows,none)=>$(ul).replaceChildren(...(rows.length?rows.map(([t,n])=>{const l=el('li');l.append(el('span','',t),el('span','',n.toLocaleString()));return l}):[el('li','mute',none)]));
 let view3='orders';
 function salesView(v){view3=['visitors','emails','reviews','news'].includes(v)?v:'orders';for(const k of ['orders','visitors','emails','reviews','news'])$('v-'+k).hidden=k!==view3;$('range').hidden=['emails','reviews','news'].includes(view3);
- document.querySelectorAll('.views a').forEach(a=>a.hash==='#sales'+(view3==='orders'?'':'/'+view3)?(a.setAttribute('aria-current','true'),setTimeout(()=>a.parentNode.scrollTo({left:a.offsetLeft-a.parentNode.clientWidth/2,behavior:'smooth'}),60)):a.removeAttribute('aria-current'));
+ document.querySelectorAll('#sales .views a').forEach(a=>a.hash==='#sales'+(view3==='orders'?'':'/'+view3)?(a.setAttribute('aria-current','true'),setTimeout(()=>a.parentNode.scrollTo({left:a.offsetLeft-a.parentNode.clientWidth/2,behavior:'smooth'}),60)):a.removeAttribute('aria-current'));
  for(const k of ['bundle_pct','bundle_min','all_pct','up_pct','link_days','max_downloads','review_days'])put(k,saved[k]);dealText();
  return{orders:drawSales,visitors:drawVisits,emails:drawEmails,reviews:drawReviews,news:drawNews}[view3]()}
 async function drawVisits(){const now=++ask;$('sums').replaceChildren();let d;try{d=await (await fetch('/admin/api/stats?days='+days())).json()}catch{return say('Stats could not load. Try again.')}if(now!==ask)return;
