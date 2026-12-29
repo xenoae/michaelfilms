@@ -234,7 +234,7 @@ app.put('/admin/api/products/:id', upload, (req, res) => {
 });
 
 const SET = data('settings.json');
-let settings = { season: '', brand: 'Michaelfilms', headline: '', sub: '', heading: '', before: '', after: '', hero: '', stills: [], photo: '/about.jpg', wipe_text: 'With Michaelfilms color', link_days: '30', max_downloads: '10', review_days: '7', bundle_min: '2', bundle_pct: '10', all_pct: '30', up_id: 'auto', up_pct: '40', address: '', policy: `## License
+let settings = { brand: 'Michaelfilms', headline: '', sub: '', heading: '', before: '', after: '', hero: '', stills: [], photo: '/about.jpg', wipe_text: 'With Michaelfilms color', link_days: '30', max_downloads: '10', review_days: '7', bundle_min: '2', bundle_pct: '10', all_pct: '30', up_id: 'auto', up_pct: '40', address: '', policy: `## License
 
 When you buy something here, you can:
 
@@ -338,7 +338,7 @@ app.put('/admin/api/settings', upload, (req, res) => {
     if (req.files?.[k]) settings[k] = '/uploads/' + req.files[k][0].filename;
     else if (req.body['remove_' + k]) settings[k] = '';
   }
-  for (const [k, ok] of Object.entries({ glow_mode: ['cover', 'colors', 'image', 'none'], product_glow: ['cover', 'home'], season: ['', 'winter'], name_mode: ['cover', 'colors', 'image', 'white'] }))
+  for (const [k, ok] of Object.entries({ glow_mode: ['cover', 'colors', 'image', 'none'], product_glow: ['cover', 'home'], name_mode: ['cover', 'colors', 'image', 'white'] }))
     if (ok.includes(req.body[k])) settings[k] = req.body[k];
   // numbers typed in admin: [lowest, highest, decimals]
   for (const [k, [low, high, dec]] of Object.entries({ bundle_pct: [0, 90, 1], all_pct: [0, 90, 1], up_pct: [0, 90, 1], bundle_min: [2, 50, 0], link_days: [0, 3650, 0], review_days: [0, 60, 0], max_downloads: [1, 1000, 0] })) {
@@ -998,7 +998,6 @@ app.use('/uploads', express.static(data('uploads'), { maxAge: '1y', immutable: t
   // whole films are kept by browsers but not by Cloudflare, whose free plan isn't meant for storing video
   setHeaders: (res, file) => { if (films.some(f => f.clip && f.clip.endsWith(path.basename(file)))) res.set('Cloudflare-CDN-Cache-Control', 'no-store'); } }));
 for (const f of ['favicon.ico', 'icon.png']) app.get('/' + f, (req, res) => res.sendFile(dir(f), { maxAge: '1d' }));
-app.get('/winter.js', (req, res) => res.sendFile(dir('winter.js'), { headers: { 'Cache-Control': 'no-cache' }, cacheControl: false }));
 app.get('/about.jpg', (req, res) => res.sendFile(dir('about.jpg'), { maxAge: '1d' }));
 app.get(['/', '/index.html'], page);
 app.get('/films', (req, res) => playable().length ? page(req, res) : res.redirect('/'));

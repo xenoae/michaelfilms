@@ -634,7 +634,6 @@ onkeydown=e=>{if(e.key==='Escape')toggle(false);};
  for(const [k,n,label] of [['instagram','instagram','Instagram'],['tiktok','tiktok','TikTok'],['youtube','youtube','YouTube'],['spotify','spotify','Spotify'],['gear','amazon','My gear']])if(/^https?:\/\//.test(s[k])){const a=el('a','round');a.href=s[k];a.target='_blank';a.rel='noopener';a.title=label;a.setAttribute('aria-label',label);a.append(logo(n));$('links').append(a)}
  if(s.contact){for(const k of ['contact_title','contact_text']){$(k).textContent=s[k];$(k).hidden=!s[k]}$('mail').hidden=false}
  await Promise.race([document.fonts.load('600 100px Geist'),wait(1500)]);
- if(s.season==='winter'||/[?&]winter\b/.test(location.search))document.head.append(Object.assign(el('script'),{src:'/winter.js'}));
  render(true);
  if(location.search==='?cart=1')toggle(true);
  if(location.search==='?contact=1'){history.replaceState(null,'','/');if(s.contact)$('mail').click()}})();
