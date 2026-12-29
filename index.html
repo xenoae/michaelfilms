@@ -169,6 +169,9 @@ h1{font-weight:600;letter-spacing:-.05em;line-height:1}
 .credit{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:16px 32px;margin-top:22px}.credit h2{flex:1 1 260px;margin:0;font-size:clamp(24px,2.7vw,40px);font-weight:600;letter-spacing:-.045em;line-height:1.1;text-wrap:balance;overflow-wrap:anywhere}.tall .credit h2{flex-basis:100%;font-size:24px}
 .uses{display:flex;flex-wrap:wrap;gap:10px}.use{display:flex;align-items:center;max-width:100%;border:1px solid var(--line);border-radius:18px;padding:7px 9px 7px 7px;background:#0b0b0d99;transition:border-color .4s}@media(hover:hover){.use:hover{border-color:#ffffff66}}
 .use a{display:flex;align-items:center;gap:13px;min-width:0;padding-right:12px}.use img{display:block;width:auto;height:54px;max-width:96px;object-fit:contain;border-radius:8px}.use b{display:block;font-weight:500;line-height:1.25;letter-spacing:-.015em;overflow-wrap:anywhere}.use span span{color:var(--mute);font-size:14px}.use .round{width:44px;height:44px}
+.tagz{position:relative;height:0;z-index:2;align-self:stretch}.tagz .use{position:absolute;left:14px;bottom:14px;max-width:min(400px,calc(100% - 28px));background:#0b0b0dd9;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-color:#ffffff2e;box-shadow:0 14px 40px #0009;transition:opacity .55s,translate .9s var(--slow),border-color .4s;opacity:0;translate:-18px 0;pointer-events:none}.tagz .use.in{opacity:1;translate:0 0;pointer-events:auto}.use s{margin-left:7px;opacity:.7}
+@media(max-width:760px){.tagz .use{left:8px;bottom:8px;width:auto;max-width:calc(100% - 16px);padding:5px 6px 5px 5px;border-radius:15px}.tagz .use img{height:42px}.tagz .use b{font-size:15px}.tagz .use a{gap:10px}}#made .tall .tagz .use img{display:none}
+.ends{margin:0;color:var(--mute);font-variant-numeric:tabular-nums}.ends b{color:#fff;font-weight:500}.stage .ends{text-align:center;margin:0 0 26px;font-size:17px}.info .ends{margin:-12px 0 24px;font-size:15px}.stage .ends:empty{display:none}
 /* the film controls, a slim bar under the box. It opens when a film is playing with sound */
 .keys{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows .6s var(--slow),opacity .5s;position:relative;z-index:1}.keys.up{grid-template-rows:1fr;opacity:1}.keys>div{display:flex;align-items:center;gap:6px;min-width:0;min-height:0;overflow:hidden}.keys:not(.up)>div{visibility:hidden}
 .keys button{flex:none;width:44px;height:44px;margin-top:8px;display:grid;place-items:center;border-radius:50%;color:#fff;transition:background .3s,color .3s}.keys button:first-child{margin-left:-6px}.keys button:last-child{margin-right:-6px}@media(hover:hover){.keys button:hover{background:#fff;color:#000}}.keys button:focus-visible{outline-offset:-3px}.keys .solid svg{fill:currentColor}
@@ -223,7 +226,7 @@ main{transition:opacity .4s}.quick .rv{transition-duration:.6s,.75s,.4s,.4s}.out
 <div class="wipe rv" id="wipe" hidden><img id="after" alt="After"><img id="before" alt="Before"><i id="handle"></i><input type="range" aria-label="Compare before and after" oninput="this.parentNode.style.setProperty('--x',this.value+'%')"></div>
 <div id="drops"></div>
 <h1 id="headline" class="rv"></h1><p id="sub" class="rv"></p><h2 id="heading" class="rv"></h2>
-<div class="stage"><div id="grid"></div><div id="every"></div></div></div>
+<div class="stage"><p class="ends" id="ends"></p><div id="grid"></div><div id="every"></div></div></div>
 <div id="page"></div>
 <section id="about" hidden><img id="photo" class="rv" alt="Michael standing on a foggy green hill" loading="lazy"><div><div id="bio"></div><div id="links" class="rv"></div></div></section>
 </main>
@@ -450,7 +453,7 @@ function keys(f,s){const box=el('div','keys'),row=el('div'),k={t:0,d:0,on:false,
  const film=()=>remote(s.querySelector('iframe,video')),face=(b,n,label)=>{if(b.dataset.n===n)return;b.dataset.n=n;b.replaceChildren(icon(n));b.title=label;b.setAttribute('aria-label',label)};
  const play=btn('pause','Pause',()=>{const on=k.on;k.used=true;set({on:!on,gone:false});on?film().pause():film().play()},'solid'),bar=line('Move through the film'),time=el('time'),snd=btn('sound','Mute',()=>{const m=!k.mute;set({mute:m});film().mute(m)}),vol=line('Volume','vol');
  const deck=()=>s.closest('.deck'),can=document.fullscreenEnabled||(f.clip&&'webkitEnterFullscreen'in HTMLVideoElement.prototype),big=btn('full','Full screen',()=>{if(document.fullscreenElement)document.exitFullscreen();else if(document.fullscreenEnabled)deck().requestFullscreen().catch(()=>{});else s.querySelector('video')?.webkitEnterFullscreen?.()});
- const set=x=>{Object.assign(k,x);s.classList.toggle('tap',!!k.wait);face(play,k.on?'pause':'play',k.on?'Pause':'Play');face(snd,k.mute?'hush':'sound',k.mute?'Unmute':'Mute');if(!k.drag&&k.d){bar.value=k.t/k.d*1000;paint(bar)}bar.setAttribute('aria-valuetext',clock(k.t)+' of '+clock(k.d));time.textContent=k.gone?"This film can't load right now":k.wait?'Tap the film to start it':k.d?clock(k.t)+' / '+clock(k.d):''};
+ const set=x=>{Object.assign(k,x);s.classList.toggle('tap',!!k.wait);face(play,k.on?'pause':'play',k.on?'Pause':'Play');face(snd,k.mute?'hush':'sound',k.mute?'Unmute':'Mute');if(!k.drag&&k.d){bar.value=k.t/k.d*1000;paint(bar)}bar.setAttribute('aria-valuetext',clock(k.t)+' of '+clock(k.d));if(k.on||k.drag)box.tags?.at(k.t,k.d);time.textContent=k.gone?"This film can't load right now":k.wait?'Tap the film to start it':k.d?clock(k.t)+' / '+clock(k.d):''};
  bar.oninput=()=>{k.drag=true;set({t:bar.value/1000*k.d});paint(bar);clearTimeout(k.later);k.later=setTimeout(()=>film().seek(k.t),120)};bar.onchange=()=>{clearTimeout(k.later);film().seek(k.t);setTimeout(()=>k.drag=false,350)};
  vol.oninput=()=>{loud=+vol.value;paint(vol);film().vol(loud);const m=!loud;if(m!==k.mute){set({mute:m});film().mute(m)}};paint(vol);
  row.append(play,bar,time,snd,vol);if(can)row.append(big);box.append(row);box.set=set;box.k=k;set({});return box}
@@ -462,7 +465,7 @@ addEventListener('message',e=>{if(!/^https:\/\/www\.youtube(-nocookie)?\.com$/.t
  if(!on)return;if(st===0&&(i.ran||s.going)){finish();return}
  const k={};if(st===1||st===3)Object.assign(k,{on:true,wait:false});if(st===2||st===5)k.on=false;if(x.currentTime>=0&&Date.now()>(i.calm||0))k.t=x.currentTime;if(x.duration>0)k.d=x.duration;if(typeof x.muted==='boolean'&&Date.now()>(i.calm||0))k.mute=x.muted;now.keys.set(k)});
 const finish=()=>{if(document.fullscreenElement)document.exitFullscreen();still();near()};
-function still(){clearTimeout(dwell);if(!now)return;const s=now.screen;now=null;const on=s.classList.contains('on'),bar=s.parentNode.querySelector('.keys');if(bar){bar.classList.remove('up');setTimeout(()=>bar.remove(),600)}s.going=false;s.classList.remove('live','on','tap');const i=s.querySelector('iframe,video');if(i){if(i.pause){i.onerror=i.onplaying=i.onended=i.ontimeupdate=i.onplay=i.onpause=i.onvolumechange=i.onclick=null;i.pause()}if(on&&!i.pause)gone(i);else setTimeout(()=>gone(i),700)}}
+function still(){clearTimeout(dwell);if(!now)return;const s=now.screen;now=null;const on=s.classList.contains('on'),bar=s.parentNode.querySelector('.keys');{const t=s.parentNode.querySelector('.tagz');if(t){t.querySelector('.in')?.classList.remove('in');setTimeout(()=>t.remove(),700)}}if(bar){bar.classList.remove('up');setTimeout(()=>bar.remove(),600)}s.going=false;s.classList.remove('live','on','tap');const i=s.querySelector('iframe,video');if(i){if(i.pause){i.onerror=i.onplaying=i.onended=i.ontimeupdate=i.onplay=i.onpause=i.onvolumechange=i.onclick=null;i.pause()}if(on&&!i.pause)gone(i);else setTimeout(()=>gone(i),700)}}
 /* one that is playing with sound keeps going until it is mostly scrolled away */
 function near(){if(document.fullscreenElement)return;if(now?.screen.classList.contains('on')){const r=now.screen.getBoundingClientRect(),seen=Math.min(r.bottom,innerHeight)-Math.max(r.top,0);if(seen>Math.min(r.height,innerHeight)*.3)return;still()}
  const all=$('page').querySelectorAll('#films .film');if(!all.length)return;
@@ -478,7 +481,7 @@ function watch(f,s){
  const x=s.closest('.film');let v=now===x?s.querySelector('iframe,video'):null;
  hush();if(now!==x)still();clearTimeout(dwell);now=x;const old=!!v;
  if(!v){s.querySelectorAll('iframe,video').forEach(gone);v=f.clip?clip(f,true):tube(f,true);s.querySelector('img').after(v);crisp(v)}
- s.parentNode.querySelectorAll('.keys').forEach(b=>b.remove());x.keys=keys(f,s);s.after(x.keys);x.keys.offsetHeight;x.keys.classList.add('up');
+ s.parentNode.querySelectorAll('.keys').forEach(b=>b.remove());x.keys=keys(f,s);s.after(x.keys);s.parentNode.querySelectorAll('.tagz').forEach(b=>b.remove());x.keys.tags=tags(f,s);if(x.keys.tags)s.after(x.keys.tags);x.keys.offsetHeight;x.keys.classList.add('up');
  s.classList.add('on');if($('films'))glow(pic(f.poster));if(f.clip)v.tabIndex=0;else v.tabIndex=-1;v.removeAttribute('aria-hidden');
  const go=remote(v),bar=x.keys,start=()=>{v.calm=Date.now()+700;go.vol(loud||100);go.mute(false);if(old)go.seek(0);go.play()};if(!loud)loud=100;bar.set({on:true,mute:false});
  if(f.clip){v.loop=false;v.onended=finish;v.onerror=()=>v.src&&bar.set({on:false,gone:true});if(v.error)v.onerror();v.ontimeupdate=v.onloadedmetadata=()=>bar.set({t:v.currentTime,d:v.duration||0});v.onplay=()=>bar.set({on:true});v.onpause=()=>bar.set({on:false});v.onvolumechange=()=>bar.set({mute:v.muted});v.onclick=()=>v.paused?go.play():go.pause();if(v.duration)bar.set({d:v.duration});start();s.classList.add('live')}
@@ -488,10 +491,23 @@ function watch(f,s){
  bar.querySelector('button').focus({preventScroll:true})}
 /* one preset under a film: opens its page, or goes straight in the bag */
 function use(p){const u=el('div','use'),a=el('a'),t=el('span');let i;a.href='/?p='+p.id;if(p.covers[0]){i=el('img');i.src=p.covers[0];i.alt='';a.append(i)}
- t.append(el('b','',p.title),el('span','',cost(p)));a.append(t);a.onclick=e=>{if(e.ctrlKey||e.metaKey||e.shiftKey)return;e.preventDefault();go(a.href)};
+ {const c=el('span','',cost(p));if(p.was)c.append(el('s','',money(p.was)));t.append(el('b','',p.title),c)}a.append(t);a.onclick=e=>{if(e.ctrlKey||e.metaKey||e.shiftKey)return;e.preventDefault();go(a.href)};
  const b=iconBtn('round',p.free?'mail':cart.some(c=>c.id===p.id)?'check':'add',(p.free?'Get it free by email: ':'Add to cart: ')+p.title);
  if(p.free)b.onclick=()=>gift(p);else{b.dataset.add=p.id;b.onclick=async()=>{if(cart.some(c=>c.id===p.id)){toggle(true);return}cart.push({id:p.id,title:p.title,price:p.price,cover:p.covers[0]});b.replaceChildren(icon('check'));await fly(i);keep()}}
  u.append(a,b);return u}
+/* while a film plays, the presets in it slide in when they are used. Ones without a time are spread over the film */
+function tags(f,s){const id=new URLSearchParams(location.search).get('p'),list=f.products.map(x=>all.find(p=>p.id===x)).filter(p=>p&&p.id!==id),box=el('div','tagz');if(!list.length)return null;
+ const free=list.filter(p=>!f.at?.[p.id]?.length),plan=d=>[...list.flatMap(p=>(f.at?.[p.id]||[]).map(t=>[t,p])),...free.map((p,i)=>[Math.max(1.5,d*(i+.2)/free.length),p])].sort((a,b)=>a[0]-b[0]);
+ let on=null,d0=0,times=[];
+ box.onclick=e=>{const a=e.target.closest('a,[data-add]');if(a&&document.fullscreenElement&&(a.tagName==='A'||cart.some(c=>c.id===a.dataset.add)))document.exitFullscreen()};
+ box.at=(t,d)=>{if(!(d>0))return;if(d!==d0){d0=d;times=plan(d)}let hit=null;for(const x of times)if(x[0]<=t+.05&&t<x[0]+7)hit=x;
+  if(hit===on)return;const old=box.querySelector('.in');if(old&&!hit&&old.matches(':hover,:focus-within'))return;on=hit;if(old){old.classList.remove('in');setTimeout(()=>old.remove(),900)}
+  if(hit){const u=use(hit[1]);box.append(u);u.offsetHeight;u.classList.add('in')}};
+ return box}
+/* a sale counts down, and the page gets the normal prices back the moment it is over */
+function endsIn(e){const run=()=>{const s=Math.ceil((look.saleEnds-Date.now())/1000);if(s<=0){e.replaceChildren();return}const d=Math.floor(s/86400),h=Math.floor(s/3600)%24,m=Math.floor(s/60)%60;
+  const t=d?`${d}d ${h}h`:h?`${h}h ${m}m`:`${m}m ${String(s%60).padStart(2,'0')}s`;if(e.dataset.t!==t){e.dataset.t=t;e.replaceChildren('Sale ends in ',el('b','',t))}};run();const i=setInterval(()=>{if(e.isConnected){e.seen=true;run()}else if(e.seen)clearInterval(i)},1000);return e}
+function saleOver(){const left=look.saleEnds-Date.now();if(left>0)return setTimeout(saleOver,Math.min(left+300,6e8));const go=()=>now?.screen.classList.contains('on')||document.querySelector('dialog[open]')?setTimeout(go,3000):location.reload();setTimeout(go,Math.random()*2500)}
 function filmsPage(){const s=el('section');s.id='films';s.append(el('h1','','Films'));
  for(const f of films){const x=el('article','film rv'+(f.tall?' tall':'')),c=el('div','credit'),u=el('div','uses'),list=f.products.map(id=>all.find(p=>p.id===id)).filter(Boolean);x.film=f;sized(x,f);x.screen=screen(f);u.append(...list.map(use));c.append(el('h2','',f.title));if(list.length)c.append(u);x.append(deck(x.screen),c);s.append(x)}return s}
 function made(id){const list=films.filter(f=>f.products.includes(id));if(!list.length)return '';const s=el('section'),row=el('div');s.id='made';
@@ -537,6 +553,7 @@ function product(p){
  const more=el('div','more');if(p.sounds)more.append(sounds(p.sounds));if(p.before&&p.after)more.append(slider(p.before,p.after));more.append(...p.covers.slice(1).map((src,n)=>shot(src,n+1)));
  const price=el('div','price');price.append(cost(p));
  if(p.was)price.append(el('s','',money(p.was)),el('small','',`−${Math.round((1-p.price/p.was)*100)}%`));
+ const until=p.was&&look.saleEnds?endsIn(el('p','ends')):'';
  const actions=el('div','actions'),buy=el('button','pay'),has=cart.some(c=>c.id===p.id),add=iconBtn('round',has?'check':'add','Add to cart');
  buy.setAttribute('aria-label','Buy now');buy.title='Buy now';buy.append(icon('bolt'),money(p.price));buy.onclick=()=>checkout([p.id],buy,keysTo[p.id]);
  if(p.free){buy.replaceChildren(icon('mail'),'Free');buy.setAttribute('aria-label','Get it free by email');buy.title='Get it free by email';buy.onclick=()=>gift(p)}
@@ -555,6 +572,7 @@ function product(p){
   if(full){const b=el('button','all rv',`Get all ${packs().length} packs for ${cash(q.total)}`);b.onclick=addAll;info.append(b)}}
  info.append(d);if(p.files)info.append(files);
  if(p.reviews?.length){const t=el('button','rate rv');t.append(stars(score(p)),`${score(p)} (${p.reviews.length})`);t.setAttribute('aria-label',`${score(p)} out of 5, see ${many(p.reviews.length)}`);t.onclick=()=>$('reviews').scrollIntoView({behavior:calm?'instant':'smooth'});info.firstChild.after(t)}
+ if(until&&actions.parentNode)actions.before(until);
  for(const e of [back,info.firstChild,price,actions,files])e.classList.add('rv');for(const e of info.querySelectorAll('h1,.rate,.price,.actions'))e.dataset.now=1;
  a.append(left,info,more);wrap.append(back,a);return wrap}
 
@@ -624,7 +642,7 @@ onkeydown=e=>{if(e.key==='Escape')toggle(false);};
 (async()=>{
  const [s,list,reel,next,map]=await Promise.all([get('/api/settings'),get('/api/products'),get('/api/films').catch(()=>null),get('/api/drops').catch(()=>null),get('/api/places').catch(()=>null)]);spots=map||[];$('roam').hidden=$('roam2').hidden=!spots.length;all=list;drops=(next||[]).map(timed);films=reel||[];$('watch').hidden=$('watch2').hidden=!films.length;
  for(const k of ['headline','sub','heading'])$(k).textContent=s[k];
- look=s;deal={min:+s.bundle_min,pct:+s.bundle_pct,allPct:+s.all_pct,up:s.up_id,upPct:+s.up_pct};$('terms').hidden=!s.policy;$('foot').hidden=!s.policy&&!films.length&&!spots.length;{let mine=s.admin;try{mine||=+localStorage.getItem('owner')>Date.now()}catch{}$('manage').hidden=!mine}Promise.all(all.map(p=>freeze(p.covers[0]))).then(()=>$('home').hidden||location.pathname==='/films'||location.pathname==='/places'||homeLight(all.find(p=>p.id===last)||all[0]));$('brand').textContent=document.title=s.brand;
+ look=s;if(s.sale){look.saleEnds=s.sale.ends;endsIn($('ends'));saleOver()}deal={min:+s.bundle_min,pct:+s.bundle_pct,allPct:+s.all_pct,up:s.up_id,upPct:+s.up_pct};$('terms').hidden=!s.policy;$('foot').hidden=!s.policy&&!films.length&&!spots.length;{let mine=s.admin;try{mine||=+localStorage.getItem('owner')>Date.now()}catch{}$('manage').hidden=!mine}Promise.all(all.map(p=>freeze(p.covers[0]))).then(()=>$('home').hidden||location.pathname==='/films'||location.pathname==='/places'||homeLight(all.find(p=>p.id===last)||all[0]));$('brand').textContent=document.title=s.brand;
  if(s.before&&s.after){$('before').src=s.before;$('after').src=s.after;$('wipe').hidden=false;$('wipe_text').textContent=s.wipe_text;$('wipe_text').hidden=!s.wipe_text}
  cart=cart.filter(c=>all.some(p=>p.id===c.id&&!p.free)).map(c=>{const p=all.find(p=>p.id===c.id);return{id:p.id,title:p.title,price:p.price,cover:p.covers[0]}});
  keep();

@@ -312,7 +312,7 @@ if (fs.existsSync(DB) && fs.existsSync(SET)) {
   for (const d of ['uploads', 'files']) for (const n of fs.readdirSync(data(d)))
     if (/^[0-9a-f]{8}-[0-9a-f-]{27}(\.\w+)*$/.test(n) && !now.has(`/${d}/${n}`) && Date.now() - fs.statSync(data(`${d}/${n}`)).mtimeMs > 36e5) drop(`/${d}/${n}`);
 }
-app.get('/api/settings', (req, res) => res.set('Cache-Control', 'private, no-store').json({ ...settings, globe: GLOBE, stills: undefined, address: undefined, up_id: upsell()?.id || '', up_pick: settings.up_id, contact: !!(RESEND_API_KEY && CONTACT_EMAIL), admin: isAdmin(req) }));
+app.get('/api/settings', (req, res) => res.set('Cache-Control', 'private, no-store').json({ ...settings, globe: GLOBE, sale: saleOn() ? { ends: settings.sale.ends } : undefined, stills: undefined, address: undefined, up_id: upsell()?.id || '', up_pick: settings.up_id, contact: !!(RESEND_API_KEY && CONTACT_EMAIL), admin: isAdmin(req) }));
 
 // contact form: emails you, with the visitor as the reply address
 const sent = new Map(); let today = '', messages = 0;
@@ -360,15 +360,32 @@ app.put('/admin/api/settings', upload, (req, res) => {
 // soft delete, so past buyers keep their downloads
 app.delete('/admin/api/products/:id', (req, res) => { const p = find(req.params.id); if (p) { const before = inUse(); p.deleted = true; save(); tidy(before); } res.json({ ok: true }); });
 
-const onSale = () => products.filter(p => !p.deleted && p.vis === 'Visible' && released(p));
-const soon = p => ({ ...view(p), wait: p.drop - Date.now(), files: undefined });
+// a sale keeps the real price on the product and lays the sale price over it until the end time, so it stops by itself
+const saleOn = () => !!settings.sale?.on && settings.sale.ends > Date.now();
+const priced = p => { const s = p && !p.free && saleOn() ? Number(settings.sale.prices?.[p.id]) : 0; return s >= .5 && s < p.price ? { ...p, price: s.toFixed(2), was: p.price } : p; };
+const onSale = () => products.filter(p => !p.deleted && p.vis === 'Visible' && released(p)).map(priced);
+app.get('/admin/api/sale', (req, res) => res.json({ on: false, ends: 0, prices: {}, ...settings.sale, live: saleOn() }));
+app.put('/admin/api/sale', express.json(), (req, res) => {
+  const b = req.body || {}, on = b.on === true, ends = Number(b.ends), prices = {};
+  for (const [id, v] of Object.entries(b.prices || {})) {
+    const p = find(id), n = Math.round(Number(v) * 100) / 100; if (!p || p.free || v === '' || v == null) continue;
+    if (!(n >= .5 && n < p.price)) { if (on) return res.status(400).json({ error: `${p.title} is $${p.price}, so its sale price has to be lower than that and at least $0.50.`, id }); continue; }
+    prices[id] = n;
+  }
+  if (on && !Object.keys(prices).length) return res.status(400).json({ error: 'Give at least one pack a sale price.' });
+  if (on && !(ends > Date.now() + 6e4)) return res.status(400).json({ error: 'Pick an end time that is still ahead.' });
+  if (on && ends > Date.now() + 60 * 864e5) return res.status(400).json({ error: 'A sale can run for 60 days at most.' });
+  settings.sale = { on, ends: ends > 0 ? ends : 0, prices };
+  fs.writeFileSync(SET, JSON.stringify(settings, null, 2)); res.json({ ...settings.sale, live: saleOn() });
+});
+const soon = p => ({ ...view(priced(p)), wait: p.drop - Date.now(), files: undefined });
 app.get('/api/products', (req, res) => res.json(onSale().map(view)));
 app.get('/api/drops', (req, res) => res.set('Cache-Control', 'no-store').json(products.filter(p => !p.deleted && p.vis === 'Visible' && !released(p)).sort((a, b) => a.drop - b.drop).map(soon)));
 app.get('/api/products/:id', (req, res) => {
   const p = find(req.params.id);
   if (!p || p.vis === 'Invisible') return res.status(404).json({});
   if (!released(p)) return res.set('Cache-Control', 'no-store').json({ ...soon(p), open: hasEarly(p, req.query.early), reviews: [] });
-  res.json({ ...view(p), reviews: reviews.filter(x => x.product === p.id && x.state === 'on').sort((a, b) => b.at - a.at).map(({ name, stars, text, at }) => ({ name, stars, text, at })) });
+  res.json({ ...view(priced(p)), reviews: reviews.filter(x => x.product === p.id && x.state === 'on').sort((a, b) => b.at - a.at).map(({ name, stars, text, at }) => ({ name, stars, text, at })) });
 });
 
 // ---- films: a direct link to a video file (Catbox or anywhere else), a YouTube link, or an upload
@@ -454,7 +471,10 @@ async function saveFilm(req, res) {
   const keep = old?.poster && !req.body.remove_f_poster && (!yt || yt === old.yt), poster = mine ? '/uploads/' + mine.filename : keep ? old.poster : yt ? await thumb(yt) : '';
   if (!poster) return no(yt ? 'YouTube has no picture for that video yet. Add one yourself, or try again in a few minutes.' : 'Add a picture to show before it plays.');
   const before = inUse(), shape = Number(req.body.ratio), ratio = clip && shape >= .3 && shape <= 4 ? shape : 0;
-  const f = { id: old?.id || crypto.randomUUID(), yt, clip, ratio, title, tall: ratio ? ratio < 1 : req.body.shape === 'tall', poster, products: [].concat(req.body.products || []).filter(id => find(id)) };
+  // when each preset's tag slides in, in seconds. None means it is spread out by itself
+  let marks; try { marks = JSON.parse(req.body.at); } catch {}
+  const at = marks && typeof marks === 'object' ? Object.fromEntries(Object.entries(marks).filter(([id, t]) => find(id) && Array.isArray(t)).map(([id, t]) => [id, [...new Set(t.map(Number).filter(n => n >= 0 && n < 36000))].sort((a, b) => a - b).slice(0, 6)]).filter(([, t]) => t.length)) : old?.at || {};
+  const f = { id: old?.id || crypto.randomUUID(), at, yt, clip, ratio, title, tall: ratio ? ratio < 1 : req.body.shape === 'tall', poster, products: [].concat(req.body.products || []).filter(id => find(id)) };
   films = old ? films.map(x => x.id === f.id ? f : x) : [f, ...films];
   saveFilms(); tidy(before); res.json({ ok: true });
 }
@@ -535,7 +555,7 @@ const packIds = ids => Object.fromEntries(Array.from({ length: Math.ceil(ids.len
 const idsIn = m => Object.keys(m || {}).filter(k => /^products(_\d+)?$/.test(k)).sort((a, b) => a.length - b.length || (a < b ? -1 : 1)).flatMap(k => m[k].split(',')).filter(Boolean);
 
 app.post('/api/checkout', express.json(), async (req, res) => {
-  const items = [...new Set([].concat(req.body?.ids || []))].map(find).filter(p => p && p.vis !== 'Invisible' && !p.free && (released(p) || hasEarly(p, req.body?.early)));
+  const items = [...new Set([].concat(req.body?.ids || []))].map(find).map(priced).filter(p => p && p.vis !== 'Invisible' && !p.free && (released(p) || hasEarly(p, req.body?.early)));
   if (!items.length || items.length > 50) return res.status(400).json({ error: 'Choose 1 to 50 available packs.' });
   if (!stripe) return res.status(503).json({ error: 'Payments not set up yet' });
   const q = quote(items, onSale().filter(p => !p.free), dealNow()), label = { all: 'Everything bundle', bundle: 'Bundle discount' }[q.kind] || 'Cart offer';
@@ -741,7 +761,7 @@ async function postRound() {
         try {
           await post(x.email, kind === 'early'
             ? letter({ t: x.token, link, picture, button: "You're in early", subject: `${p.title}: you're in early`, body: `Hi,\n\nYou've bought from me before, so you can get **${p.title}** right now. It opens for everyone ${when(p.drop)}.\n\nThis link is just for you.` })
-            : letter({ t: x.token, link, picture, button: p.free ? 'Get it free' : `Get it for $${p.price}`, subject: `${p.title} is out`, body: `Hi,\n\nYou asked me to tell you when **${p.title}** drops. It's out now.` }), `drop/${kind}/${x.token}`);
+            : letter({ t: x.token, link, picture, button: p.free ? 'Get it free' : `Get it for $${priced(p).price}`, subject: `${p.title} is out`, body: `Hi,\n\nYou asked me to tell you when **${p.title}** drops. It's out now.` }), `drop/${kind}/${x.token}`);
           if (kind === 'out') x.gotOut = Date.now();
         } catch (e) { if (kind === 'early') delete x.gotEarly; if (!e.busy) x.tries = (x.tries || 0) + 1; console.error('Drop email:', e.message); if (e.busy) break; }
         saveSubs(); await pause(PACE);
@@ -1027,7 +1047,7 @@ const plain = html => sanitize(html.replace(/<\/(p|li|h\d|blockquote)>/g, ' '), 
 const shorten = t => t.length > 180 ? t.slice(0, 177).replace(/\s+\S*$/, '') + '...' : t;
 const PAGE = fs.readFileSync(dir('index.html'), 'utf8');
 function page(req, res) {
-  const p = typeof req.query.p === 'string' && find(req.query.p), shown = p && p.vis !== 'Invisible' ? p : null;
+  const p = typeof req.query.p === 'string' && find(req.query.p), shown = p && p.vis !== 'Invisible' ? priced(p) : null;
   const reel = req.path === '/films', world = req.path === '/places', title = shown ? shown.title : reel ? 'Films by ' + settings.brand : world ? 'Places, ' + settings.brand : settings.brand, url = BASE_URL + (shown ? '/?p=' + shown.id : reel ? '/films' : world ? '/places' : '/');
   const about = shorten(shown && !released(shown) ? `Drops ${when(shown.drop)}. ${plain(describe(shown.desc))}`.trim() : shown ? `${shown.free ? 'Free' : '$' + shown.price}${shown.was ? ` (was $${shown.was})` : ''}. ${plain(describe(shown.desc))}`.trim() : reel ? 'My films, and the presets behind them.' : world ? `Spin the globe and see what I filmed in ${places.slice(0, 3).map(p => p.name).join(', ')}${places.length > 3 ? ' and more' : ''}.` : settings.headline || settings.sub || 'After Effects and DaVinci Resolve presets.');
   const cover = reel ? playable()[0].poster : world ? seen1() || '0' : shown?.covers[0] || products.find(p => !p.deleted && p.vis === 'Visible' && p.covers[0])?.covers[0] || '0', image = `${BASE_URL}/preview/${reel ? 'films' : world ? 'places' : shown ? shown.id : 'home'}.jpg?v=${path.basename(cover).slice(0, 8)}`;
