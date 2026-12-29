@@ -42,23 +42,24 @@ const clean = html => sanitize(html, {
   transformTags: { a: sanitize.simpleTransform('a', { target: '_blank', rel: 'noopener' }) }
 }).trim();
 const describe = d => !d || /^\s*</.test(d) ? clean(d || '') : clean(marked.parse(d.replace(/\r/g, ''), { breaks: true })).replace(/<\/(p|ul|ol|h[2-4])>\s*(?=<)/g, (m, t) => /^(p|ul|ol)$/.test(t) ? `</${t}><p></p>` : `</${t}>`).replace(/(<li>(?:(?!<\/li>).)*)<p><\/p>/gs, '$1');
-const view = ({ files, ...p }) => ({ ...p, desc: describe(p.desc), files: files.map(f => {
+const view = ({ files, sound_on, sounds, ...p }) => ({ ...p, sounds: sound_on && sounds?.length ? sounds : undefined, desc: describe(p.desc), files: files.map(f => {
   let size = 0; try { size = fs.statSync(data('files/' + f.stored)).size; } catch {}
   return { ext: path.extname(f.name).slice(1).toUpperCase() || 'FILE', size };
 }) });
 
-const MEDIA = ['covers', 'before', 'after', 'hero', 'stills', 'photo', 'glow_image', 'name_image', 'desc_image', 'p_before', 'p_after', 'f_poster', 'f_clip'];
+const MEDIA = ['covers', 'before', 'after', 'hero', 'photo', 'glow_image', 'name_image', 'desc_image', 'p_before', 'p_after', 'f_poster', 'f_clip', 's_files'];
 const IMG = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp' };
 const GIF = ['covers', 'desc_image']; // these can also be animated GIFs
 const VID = { 'video/mp4': '.mp4', 'video/webm': '.webm' };
+const AUD = { 'audio/mpeg': '.mp3', 'audio/wav': '.wav', 'audio/mp4': '.m4a' }; // the admin page sends one of these three, going by the file's ending
 const upload = multer({
   storage: multer.diskStorage({
     destination: (req, f, cb) => cb(null, data(MEDIA.includes(f.fieldname) ? 'uploads' : 'files')),
-    filename: (req, f, cb) => cb(null, crypto.randomUUID() + (MEDIA.includes(f.fieldname) ? IMG[f.mimetype] || VID[f.mimetype] || '.gif' : ''))
+    filename: (req, f, cb) => cb(null, crypto.randomUUID() + (MEDIA.includes(f.fieldname) ? IMG[f.mimetype] || VID[f.mimetype] || AUD[f.mimetype] || '.gif' : ''))
   }),
-  fileFilter: (req, f, cb) => cb(null, !MEDIA.includes(f.fieldname) || (f.mimetype in IMG && f.fieldname !== 'f_clip') || (f.fieldname === 'f_clip' && f.mimetype in VID) || (GIF.includes(f.fieldname) && f.mimetype === 'image/gif') || (f.fieldname === 'hero' && f.mimetype in VID)),
+  fileFilter: (req, f, cb) => cb(null, !MEDIA.includes(f.fieldname) || (f.fieldname === 's_files' && f.mimetype in AUD) || (f.mimetype in IMG && !['f_clip', 's_files'].includes(f.fieldname)) || (f.fieldname === 'f_clip' && f.mimetype in VID) || (GIF.includes(f.fieldname) && f.mimetype === 'image/gif') || (f.fieldname === 'hero' && f.mimetype in VID)),
   limits: { fileSize: 5 * 1024 ** 3 }
-}).fields([{ name: 'files', maxCount: 20 }, { name: 'covers', maxCount: 9 }, { name: 'before', maxCount: 1 }, { name: 'after', maxCount: 1 }, { name: 'hero', maxCount: 1 }, { name: 'photo', maxCount: 1 }, { name: 'stills', maxCount: 20 }, { name: 'glow_image', maxCount: 1 }, { name: 'name_image', maxCount: 1 }, { name: 'desc_image', maxCount: 1 }, { name: 'p_before', maxCount: 1 }, { name: 'p_after', maxCount: 1 }, { name: 'f_poster', maxCount: 1 }, { name: 'f_clip', maxCount: 1 }]);
+}).fields([{ name: 'files', maxCount: 20 }, { name: 'covers', maxCount: 9 }, { name: 'before', maxCount: 1 }, { name: 'after', maxCount: 1 }, { name: 'hero', maxCount: 1 }, { name: 'photo', maxCount: 1 }, { name: 'glow_image', maxCount: 1 }, { name: 'name_image', maxCount: 1 }, { name: 'desc_image', maxCount: 1 }, { name: 'p_before', maxCount: 1 }, { name: 'p_after', maxCount: 1 }, { name: 'f_poster', maxCount: 1 }, { name: 'f_clip', maxCount: 1 }, { name: 's_files', maxCount: 40 }]);
 
 // the admin sends the order as "old:2,new:0,..." so existing and new uploads can be mixed, moved and removed
 const STATS = data('stats.json');
@@ -101,6 +102,19 @@ const dropOf = (req, p = {}) => {
 const badSale = (was, price) => Number(was) > 0 && Number(was) <= Number(price) && 'The original price has to be higher than the price buyers pay now.';
 // a product's own before and after: a new upload replaces, remove_ clears, otherwise it stays
 const pair = (req, p = {}) => Object.fromEntries(['before', 'after'].map(k => [k, req.files?.['p_' + k] ? '/uploads/' + req.files['p_' + k][0].filename : req.body['remove_p_' + k] ? '' : p[k] || '']));
+// sounds to listen to on the product page. Each has its name, length in seconds and the bars of its waveform. Switched off, they are kept but not shown
+const soundsOf = (req, p = {}) => {
+  const old = p.sounds || [], fresh = req.files?.s_files || [];
+  let list; try { list = JSON.parse(req.body.sounds); } catch {}
+  if (!Array.isArray(list)) return { sound_on: !!p.sound_on, sounds: old };
+  const sounds = list.slice(0, 40).map(x => {
+    const name = String(x?.name || '').trim().slice(0, 80) || 'Sound';
+    if (Number.isInteger(x?.old)) return old[x.old] && { ...old[x.old], name };
+    const f = fresh[x?.new];
+    return f && { src: '/uploads/' + f.filename, name, d: Math.max(0, Math.round((Number(x.d) || 0) * 10) / 10), w: (Array.isArray(x.w) ? x.w : []).slice(0, 72).map(n => Math.min(100, Math.max(4, Math.round(Number(n)) || 4))) };
+  }).filter(Boolean);
+  return { sound_on: req.body.sound_on === '1' && !!sounds.length, sounds };
+};
 const coversOf = req => (req.files?.covers || []).map(f => '/uploads/' + f.filename);
 const filesOf = req => (req.files?.files || []).map(f => ({ stored: f.filename, name: Buffer.from(f.originalname, 'latin1').toString() }));
 
@@ -186,7 +200,7 @@ app.post('/admin/api/image', upload, (req, res) => {
   f ? res.json({ url: '/uploads/' + f.filename }) : res.status(400).json({ error: 'Use a JPG, PNG, WebP or GIF.' });
 });
 app.get('/admin/api/products', (req, res) => res.json(products.filter(p => !p.deleted).map(p => {
-  const v = view(p); return { ...v, files: v.files.map((f, i) => ({ ...f, name: p.files[i].name })) };
+  const v = view(p); return { ...v, sound_on: !!p.sound_on, sounds: p.sounds || [], files: v.files.map((f, i) => ({ ...f, name: p.files[i].name })) };
 })));
 app.post('/admin/api/products', upload, (req, res) => {
   const { title, desc = '', video = '', vis } = req.body, free = req.body.free === '1', price = free ? 0 : req.body.price, was = free ? 0 : req.body.was;
@@ -196,7 +210,7 @@ app.post('/admin/api/products', upload, (req, res) => {
   products.push({
     id: crypto.randomUUID(), free, title, price: Number(price).toFixed(2), was: Number(was) > Number(price) ? Number(was).toFixed(2) : '', desc: clean(desc), video, ...dropOf(req),
     vis: ['Visible', 'Invisible', 'Unlisted'].includes(vis) ? vis : 'Invisible',
-    covers: arrange(req.body.cover_order, [], coversOf(req)).slice(0, 9), ...pair(req),
+    covers: arrange(req.body.cover_order, [], coversOf(req)).slice(0, 9), ...pair(req), ...soundsOf(req),
     files
   });
   save(); res.json({ ok: true });
@@ -214,7 +228,7 @@ app.put('/admin/api/products/:id', upload, (req, res) => {
   const files = arrange(req.body.file_order, p.files, filesOf(req));
   if (!files.length) return res.status(400).json({ error: 'Keep or add at least one product file.' });
   if (badSale(was, price)) return res.status(400).json({ error: badSale(was, price) });
-  Object.assign(p, { files, covers: arrange(req.body.cover_order, p.covers, coversOf(req)).slice(0, 9), ...pair(req, p), free, title, price: Number(price).toFixed(2), was: Number(was) > Number(price) ? Number(was).toFixed(2) : '', desc: clean(desc), video, ...dropOf(req, p) });
+  Object.assign(p, { files, covers: arrange(req.body.cover_order, p.covers, coversOf(req)).slice(0, 9), ...pair(req, p), ...soundsOf(req, p), free, title, price: Number(price).toFixed(2), was: Number(was) > Number(price) ? Number(was).toFixed(2) : '', desc: clean(desc), video, ...dropOf(req, p) });
   if (['Visible', 'Invisible', 'Unlisted'].includes(vis)) p.vis = vis;
   save(); tidy(before); res.json({ ok: true });
 });
@@ -282,8 +296,8 @@ if (fs.existsSync(SET)) {
 }
 // every uploaded file the site still needs. Deleted products keep their preset files so past buyers can download, but not their covers
 const inUse = () => new Set([
-  ...['before', 'after', 'hero', 'photo', 'glow_image', 'name_image'].map(k => settings[k]), ...settings.stills, ...films.flatMap(f => [f.poster, f.clip]),
-  ...products.flatMap(p => [...(p.deleted ? [] : [...p.covers, p.before, p.after, ...(p.desc || '').match(/\/uploads\/[\w.-]+/g) || []]), ...p.files.map(f => '/files/' + f.stored)])
+  ...['before', 'after', 'hero', 'photo', 'glow_image', 'name_image'].map(k => settings[k]), ...settings.stills, /* no longer shown, but the photos are not deleted */ ...films.flatMap(f => [f.poster, f.clip]),
+  ...products.flatMap(p => [...(p.deleted ? [] : [...p.covers, p.before, p.after, ...(p.sounds || []).map(s => s.src), ...(p.desc || '').match(/\/uploads\/[\w.-]+/g) || []]), ...p.files.map(f => '/files/' + f.stored)])
 ].filter(x => /^\/(uploads|files)\/[\w.-]+$/.test(x || '')));
 const drop = x => fs.unlink(data(x.slice(1)), e => e && e.code !== 'ENOENT' && console.error(e.message));
 // delete what was in use before a change and is not any more
@@ -294,7 +308,7 @@ if (fs.existsSync(DB) && fs.existsSync(SET)) {
   for (const d of ['uploads', 'files']) for (const n of fs.readdirSync(data(d)))
     if (/^[0-9a-f]{8}-[0-9a-f-]{27}(\.\w+)?$/.test(n) && !now.has(`/${d}/${n}`) && Date.now() - fs.statSync(data(`${d}/${n}`)).mtimeMs > 36e5) drop(`/${d}/${n}`);
 }
-app.get('/api/settings', (req, res) => res.set('Cache-Control', 'private, no-store').json({ ...settings, address: undefined, up_id: upsell()?.id || '', up_pick: settings.up_id, contact: !!(RESEND_API_KEY && CONTACT_EMAIL), admin: isAdmin(req) }));
+app.get('/api/settings', (req, res) => res.set('Cache-Control', 'private, no-store').json({ ...settings, stills: undefined, address: undefined, up_id: upsell()?.id || '', up_pick: settings.up_id, contact: !!(RESEND_API_KEY && CONTACT_EMAIL), admin: isAdmin(req) }));
 
 // contact form: emails you, with the visitor as the reply address
 const sent = new Map(); let today = '', messages = 0;
@@ -334,11 +348,6 @@ app.put('/admin/api/settings', upload, (req, res) => {
   if (typeof req.body.up_id === 'string' && (['auto', 'off'].includes(req.body.up_id) || find(req.body.up_id))) settings.up_id = req.body.up_id;
   if (typeof req.body.address === 'string') settings.address = req.body.address.replace(/\r/g, '').trim().slice(0, 300);
   for (const k of ['color1', 'color2', 'color3']) if (/^#[0-9a-f]{6}$/i.test(req.body[k])) settings[k] = req.body[k];
-  if (typeof req.body.keep_stills === 'string') {
-    const keep = req.body.keep_stills.split('|');
-    settings.stills = settings.stills.filter(x => keep.includes(x));
-  }
-  settings.stills = [...settings.stills, ...(req.files?.stills || []).map(f => '/uploads/' + f.filename)].slice(0, 20);
   fs.writeFileSync(SET, JSON.stringify(settings, null, 2));
   tidy(before);
   res.json(settings);
