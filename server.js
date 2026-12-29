@@ -306,7 +306,7 @@ const tidy = before => { const now = inUse(); for (const x of before) if (!now.h
 if (fs.existsSync(DB) && fs.existsSync(SET)) {
   const now = inUse();
   for (const d of ['uploads', 'files']) for (const n of fs.readdirSync(data(d)))
-    if (/^[0-9a-f]{8}-[0-9a-f-]{27}(\.\w+)?$/.test(n) && !now.has(`/${d}/${n}`) && Date.now() - fs.statSync(data(`${d}/${n}`)).mtimeMs > 36e5) drop(`/${d}/${n}`);
+    if (/^[0-9a-f]{8}-[0-9a-f-]{27}(\.\w+)*$/.test(n) && !now.has(`/${d}/${n}`) && Date.now() - fs.statSync(data(`${d}/${n}`)).mtimeMs > 36e5) drop(`/${d}/${n}`);
 }
 app.get('/api/settings', (req, res) => res.set('Cache-Control', 'private, no-store').json({ ...settings, stills: undefined, address: undefined, up_id: upsell()?.id || '', up_pick: settings.up_id, contact: !!(RESEND_API_KEY && CONTACT_EMAIL), admin: isAdmin(req) }));
 
@@ -512,7 +512,8 @@ app.post('/api/checkout', express.json(), async (req, res) => {
 // ---- download links. What each order has used is kept in orders.json: { off, from, emailed, tries, files: { product/file: times } }
 const maxDownloads = () => Number(settings.max_downloads), ORDERS = data('orders.json');
 let orders = fs.existsSync(ORDERS) ? JSON.parse(fs.readFileSync(ORDERS)) : {};
-const note = (id, change) => { orders[id] = { ...orders[id], ...change }; fs.writeFileSync(ORDERS + '.tmp', JSON.stringify(orders)); fs.renameSync(ORDERS + '.tmp', ORDERS); };
+const saveOrders = () => { fs.writeFileSync(ORDERS + '.tmp', JSON.stringify(orders)); fs.renameSync(ORDERS + '.tmp', ORDERS); };
+const note = (id, change) => { orders[id] = { ...orders[id], ...change }; saveOrders(); };
 const refundedAll = s => { const c = s.payment_intent?.latest_charge; return !!c && c.amount_refunded > 0 && c.amount_refunded >= s.amount_total; };
 const expired = s => { const days = Number(settings.link_days); return days > 0 && Date.now() > (orders[s.id]?.from || s.created * 1000) + days * 864e5; };
 const linkState = s => orders[s.id]?.off ? 'off' : refundedAll(s) ? 'refunded' : expired(s) ? 'expired' : 'ok';
@@ -643,7 +644,9 @@ app.get('/admin/api/emails', (req, res) => { const name = id => products.find(p 
   ...leads.map(({ token, email, product, at, news, sent, tries }) => ({ token, email, at, news, waiting: !sent && tries < 5, failed: !sent && tries >= 5, title: name(product) })),
   ...subs.map(({ token, email, product, at, news }) => ({ token, email, at, news, title: product ? 'Drop: ' + name(product) : 'Bought something, asked for news' }))].sort((a, b) => b.at - a.at)); });
 app.get('/admin/api/emails.csv', (req, res) => res.attachment('michaelfilms-news-emails.csv').type('csv').send('email\n' + [...newsList().keys()].join('\n') + '\n'));
-app.delete('/admin/api/emails/:token', (req, res) => { const l = byToken(req.params.token); if (l) { leads = leads.filter(x => x.email !== l.email); subs = subs.filter(x => x.email !== l.email); saveLeads(); saveSubs(); } res.json({ ok: true }); });
+// people taken off the list are remembered as a scrambled code, so an old backup can't bring them back
+const forgotten = email => crypto.createHash('sha256').update('forgot:' + String(email).toLowerCase()).digest('hex').slice(0, 32);
+app.delete('/admin/api/emails/:token', (req, res) => { const l = byToken(req.params.token); if (l) { stats.forgot = [...new Set([...(stats.forgot || []), forgotten(l.email)])]; saveStats(); leads = leads.filter(x => x.email !== l.email); subs = subs.filter(x => x.email !== l.email); saveLeads(); saveSubs(); } res.json({ ok: true }); });
 
 // ---- news and drop emails. news.json holds { id, subject, body, product, at, total, sent, failed, left: [email], stopped }
 const NEWS = data('news.json');
@@ -998,5 +1001,82 @@ for (const f of ['favicon.ico', 'icon.png']) app.get('/' + f, (req, res) => res.
 app.get('/about.jpg', (req, res) => res.sendFile(dir('about.jpg'), { maxAge: '1d' }));
 app.get(['/', '/index.html'], page);
 app.get('/films', (req, res) => playable().length ? page(req, res) : res.redirect('/'));
+// ---- backup: everything on the volume as one zip, and the way back.
+// Files go in as they are (photos, videos and presets don't get smaller), one at a time, so the size never matters for memory
+const zlib = require('zlib'), { pipeline } = require('stream/promises');
+const shelf = () => ({ products, settings, films, orders, leads, subs, reviews, news, stats: { ...stats, seen: [] } });
+const mediaNow = () => [...new Set([...inUse(), ...settings.stills])].map(x => x.slice(1)).filter(n => { try { return fs.statSync(data(n)).isFile(); } catch {} }).map(n => ({ name: n, size: fs.statSync(data(n)).size }));
+function zipOf(list) {
+  const t = new Date(), time = t.getHours() << 11 | t.getMinutes() << 5 | t.getSeconds() >> 1, date = t.getFullYear() - 1980 << 9 | t.getMonth() + 1 << 5 | t.getDate(), BIG = 0xffffffff;
+  let at = 0, dirs = 0;
+  for (const e of list) { e.n = Buffer.from(e.name); e.at = at; e.wide = at >= BIG; at += 30 + e.n.length + e.size; dirs += 46 + e.n.length + (e.wide ? 12 : 0); }
+  const start = at, wide = start + dirs >= BIG || list.length > 65534, length = start + dirs + 22 + (wide ? 76 : 0);
+  const head = (e, sum) => { const b = Buffer.alloc(26); b.writeUInt16LE(20, 0); b.writeUInt16LE(0x800, 2); b.writeUInt16LE(time, 6); b.writeUInt16LE(date, 8); b.writeUInt32LE(sum, 10); b.writeUInt32LE(e.size, 14); b.writeUInt32LE(e.size, 18); b.writeUInt16LE(e.n.length, 22); return b; };
+  async function* body() {
+    const tail = [];
+    for (const e of list) {
+      let sum = 0;
+      if (e.buf) sum = zlib.crc32(e.buf); else for await (const c of fs.createReadStream(data(e.name), { highWaterMark: 1 << 20 })) sum = zlib.crc32(c, sum);
+      const h = head(e, sum); yield Buffer.concat([Buffer.from('PK\x03\x04'), h, e.n]);
+      if (e.buf) yield e.buf; else yield* fs.createReadStream(data(e.name), { highWaterMark: 1 << 18 });
+      const more = Buffer.alloc(14), x = Buffer.alloc(e.wide ? 12 : 0);
+      if (e.wide) { x.writeUInt16LE(1, 0); x.writeUInt16LE(8, 2); x.writeBigUInt64LE(BigInt(e.at), 4); h.writeUInt16LE(45, 0); h.writeUInt16LE(12, 24); }
+      more.writeUInt32LE(e.wide ? BIG : e.at, 10); tail.push(Buffer.from('PK\x01\x02'), Buffer.from([45, 0]), h, more, e.n, x);
+    }
+    yield Buffer.concat(tail);
+    if (wide) { const w = Buffer.alloc(76); w.write('PK\x06\x06'); w.writeBigUInt64LE(44n, 4); w.writeUInt16LE(45, 12); w.writeUInt16LE(45, 14); w.writeBigUInt64LE(BigInt(list.length), 24); w.writeBigUInt64LE(BigInt(list.length), 32); w.writeBigUInt64LE(BigInt(dirs), 40); w.writeBigUInt64LE(BigInt(start), 48); w.write('PK\x06\x07', 56); w.writeBigUInt64LE(BigInt(start + dirs), 64); w.writeUInt32LE(1, 72); yield w; }
+    const z = Buffer.alloc(22); z.write('PK\x05\x06'); const n = wide ? 65535 : list.length; z.writeUInt16LE(n, 8); z.writeUInt16LE(n, 10); z.writeUInt32LE(wide ? BIG : dirs, 12); z.writeUInt32LE(wide ? BIG : start, 16); yield z;
+  }
+  return { length, body };
+}
+app.get('/admin/api/backup', (req, res) => { const m = mediaNow(); res.json({ last: stats.backup || 0, files: m.length, size: m.reduce((n, f) => n + f.size, 0) }); });
+app.get('/admin/backup.zip', async (req, res, next) => {
+  const made = Date.now(), live = products.filter(p => !p.deleted), text = (name, x) => { const buf = Buffer.from(typeof x === 'string' ? x : JSON.stringify(x, null, 1)); return { name, buf, size: buf.length }; };
+  const guide = ['Backup of ' + BASE_URL + ', ' + new Date(made).toLocaleString('en-US', { timeZone: 'America/New_York' }), '', 'To put it back: admin, Products, Backup, Restore. Pick this zip as it is.', 'It has your buyers\' emails in it, so keep it private.', '', 'What each product file is called in here:', ...live.flatMap(p => ['', p.title, ...p.files.map(f => '  files/' + f.stored + '  =  ' + f.name)])].join('\r\n');
+  const { length, body } = zipOf([text('READ ME.txt', guide), text('backup.json', { made, version: 1 }), ...Object.entries(shelf()).map(([k, v]) => text(k + '.json', v)), ...mediaNow()]);
+  res.set({ 'Content-Type': 'application/zip', 'Content-Length': length, 'Content-Disposition': `attachment; filename="michaelfilms-backup-${dayOf(made)}.zip"`, 'Cache-Control': 'no-store, no-transform' });
+  if (req.method === 'HEAD') return res.end();
+  try { await pipeline(body(), res); stats.backup = made; saveStats(); }
+  catch (e) { if (e.code !== 'ERR_STREAM_PREMATURE_CLOSE') console.error('Backup stopped:', e.message); res.destroy(); }
+});
+// the way back: the admin page opens the zip itself, sends only the files that are missing here in pieces small enough for Cloudflare, then the lists
+const MEDIA_NAME = /^(uploads\/[\w-]{8,60}\.(jpg|png|webp|gif|mp4|webm|mp3|wav|m4a)|files\/[\w-]{8,60})$/;
+app.post('/admin/api/restore/missing', express.json({ limit: '5mb' }), (req, res) => res.json([].concat(req.body?.files || []).filter(f => MEDIA_NAME.test(f?.name)).filter(f => { try { return fs.statSync(data(f.name)).size !== f.size; } catch { return true; } }).map(f => f.name)));
+app.put('/admin/api/restore/file', async (req, res) => {
+  const name = String(req.query.name), at = Number(req.query.at), size = Number(req.query.size), part = MEDIA_NAME.test(name) && data(name + '.part');
+  if (!part || !(at >= 0) || !(size >= 0)) return res.status(400).json({ error: 'That file is not from a backup.' });
+  const has = fs.existsSync(part) ? fs.statSync(part).size : 0;
+  if (at > has) return res.status(409).json({ error: 'A piece went missing. Try again.' });
+  if (at) fs.truncateSync(part, at);
+  await pipeline(req, fs.createWriteStream(part, { flags: at ? 'a' : 'w' }));
+  if (fs.statSync(part).size >= size) { if (fs.statSync(part).size !== size) { fs.unlinkSync(part); return res.status(400).json({ error: 'A file came through damaged. Try again.' }); } fs.renameSync(part, data(name)); }
+  res.json({ ok: true });
+});
+app.post('/admin/api/restore', express.json({ limit: '80mb' }), (req, res) => {
+  const b = req.body || {}, list = x => Array.isArray(x) ? x.filter(y => y && typeof y === 'object') : [], obj = x => x && typeof x === 'object' && !Array.isArray(x) ? x : {};
+  const good = list(b.products).filter(p => typeof p.id === 'string' && typeof p.title === 'string' && Array.isArray(p.covers) && Array.isArray(p.files) && p.files.every(f => /^[\w-]+$/.test(f?.stored) && typeof f.name === 'string'));
+  if (!Array.isArray(b.products) || good.length !== b.products.length || !b.settings) return res.status(400).json({ error: 'That is not a backup from this store.' });
+  // how things are right now, kept on the volume in case this was a mistake
+  fs.writeFileSync(data('before-restore.json'), JSON.stringify(shelf()));
+  // products, films and the home page go back to how they were. Whatever is newer stays: products hidden, and sales, emails and reviews as they are now
+  const plus = (now, then, key) => { const ids = new Set(now.map(x => x[key])); return [...now, ...list(then).filter(x => !ids.has(x[key]))]; };
+  const ids = new Set(good.map(p => p.id)), gone = new Set(stats.forgot || []);
+  products = [...good, ...products.filter(p => !ids.has(p.id)).map(p => p.deleted ? p : { ...p, vis: 'Invisible' })];
+  films = plus(list(b.films).map(f => ({ ...f, products: [].concat(f.products || []) })), films, 'id');
+  const s = obj(b.settings), was = settings;
+  settings = { ...settings, ...s, stills: [].concat(s.stills || []) };
+  for (const k of ['color1', 'color2', 'color3']) if (!/^#[0-9a-f]{6}$/i.test(settings[k])) settings[k] = was[k];
+  orders = { ...obj(b.orders), ...orders };
+  leads = plus(leads, b.leads, 'token').filter(x => !gone.has(forgotten(x.email)));
+  subs = plus(subs, b.subs, 'token').filter(x => !gone.has(forgotten(x.email)));
+  reviews = plus(reviews, b.reviews, 'id');
+  // news that was halfway out when the backup was made must not start sending again
+  news = plus(news, list(b.news).map(n => ({ ...n, left: [].concat(n.left || []), stopped: n.stopped || !!n.left?.length })), 'id');
+  stats.days = { ...obj(b.stats?.days), ...stats.days };
+  salesCache = {};
+  save(); saveFilms(); saveLeads(); saveSubs(); saveReviews(); saveNews(); saveStats(); saveOrders();
+  fs.writeFileSync(SET, JSON.stringify(settings, null, 2));
+  res.json({ ok: true });
+});
 app.use((err, req, res, next) => { console.error(err); res.status(500).json({ error: 'Something went wrong. Try again.' }); });
 app.listen(PORT, () => console.log('http://localhost:' + PORT));

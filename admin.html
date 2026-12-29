@@ -42,6 +42,8 @@ h1{flex:1;min-width:0;margin:0;font-size:clamp(38px,6vw,64px);line-height:1;lett
 .acts{display:flex;gap:8px}.acts .sure{width:auto;padding:0 16px;border-radius:99px;background:#ff5a4f;color:#000;border-color:#0000;font-weight:600;font-size:15px}
 .none{display:grid;justify-items:center;gap:16px;padding:70px 20px;text-align:center}
 
+#safe{display:flex;flex-wrap:wrap;align-items:center;gap:18px;margin-top:34px;--p:0%;position:relative;overflow:hidden}#safe>div:first-child{flex:1;min-width:220px}#safe h2+.mute{margin:0}dialog #undono{color:var(--mute)}#putback{position:relative;display:grid;place-items:center;min-height:46px;padding:0 22px;border-radius:99px;border:1px solid var(--line);font-weight:500;transition:background .3s;cursor:pointer;overflow:hidden}#putback input{position:absolute;inset:0;opacity:0;cursor:pointer;font-size:0}#putback:focus-within{outline:2px solid #fff;outline-offset:2px}#safe::after{content:"";position:absolute;left:0;bottom:0;height:3px;width:var(--p);background:#fff;transition:width .4s}#safe.going .acts{opacity:.4;pointer-events:none}@media(max-width:700px){#safe .acts{width:100%}#safe .acts>*{flex:1}}
+
 /* films */
 #filmhint{margin:-14px 0 20px}#reel{display:grid;gap:10px}#reel .pic{width:120px}
 #uses{display:grid;gap:8px}#uses label{display:flex;align-items:center;gap:14px;padding:9px 16px 9px 9px;border:1px solid var(--line);border-radius:16px;background:#0008;cursor:pointer;transition:border-color .3s,background .3s}#uses label:has(:checked){border-color:#fff;background:#ffffff12}#uses label:has(:focus-visible){outline:2px solid #fff;outline-offset:2px}#uses img{width:auto;height:52px;max-width:90px;object-fit:contain;border-radius:8px}#uses span{flex:1;min-width:0;overflow-wrap:anywhere;font-weight:500}#uses input{width:22px;height:22px;margin:0;accent-color:#fff}
@@ -131,7 +133,7 @@ dialog{width:min(380px,calc(100% - 32px));padding:28px;border:1px solid var(--li
 <header><a href="#products" class="round" id="back" aria-label="Back to products" title="Back" hidden></a><a href="#products" id="brand">Michaelfilms</a>
 <nav aria-label="Admin"><a href="#products"><b data-i="grid"></b>Products</a><a href="#sales"><b data-i="chart"></b>Sales</a><a href="#films"><b data-i="film"></b>Films</a><a href="#home"><b data-i="tune"></b>Home page</a><a href="/" target="_blank" rel="noopener"><b data-i="out"></b>Store</a></nav><form method="post" action="/admin/logout" id="bye"><button class="round" aria-label="Log out" title="Log out"><b data-i="exit"></b></button></form></header>
 <main>
-<section id="products" hidden><div class="top"><h1>Products</h1><a class="solid" href="#new"><b data-i="plus"></b>Add</a></div><p class="mute" id="listhint">Drag to change the order. The top one shows first on your store.</p><div id="list"></div></section>
+<section id="products" hidden><div class="top"><h1>Products</h1><a class="solid" href="#new"><b data-i="plus"></b>Add</a></div><p class="mute" id="listhint">Drag to change the order. The top one shows first on your store.</p><div id="list"></div><div class="card" id="safe"><div><h2>Backup</h2><p class="mute" id="safesay">Your whole store in one zip.</p></div><div class="acts"><label class="quiet" id="putback" title="Put a backup back"><input type="file" accept=".zip,application/zip" aria-label="Restore from a backup"><span>Restore</span></label><a class="solid" id="getback" href="/admin/backup.zip"><b data-i="down"></b>Download</a></div></div></section>
 
 <section id="sales" hidden><div class="top"><h1>Sales</h1></div>
 <div class="views"><a href="#sales">Orders</a><a href="#sales/visitors">Visitors</a><a href="#sales/emails">Emails</a><a href="#sales/reviews">Reviews</a><a href="#sales/news">News</a></div>
@@ -203,11 +205,12 @@ dialog{width:min(380px,calc(100% - 32px));padding:28px;border:1px solid var(--li
 <div class="save" id="homesave" hidden><button type="button" class="quiet" id="discard">Discard</button><button type="submit" class="solid"><b data-i="check"></b>Save</button></div></form>
 </main>
 <p id="msg" role="status"></p>
+<dialog id="undo"><h2>Restore this backup?</h2><p id="undosay"></p><p>Products, films and your home page go back to how they were then. Sales, emails and reviews since then stay. Products you added since stay too, but hidden.</p><div><button class="solid" id="undogo">Restore</button><button class="quiet" id="undono">Cancel</button></div></dialog>
 <dialog id="leave"><h2>Leave without saving?</h2><p>Your changes will be lost.</p><div><button class="solid" id="stay">Keep editing</button><button class="quiet" id="go">Leave</button></div></dialog>
 <script>
 const $=id=>document.getElementById(id);
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x)e.textContent=x;return e};
-const P={play:'M8 5l11 7-11 7z',pause:'M8 5h3v14H8zM14 5h3v14h-3z',exit:'M10 4H5v16h5M14 8l4 4-4 4M18 12H9',film:'M4 5h16v14H4zM8 5v14M16 5v14M4 9.7h4M4 14.3h4M16 9.7h4M16 14.3h4',lock:'M6 11h12v9H6zM9 11V8a3 3 0 0 1 6 0v3',open:'M6 11h12v9H6zM9 11V8a3 3 0 0 1 5.800-1',chart:'M4 20h16M7 16v-5M12 16V5M17 16v-8',mail:'M3 6h18v12H3zM3 7l9 7 9-7',link:'M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1',grid:'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',tune:'M4 8h9M17 8h3M4 16h3M11 16h9M13 8a2 2 0 1 0 4 0a2 2 0 1 0-4 0M7 16a2 2 0 1 0 4 0a2 2 0 1 0-4 0',out:'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6',plus:'M12 5v14M5 12h14',up:'M12 16V4M7 9l5-5 5 5M4 16v4h16v-4',check:'M5 12l5 5 9-10',back:'M19 12H5M11 6l-6 6 6 6',edit:'M4 20l1-5L16 4l4 4L9 19zM14 6l4 4',trash:'M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13',eye:'M2 12s4-7 10-7s10 7 10 7s-4 7-10 7s-10-7-10-7M12 9a3 3 0 1 0 0 6a3 3 0 0 0 0-6',x:'M6 6l12 12M18 6L6 18'};
+const P={down:'M12 4v12M7 11l5 5 5-5M4 16v4h16v-4',play:'M8 5l11 7-11 7z',pause:'M8 5h3v14H8zM14 5h3v14h-3z',exit:'M10 4H5v16h5M14 8l4 4-4 4M18 12H9',film:'M4 5h16v14H4zM8 5v14M16 5v14M4 9.7h4M4 14.3h4M16 9.7h4M16 14.3h4',lock:'M6 11h12v9H6zM9 11V8a3 3 0 0 1 6 0v3',open:'M6 11h12v9H6zM9 11V8a3 3 0 0 1 5.800-1',chart:'M4 20h16M7 16v-5M12 16V5M17 16v-8',mail:'M3 6h18v12H3zM3 7l9 7 9-7',link:'M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1',grid:'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',tune:'M4 8h9M17 8h3M4 16h3M11 16h9M13 8a2 2 0 1 0 4 0a2 2 0 1 0-4 0M7 16a2 2 0 1 0 4 0a2 2 0 1 0-4 0',out:'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6',plus:'M12 5v14M5 12h14',up:'M12 16V4M7 9l5-5 5 5M4 16v4h16v-4',check:'M5 12l5 5 9-10',back:'M19 12H5M11 6l-6 6 6 6',edit:'M4 20l1-5L16 4l4 4L9 19zM14 6l4 4',trash:'M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13',eye:'M2 12s4-7 10-7s10 7 10 7s-4 7-10 7s-10-7-10-7M12 9a3 3 0 1 0 0 6a3 3 0 0 0 0-6',x:'M6 6l12 12M18 6L6 18'};
 const icon=n=>{const t=document.createElement('template');t.innerHTML=`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${P[n]}"/></svg>`;return t.content.firstChild};
 document.querySelectorAll('[data-i]').forEach(b=>b.replaceWith(icon(b.dataset.i)));$('back').append(icon('back'));
 let hush;const say=(t,stay)=>{clearTimeout(hush);$('msg').textContent=t;if(t&&!stay)hush=setTimeout(()=>$('msg').textContent='',4000)};
@@ -363,6 +366,37 @@ function tab(t){t=TABS.includes(t)?t:TABS[0];for(const k of TABS)$('t-'+k).hidde
  document.querySelectorAll('#tabs a').forEach(a=>{const on=a.hash==='#home/'+t;on?a.setAttribute('aria-current','true'):a.removeAttribute('aria-current');if(on)$('tabs').scrollTo({left:a.offsetLeft-$('tabs').clientWidth/2+a.offsetWidth/2,behavior:'smooth'})})}
 // logged out in the meantime: back to the login page, unless something here isn't saved yet
 {const real=window.fetch;window.fetch=async(...a)=>{const r=await real(...a);if(r.status===401&&String(a[0]).startsWith('/admin')){if(!dirty)location.reload();else setTimeout(()=>say("You're logged out. Open admin in a new tab, log in, then save again here."),50)}return r}}
+// backup: the zip is opened right here, and only files the store no longer has are sent
+const weigh=n=>n<1e6?Math.max(1,Math.round(n/1e3))+' KB':n<1e9?Math.round(n/1e6)+' MB':(n/1e9).toFixed(1)+' GB';
+async function safe(){try{const b=await (await fetch('/admin/api/backup')).json(),days=Math.floor((Date.now()-b.last)/864e5);$('safesay').textContent=`Your whole store in one zip, ${weigh(b.size)}. `+(b.last?'Last one '+(days<1?'today':days<2?'yesterday':days+' days ago')+'.':'None made yet.')}catch{}}
+$('getback').onclick=()=>{say('Making your backup. Keep it private, it has your buyers\' emails in it.');for(const t of [4e3,2e4,6e4])setTimeout(safe,t)};
+async function unzip(f){
+ const at=async(a,n)=>new DataView(await f.slice(a,a+n).arrayBuffer()),big=(v,o)=>Number(v.getBigUint64(o,true)),from=Math.max(0,f.size-65557),end=await at(from,f.size-from);
+ let i=end.byteLength-22;while(i>=0&&end.getUint32(i,true)!==0x06054b50)i--;if(i<0)throw 0;
+ let n=end.getUint16(i+10,true),size=end.getUint32(i+12,true),start=end.getUint32(i+16,true);
+ if(n===65535||start===0xffffffff){const l=await at(from+i-20,20),w=await at(big(l,8),56);n=big(w,32);size=big(w,40);start=big(w,48)}
+ const d=await at(start,size),all={};
+ for(let o=0;n--;){if(d.getUint32(o,true)!==0x02014b50)throw 0;const how=d.getUint16(o+10,true),packed=d.getUint32(o+20,true),full=d.getUint32(o+24,true),l=d.getUint16(o+28,true),x=d.getUint16(o+30,true),c=d.getUint16(o+32,true),name=new TextDecoder().decode(new Uint8Array(d.buffer,o+46,l)).replace(/\\/g,'/');let w=d.getUint32(o+42,true);if(w===0xffffffff)w=big(d,o+46+l+4);
+  all[name]={size:full,blob:async()=>{const h=await at(w,30),s=w+30+h.getUint16(26,true)+h.getUint16(28,true),b=f.slice(s,s+packed);return how?new Response(b.stream().pipeThrough(new DecompressionStream('deflate-raw'))).blob():b}};o+=46+l+x+c}
+ return all}
+$('putback').firstChild.onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+ let zip,b={},made=0,root='';say('Reading the backup');
+ try{zip=await unzip(f);root=Object.keys(zip).find(n=>/(^|\/)products\.json$/.test(n)).slice(0,-13);
+  for(const k of ['products','settings','films','orders','leads','subs','reviews','news','stats'])if(zip[root+k+'.json'])b[k]=JSON.parse(await (await zip[root+k+'.json'].blob()).text());
+  if(zip[root+'backup.json'])made=JSON.parse(await (await zip[root+'backup.json'].blob()).text()).made;if(!Array.isArray(b.products)||!b.settings)throw 0}
+ catch{return say('That is not a backup from this store.')}
+ say('');const live=b.products.filter(p=>!p.deleted).length,some=(n,x)=>n+' '+x+(n===1?'':'s');
+ $('undosay').textContent=(made?'Made '+new Date(made).toLocaleString([],{dateStyle:'long',timeStyle:'short'})+'. ':'')+`It has ${some(live,'product')} and ${some(b.films?.length||0,'film')}.`;
+ $('undo').showModal();$('undono').onclick=()=>$('undo').close();
+ $('undogo').onclick=async()=>{$('undo').close();const box=$('safe');box.classList.add('going');dirty=true;
+  const ask=async(u,o)=>{const r=await fetch('/admin/api/restore'+u,o);if(!r.ok)throw new Error((await r.json().catch(()=>({}))).error||'');return r.json()},json=(u,x)=>ask(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(x)});
+  try{const media=Object.keys(zip).filter(n=>n.startsWith(root)&&/^(uploads|files)\/./.test(n.slice(root.length))).map(n=>({name:n.slice(root.length),size:zip[n].size})),need=await json('/missing',{files:media}),total=need.reduce((n,x)=>n+zip[root+x].size,0)||1;let sent=0;
+   for(const name of need){const blob=await zip[root+name].blob(),size=blob.size;let o=0;
+    do{const piece=blob.slice(o,o+4e7),u=`/file?name=${encodeURIComponent(name)}&at=${o}&size=${size}`,go=()=>ask(u,{method:'PUT',headers:{'Content-Type':'application/octet-stream'},body:piece});
+     await go().catch(async()=>{await new Promise(r=>setTimeout(r,2000));return go()});o+=piece.size;sent+=piece.size;box.style.setProperty('--p',sent/total*100+'%');say(`Restoring ${Math.round(sent/total*100)}%`,true)}while(o<size)}
+   await json('',b);dirty=false;await route();say('Restored.')}
+  catch(e){dirty=false;say(e.message||'The restore stopped and nothing was changed. Check your connection and try again.')}
+  box.classList.remove('going');box.style.removeProperty('--p')}};
 $('bye').onsubmit=()=>{try{localStorage.removeItem('owner')}catch{}};
 const getProducts=async()=>{list=await (await fetch('/admin/api/products')).json();
  // lets the store on this browser show its edit button
@@ -385,7 +419,7 @@ async function route(){
   if(film){f.elements.link.value=looked=film.yt?(film.tall?'https://www.youtube.com/shorts/':'https://youtu.be/')+film.yt:film.clip?.startsWith('https')?film.clip:'';f.elements.title.value=film.title;f.elements.shape.value=film.tall?'tall':'wide'}
   shot('f_poster',film?.poster);shot('f_clip',kept1('f_clip'));autopic=false;linkRatio=null;tooBig='';shapes();
   $('uses').replaceChildren(...(list.length?list.map(p=>{const l=el('label'),c=el('input');c.type='checkbox';c.name='products';c.value=p.id;c.checked=!!film?.products.includes(p.id);if(p.covers[0]){const i=el('img');i.src=p.covers[0];i.alt='';l.append(i)}l.append(el('span','',p.title+(p.vis==='Visible'?'':' (not visible, so it won\'t show)')),c);return l}):[el('p','mute','Add a product first.')]))}
- else drawList();
+ else{drawList();safe()}
  $('products').hidden=/^(home|sales|films|film)$/.test(view)||form;$('films').hidden=view!=='films';$('film').hidden=!cut;$('sales').hidden=view!=='sales';$('product').hidden=!form;$('home').hidden=view!=='home';$('back').hidden=$('brand').hidden=!form&&!cut;$('brand').hidden=form||cut;$('back').href=cut?'#films':'#products';
  document.querySelectorAll('nav a').forEach(a=>a.hash==='#'+(cut?'films':/^(home|sales|films)$/.test(view)?view:'products')?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
  settled();scrollTo(0,0)}
