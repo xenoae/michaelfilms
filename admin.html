@@ -409,7 +409,7 @@ async function unzip(f){
 $('putback').firstChild.onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
  let zip,b={},made=0,root='';say('Reading the backup');
  try{zip=await unzip(f);root=Object.keys(zip).find(n=>/(^|\/)products\.json$/.test(n)).slice(0,-13);
-  for(const k of ['products','settings','films','places','orders','leads','subs','reviews','news','stats'])if(zip[root+k+'.json'])b[k]=JSON.parse(await (await zip[root+k+'.json'].blob()).text());
+  for(const k of ['products','settings','films','places','orders','leads','subs','reviews','news','messages','stats'])if(zip[root+k+'.json'])b[k]=JSON.parse(await (await zip[root+k+'.json'].blob()).text());
   if(zip[root+'backup.json'])made=JSON.parse(await (await zip[root+'backup.json'].blob()).text()).made;if(!Array.isArray(b.products)||!b.settings)throw 0}
  catch{return say('That is not a backup from this store.')}
  say('');const live=b.products.filter(p=>!p.deleted).length,some=(n,x)=>n+' '+x+(n===1?'':'s');
@@ -424,6 +424,8 @@ $('putback').firstChild.onchange=async e=>{const f=e.target.files[0];e.target.va
    await json('',b);dirty=false;await route();say('Restored.')}
   catch(e){dirty=false;say(e.message||'The restore stopped and nothing was changed. Check your connection and try again.')}
   box.classList.remove('going');box.style.removeProperty('--p')}};
+// opened from the phone app: the name at the top goes back to it
+if(navigator.standalone||matchMedia('(display-mode: standalone)').matches){$('brand').href='/admin/app';$('brand').textContent='\u2039 App';$('bye').hidden=true}
 $('bye').onsubmit=()=>{try{localStorage.removeItem('owner')}catch{}};
 const getProducts=async()=>{list=await (await fetch('/admin/api/products')).json();
  // lets the store on this browser show its edit button
@@ -454,7 +456,7 @@ async function route(){
  $('places').hidden=view!=='places';$('place').hidden=!spot;$('products').hidden=/^(home|sales|films|film|places|place)$/.test(view)||form;$('films').hidden=view!=='films';$('film').hidden=!cut;$('sales').hidden=view!=='sales';$('product').hidden=!form;$('home').hidden=view!=='home';$('brand').hidden=form||cut||spot;$('back').hidden=!$('brand').hidden;$('back').href=cut?'#films':spot?'#places':'#products';
  document.querySelectorAll('nav a').forEach(a=>a.hash==='#'+(cut||spot||view==='places'?'films':/^(home|sales|films)$/.test(view)?view:'products')?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
  settled();scrollTo(0,0)}
-async function getSettings(){const s=await (await fetch('/api/settings')).json();$('brand').textContent=s.brand;
+async function getSettings(){const s=await (await fetch('/api/settings')).json();if($('brand').hash)$('brand').textContent=s.brand;
  $('glow').style.background=blend(s.color1,s.color2,s.color3);$('glow').classList.add('on');return s}
 function drawList(){
  $('list').replaceChildren(...list.map(p=>{

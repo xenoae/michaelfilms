@@ -67,28 +67,36 @@ const upload = multer({
 
 // the admin sends the order as "old:2,new:0,..." so existing and new uploads can be mixed, moved and removed
 const STATS = data('stats.json');
-// visits per day: v visitors, n pages, c checkouts, p products opened, r where from. "seen" is only today's scrambled ids, and it is thrown away at midnight
+// visits per day: v visitors, n pages, c checkouts, o visitors who opened a product, p products opened, r where from, g country, u device, h hour, w which page. "seen" is only today's scrambled ids, and it is thrown away at midnight
 let stats = fs.existsSync(STATS) ? JSON.parse(fs.readFileSync(STATS)) : { days: {}, day: '', salt: '', seen: [] }, seen = new Set(stats.seen), saving;
 const saveStats = () => { saving = 0; fs.writeFileSync(STATS + '.tmp', JSON.stringify({ ...stats, seen: [...seen] })); fs.renameSync(STATS + '.tmp', STATS); };
 process.on('SIGTERM', () => { if (saving) saveStats(); process.exit(0); });
 const dayOf = t => new Date(t).toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
-function count(req, kind, id, from) {
+// who has been on the store in the last while, for the phone app. Only in memory, and with nothing that says who they are
+const people = new Map(); let feed = [];
+const live = () => { const now = Date.now(); for (const [k, x] of people) if (x < now - 3e5) people.delete(k); feed = feed.filter(x => x.at > now - 36e5).slice(-60); return { now: people.size, feed: [...feed].reverse().slice(0, 40) }; };
+const kindOf = ua => /iphone|ipod/i.test(ua) ? 'iPhone' : /ipad|tablet/i.test(ua) ? 'Tablet' : /android/i.test(ua) ? /mobile/i.test(ua) ? 'Android' : 'Tablet' : 'Computer';
+function count(req, kind, id, from, at) {
   const ua = req.get('user-agent') || '';
   if (!ua || /bot|crawl|spider|slurp|preview|facebookexternalhit|headlesschrome|curl|wget|python|monitor/i.test(ua)) return;
   const day = dayOf(Date.now());
   if (day !== stats.day) { stats.day = day; stats.salt = crypto.randomBytes(16).toString('hex'); seen = new Set(); }
   const d = stats.days[day] ??= { v: 0, n: 0, c: 0, p: {}, r: {} };
-  if (kind === 'c') d.c++;
+  d.o ??= 0; for (const x of 'guw') d[x] ??= {}; d.h ??= Array(24).fill(0);
+  const land = /^[A-Z]{2}$/.test(req.get('cf-ipcountry') || '') ? req.get('cf-ipcountry') : '';
+  if (kind === 'c') { d.c++; feed.push({ at: Date.now(), do: 'checkout', land, on: kindOf(ua) }); }
   else {
     d.n++;
-    const who = crypto.createHash('sha256').update(stats.salt + (req.get('cf-connecting-ip') || req.ip) + ua).digest('hex').slice(0, 14);
+    const who = crypto.createHash('sha256').update(stats.salt + (req.get('cf-connecting-ip') || req.ip) + ua).digest('hex').slice(0, 14), page = id ? 'pack' : at === '/films' ? 'films' : at === '/places' ? 'places' : 'home';
+    if (people.size < 5000) people.set(who, Date.now()); if (feed.length > 200) feed = feed.slice(-60); feed.push({ at: Date.now(), do: page, what: id ? find(id)?.title : '', land, on: kindOf(ua) });
     if (seen.size < 1e5) {
       if (!seen.has(who)) {
-        seen.add(who); d.v++;
+        seen.add(who); d.v++; d.u[kindOf(ua)] = (d.u[kindOf(ua)] || 0) + 1; d.h[+new Date().toLocaleString('en-US', { timeZone: 'America/New_York', hour: 'numeric', hourCycle: 'h23' })]++; if (land) d.g[land] = (d.g[land] || 0) + 1;
         const app = /musical_ly|tiktok|bytedance/i.test(ua) ? 'TikTok' : /instagram/i.test(ua) ? 'Instagram' : '';
         const host = String(from || '').toLowerCase().replace(/^(www|m|l|lm|out)\./, ''), name = app || (/tiktok\.com$/.test(host) ? 'TikTok' : /instagram\.com$/.test(host) ? 'Instagram' : /(youtube\.com|youtu\.be)$/.test(host) ? 'YouTube' : /(^|\.)google\./.test(host) ? 'Google' : /^[a-z0-9.-]{3,60}$/.test(host) ? host : 'Direct or unknown');
         if (d.r[name] || Object.keys(d.r).length < 60) d.r[name] = (d.r[name] || 0) + 1;
       }
+      if (!seen.has(who + page)) { seen.add(who + page); d.w[page] = (d.w[page] || 0) + 1; if (page === 'pack') d.o++; }
       if (id && !seen.has(who + id)) { seen.add(who + id); d.p[id] = (d.p[id] || 0) + 1; }
     }
   }
@@ -145,23 +153,24 @@ const elsewhere = req => { const o = req.headers.origin; if (!o) return false; t
 const WAIT = 15 * 60e3, misses = new Map(); let allMisses = [];
 app.use('/admin', (req, res, next) => { res.set({ 'Cache-Control': 'no-store', 'X-Frame-Options': 'DENY', 'X-Robots-Tag': 'noindex' }); elsewhere(req) ? res.sendStatus(403) : next(); });
 app.get('/admin/login', (req, res) => res.redirect('/admin'));
-app.post('/admin/login', express.urlencoded({ extended: false, limit: '5kb' }), async (req, res) => {
+const letIn = (req, res) => res.cookie('admin', pass(Date.now() + MONTH), { ...cookieBase(req), maxAge: MONTH, path: '/admin' });
+async function tryLogin(req, res, word) {
   const ip = req.get('cf-connecting-ip') || req.ip, now = Date.now(), mine = (misses.get(ip) || []).filter(t => now - t < WAIT);
   allMisses = allMisses.filter(t => now - t < WAIT);
-  if (mine.length >= 8) return res.redirect(303, '/admin?wait');
-  if (!crypto.timingSafeEqual(hash(String(req.body?.password || '')), hash(ADMIN_PASSWORD))) {
+  if (mine.length >= 8) return 'wait';
+  if (!crypto.timingSafeEqual(hash(word), hash(ADMIN_PASSWORD))) {
     if (misses.size > 5000) misses.clear();
     misses.set(ip, [...mine, now]); allMisses.push(now);
     // guessing gets slow, more so when it comes from many places at once
     await new Promise(r => setTimeout(r, allMisses.length > 40 ? 5000 : 700));
-    return res.redirect(303, '/admin?wrong');
+    return 'wrong';
   }
-  misses.delete(ip);
-  res.cookie('admin', pass(now + MONTH), { ...cookieBase(req), maxAge: MONTH, path: '/admin' });
-  res.redirect(303, '/admin');
-});
+  misses.delete(ip); letIn(req, res); return 'ok';
+}
+app.post('/admin/login', express.urlencoded({ extended: false, limit: '5kb' }), async (req, res) => { const r = await tryLogin(req, res, String(req.body?.password || '')); res.redirect(303, r === 'ok' ? '/admin' : '/admin?' + r); });
 app.post('/admin/logout', (req, res) => { res.clearCookie('admin', { ...cookieBase(req), path: '/admin' }); res.clearCookie('owner', ownerBase(req)); res.redirect(303, '/'); });
-app.use('/admin', (req, res, next) => {
+// the phone app adds its login first, then calls this, so everything after it needs a login
+const gate = () => app.use('/admin', (req, res, next) => {
   const until = loggedIn(req);
   if (!until) {
     if (req.path === '/' && req.method === 'GET') return res.send(loginPage('wait' in req.query ? 'Too many tries. Wait 15 minutes.' : 'wrong' in req.query ? "That's not it. Try again." : ''));
@@ -173,6 +182,7 @@ app.use('/admin', (req, res, next) => {
   res.cookie('owner', badge(Date.now() + MONTH), { ...ownerBase(req), maxAge: MONTH });
   next();
 });
+const phone = require('./phone')(app, { stripe, data, hash, PASSWORD: ADMIN_PASSWORD, BASE_URL, CONTACT_EMAIL, canMail: !!(RESEND_API_KEY && CONTACT_EMAIL), dayOf, find, save, tryLogin, letIn, gate, live, mail: x => mail(x), sales: (...a) => sales(...a), forgetSales: () => { salesCache = {}; }, priced: p => priced(p), saleOn: () => saleOn(), settings: () => settings, stats: () => stats, products: () => products, reviews: () => reviews, leads: () => leads });
 const loginPage = say => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#000000"><title>Log in, ${esc(settings.brand)}</title><link rel="icon" href="/favicon.ico?v=1"><link rel="apple-touch-icon" href="/icon.png?v=1">
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap" rel="stylesheet">
 <style>:root{color-scheme:dark}*{box-sizing:border-box}html{background:#000}body{margin:0;min-height:100dvh;display:flex;flex-direction:column;color:#f4f4f5;font:16px/1.6 Geist,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
@@ -332,6 +342,7 @@ app.post('/api/contact', express.json({ limit: '30kb' }), async (req, res) => {
   sent.set(ip, [...mine, now]); messages++;
   try {
     await mail({ to: [CONTACT_EMAIL], reply_to: from, subject: `Message from ${who}`, text: `${text}\n\n${who}\n${from}\n\nSent from your website. Hit reply to answer ${who}.${/^(cs|free)_\w{1,200}$/.test(about) ? `\n\nThey wrote from this download page: ${BASE_URL}/success?session_id=${about}` : ''}` });
+    phone.message({ name: who, email: from, text, order: /^(cs|free)_\w{1,200}$/.test(about) ? about : '' });
     res.json({ ok: true });
   } catch (e) { console.error('Contact form:', e.message); res.status(500).json({ error: 'Your message could not be sent. Try again in a minute.' }); }
 });
@@ -663,6 +674,7 @@ app.post('/api/free', express.json({ limit: '5kb' }), async (req, res) => {
   if (mine.length >= 8 || (l && l.day === day && l.asks >= 3)) return res.status(429).json({ error: 'You have asked a few times already. Check your spam folder, or try again tomorrow.' });
   if (asked.size > 5000) asked.clear();
   asked.set(ip, [...mine, now]);
+  if (!l) phone.signup(p);
   if (!l) leads.push(l = { token: crypto.randomBytes(18).toString('hex'), email: who, product: p.id, at: now, news: false });
   else note('free_' + l.token, { from: now, files: {} });
   if (news === true) for (const x of subs) if (x.email === who) x.news = true;
@@ -851,7 +863,7 @@ app.post('/api/review', express.json({ limit: '10kb' }), async (req, res) => {
   reviews = reviews.filter(x => x !== old);
   reviews.push({ id: old?.id || crypto.randomUUID(), order: o.s.id, product: p.id, stars, name: who, text: words, at: Date.now(), state: 'new', told: old?.told });
   saveReviews(); res.json({ ok: true });
-  const mine = reviews.at(-1);
+  const mine = reviews.at(-1); phone.review(mine, p);
   if (RESEND_API_KEY && CONTACT_EMAIL && !mine.told) {
     mine.told = true; saveReviews();
     mail({ to: [CONTACT_EMAIL], subject: `New review: ${stars} of 5 for ${p.title}`, text: `${words || '(no text, just stars)'}\n\n${who}\n\nIt won't show on your store until you approve it:\n${BASE_URL}/admin#sales/reviews` }).catch(e => console.error('Review notice:', e.message));
@@ -895,7 +907,7 @@ const esc = t => t.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
 app.get('/success', async (req, res) => {
   quiet(res);
   const id = String(req.query.session_id || ''), o = await order(id), items = o?.items;
-  if (o?.state === 'ok' && !o.free) autoEmail(o);
+  if (o?.state === 'ok' && !o.free) { autoEmail(o); if (o.s.created * 1000 > Date.now() - 2 * 864e5) phone.sold(o); }
   const icon = d => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
   const why = !o ? "This download link doesn't work. Check that you copied all of it." : { off: 'This download link has been turned off.', refunded: 'This order was refunded, so its downloads are closed.', expired: 'This download link has expired.' }[o.state];
   const links = why ? '' : items.map(p => `<h2>${esc(p.title)}</h2>` + p.files.map((f, i) => `<a href="/download/${encodeURIComponent(id)}/${p.id}/${i}"><span>${esc(f.name)}</span>${icon('M12 4v11M7 11l5 5 5-5M5 20h14')}</a>`).join('')).join('');
@@ -956,9 +968,9 @@ app.get('/download/:session/:product/:i', async (req, res) => {
 
 // ---- sales, read straight from Stripe. Only orders made by this store count, even if the Stripe account has others
 let salesCache = {};
-async function sales(days) {
+async function sales(days, anew) {
   const key = String(days), hit = salesCache[key];
-  if (hit && Date.now() - hit.at < 60e3) return hit.data;
+  if (hit && !anew && Date.now() - hit.at < 60e3) return hit.data;
   const out = []; let seen = 0;
   for await (const s of stripe.checkout.sessions.list({ limit: 100, status: 'complete', expand: ['data.payment_intent.latest_charge'], ...(days && { created: { gte: Math.floor(Date.now() / 1000) - days * 86400 } }) })) {
     if (++seen > 5000) break;
@@ -1004,7 +1016,7 @@ app.post('/api/hit', express.json({ limit: '2kb' }), (req, res) => {
   res.sendStatus(204);
   if (isAdmin(req)) return;
   const p = typeof req.body?.p === 'string' && find(req.body.p);
-  count(req, 'v', p ? p.id : '', req.body?.from);
+  count(req, 'v', p ? p.id : '', req.body?.from, req.body?.at);
 });
 app.get('/admin/api/stats', (req, res) => {
   const days = Math.max(0, parseInt(req.query.days) || 0), first = days ? dayOf(Date.now() - (days - 1) * 864e5) : '', sum = { v: 0, n: 0, c: 0, p: {}, r: {} };
@@ -1074,7 +1086,7 @@ app.get('/films', (req, res) => playable().length ? page(req, res) : res.redirec
 // ---- backup: everything on the volume as one zip, and the way back.
 // Files go in as they are (photos, videos and presets don't get smaller), one at a time, so the size never matters for memory
 const zlib = require('zlib'), { pipeline } = require('stream/promises');
-const shelf = () => ({ products, settings, films, places, orders, leads, subs, reviews, news, stats: { ...stats, seen: [] } });
+const shelf = () => ({ products, settings, films, places, orders, leads, subs, reviews, news, messages: phone.messages(), stats: { ...stats, seen: [] } });
 const mediaNow = () => [...new Set([...inUse(), ...settings.stills])].map(x => x.slice(1)).filter(n => { try { return fs.statSync(data(n)).isFile(); } catch {} }).map(n => ({ name: n, size: fs.statSync(data(n)).size }));
 function zipOf(list) {
   const t = new Date(), time = t.getHours() << 11 | t.getMinutes() << 5 | t.getSeconds() >> 1, date = t.getFullYear() - 1980 << 9 | t.getMonth() + 1 << 5 | t.getDate(), BIG = 0xffffffff;
@@ -1144,7 +1156,7 @@ app.post('/admin/api/restore', express.json({ limit: '80mb' }), (req, res) => {
   // news that was halfway out when the backup was made must not start sending again
   news = plus(news, list(b.news).map(n => ({ ...n, left: [].concat(n.left || []), stopped: n.stopped || !!n.left?.length })), 'id');
   stats.days = { ...obj(b.stats?.days), ...stats.days };
-  salesCache = {};
+  salesCache = {}; phone.restore(list(b.messages));
   save(); saveFilms(); savePlaces(); saveLeads(); saveSubs(); saveReviews(); saveNews(); saveStats(); saveOrders();
   fs.writeFileSync(SET, JSON.stringify(settings, null, 2));
   res.json({ ok: true });

@@ -600,7 +600,7 @@ async function render(first){
  if(reel&&spot){scrollTo({top:spot,behavior:'instant'})}
  if(!id&&!reel&&!world){fit();arrange();if(last)(cards().find(c=>c.dataset.id===last)||$('grid')).scrollIntoView({block:'center',behavior:'instant'})}
  onHero();
- fetch('/api/hit',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({p:p?id:'',from:(()=>{try{const h=new URL(document.referrer).hostname;return h===location.hostname?'':h}catch{return ''}})()})}).catch(()=>{});
+ fetch('/api/hit',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({p:p?id:'',at:location.pathname,from:(()=>{try{const h=new URL(document.referrer).hostname;return h===location.hostname?'':h}catch{return ''}})()})}).catch(()=>{});
  document.title=p?p.title+', '+look.brand:reel?'Films by '+look.brand:world?'Places, '+look.brand:look.brand;
  document.body.classList.remove('out');reveal();if(reel)near();
  if(!first)setTimeout(()=>me===turn&&document.body.classList.remove('quick'),900)}
