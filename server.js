@@ -545,7 +545,7 @@ app.delete('/admin/api/films/:id', (req, res) => { const before = inUse(); films
 // ---- places: a globe with a light on every spot filmed, and the clips from there
 app.get('/api/places', (req, res) => res.json(places));
 app.get('/admin/api/places', (req, res) => res.json(places));
-// finds a spot by name on OpenStreetMap. Their rules ask for a name to reach us by and at most one search a second
+// finds a spot by name on OpenStreetMap.  Their rules ask for a name to reach us by and at most one search a second
 let asking1 = Promise.resolve();
 const myTurn = async () => { const turn = asking1; let done; asking1 = new Promise(r => done = r); await turn; setTimeout(done, 1100); };
 // the other way around: what a spot saved in the app is called
@@ -572,10 +572,11 @@ function savePlace(req, res) {
   const name = String(req.body.name || '').trim().slice(0, 60), when = String(req.body.when || '').trim().slice(0, 60), num = x => String(x ?? '').trim() === '' ? NaN : Number(x), lat = num(req.body.lat), lng = num(req.body.lng);
   if (!name) return no('Add a name.');
   if (!(Math.abs(lat) <= 90 && Math.abs(lng) <= 180)) return no('Find where it is first.');
-  if (!old && places.length >= 100) return no('100 places is the most.');
+  if (!old && places.length >= 500) return no('500 places is the most.');
   let list; try { list = JSON.parse(req.body.clips); } catch {} if (!Array.isArray(list)) list = [];
   const clips = list.slice(0, 8).map(c => {
     if (Number.isInteger(c?.old)) return old?.clips[c.old];
+    const shot = Number.isInteger(c?.photo) && pics[c.photo]; if (shot) { const src = '/uploads/' + shot.filename, r = Number(c.ratio); return { src, ratio: r >= .2 && r <= 5 ? r : 0, poster: src, photo: true }; }
     const f = clipFiles[c?.file], src = f ? '/uploads/' + f.filename : direct(c?.link), ratio = Number(c?.ratio), pic = pics[c?.pic];
     return src && { src, ratio: ratio >= .3 && ratio <= 4 ? ratio : 0, poster: pic ? '/uploads/' + pic.filename : '' };
   }).filter(Boolean);

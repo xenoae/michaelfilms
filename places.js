@@ -5,8 +5,9 @@ css.textContent = `#places{position:relative;height:100vh;height:100svh;min-heig
 #places canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y;cursor:grab;opacity:0;transition:opacity 1.6s}#places.on canvas{opacity:1}#places canvas:active{cursor:grabbing}#places.deep canvas{touch-action:none}#places.open canvas{cursor:zoom-out}
 #places h1{position:absolute;left:0;right:0;top:calc(92px + 1vh);margin:0;text-align:center;font-size:clamp(44px,7vw,96px);letter-spacing:-.06em;pointer-events:none;transition:opacity .7s,translate 1.2s var(--slow)}#places:is(.open,.deep) h1{opacity:0;translate:0 -30px}
 .pin{position:absolute;left:0;top:0;width:0;height:0;transition:opacity .5s;z-index:1}.pin::before{content:"";position:absolute;inset:-20px}.pin i{position:absolute;left:-5px;top:-5px;width:10px;height:10px;border-radius:50%;background:#fff;box-shadow:0 0 18px 4px #ffffff8c;transition:scale .5s var(--slow)}.pin i::after{content:"";position:absolute;inset:0;border-radius:50%;border:1px solid #fff;animation:ping 3.2s cubic-bezier(.2,.6,.3,1) infinite}@keyframes ping{from{scale:1;opacity:.8}to{scale:4.6;opacity:0}}
-.pin span{position:absolute;left:16px;top:-14px;line-height:28px;white-space:nowrap;font-weight:500;font-size:15px;letter-spacing:-.01em;text-shadow:0 1px 14px #000,0 0 4px #000;transition:opacity .45s}.pin.left span{left:auto;right:16px}.pin.mute span{opacity:0}.pin:hover{z-index:3}.pin:hover i{scale:1.5}.pin:hover span{opacity:1}.pin:focus-visible{outline:0}.pin:focus-visible i{outline:2px solid #fff;outline-offset:5px}
-#places.open .pin:not(.here){opacity:.28!important}#places.open .pin:not(.here) span{opacity:0}
+.pin span{position:absolute;left:16px;top:-14px;line-height:28px;white-space:nowrap;font-weight:500;font-size:15px;letter-spacing:-.01em;text-shadow:0 1px 14px #000,0 0 4px #000;transition:opacity .45s}.pin.left span{left:auto;right:16px}.pin.mute span{opacity:0;pointer-events:none}.pin:hover{z-index:3}.pin:hover i{scale:1.5}.pin:hover span{opacity:1}.pin:focus-visible{outline:0}.pin:focus-visible i{outline:2px solid #fff;outline-offset:5px}
+.pin i{font-style:normal;display:grid;place-items:center;color:#000;font-size:0;font-weight:600;letter-spacing:-.02em;transition:scale .5s var(--slow),width .5s var(--slow),height .5s var(--slow),left .5s var(--slow),top .5s var(--slow)}.pin.many i{width:26px;height:26px;left:-13px;top:-13px;font-size:13px}.pin.many:hover i{scale:1.2}.pin.many span{left:22px}.pin.many.left span{left:auto;right:22px}.pin.many i::after{animation-duration:4.4s}.pin.off{pointer-events:none}.pin::after{content:"";position:absolute;left:0;top:0;height:1px;width:var(--d,0);rotate:var(--a,0deg);transform-origin:0 0;background:#ffffff59;pointer-events:none}
+#places.open .pin:not(.here){opacity:.28!important}#places.open .pin:not(.here) span{opacity:0;pointer-events:none}#places.open .pin.many:not(.here){opacity:0!important;pointer-events:none}
 #stops{position:absolute;left:0;right:0;bottom:calc(26px + env(safe-area-inset-bottom,0px));display:flex;justify-content:safe center;gap:8px;padding:4px 20px;overflow-x:auto;scrollbar-width:none;z-index:4}#stops::-webkit-scrollbar{display:none}
 #stops button{flex:none;padding:9px 18px;border-radius:99px;border:1px solid var(--line);background:#0a0a0c99;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);color:#c9c9cf;font-weight:500;transition:background .5s,color .5s,border-color .5s}@media(hover:hover){#stops button:hover{color:#fff;border-color:#ffffff70}}#stops button[aria-current]{background:#fff;color:#000;border-color:#fff}
 #spot{position:absolute;z-index:3;opacity:0;translate:0 30px;pointer-events:none;transition:opacity .5s,translate .9s var(--slow);display:flex;flex-direction:column}#spot.up{opacity:1;translate:0 0;pointer-events:auto;transition:opacity 1.1s,translate 1.3s var(--slow)}
@@ -67,9 +68,29 @@ window.placesPage = list => {
   const rest = () => ({ r: Math.min(W * .43, H * .345), x: W / 2, y: H * (wide() ? .545 : .5) });
   const close = () => wide() ? { r: Math.min(W, H) * 1.5, x: W * .235, y: H * .5 } : { r: Math.min(W, H) * 1.35, x: W / 2, y: Math.max(150, H * .245) };
 
-  const pins = list.map((p, i) => { const b = el('button', 'pin'); b.append(el('i'), el('span', '', p.name)); b.type = 'button'; b.setAttribute('aria-label', p.name); b.tabIndex = -1; b.onclick = () => open(i); b.onpointerenter = e => { if (e.pointerType === 'mouse') over = true; }; b.onpointerleave = () => over = false; return b; });
+  const pins = list.map((p, i) => { const b = el('button', 'pin'); b.append(el('i'), el('span', '', p.name)); b.type = 'button'; b.setAttribute('aria-label', p.name); b.tabIndex = -1; b.onclick = () => b.group?.length > 1 ? into(b.group) : open(i); b.onpointerenter = e => { if (e.pointerType === 'mouse') over = true; }; b.onpointerleave = () => over = false; return b; });
   const tabs = list.map((p, i) => { const b = el('button', '', p.name); b.type = 'button'; b.onclick = () => here === i ? leave() : open(i); return b; });
   stops.append(...tabs); box.append(cv, h1, ...pins, spot, stops);
+
+  // ---- places close together share one light until there is room for each. Zooming in or clicking splits them
+  const DEEP = 24, ROOM = 30, vec = p => { const a = p.lat * RAD, b = p.lng * RAD, c = Math.cos(a); return [c * Math.sin(b), Math.sin(a), c * Math.cos(b)]; }, off = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]), unit = a => { const n = Math.hypot(...a) || 1; return a.map(x => x / n); };
+  const own = list.map(vec); let split = 0, fan = null, first = true; pins.forEach((b, i) => { b.u = own[i]; b.goal = own[i]; b.a = 1; b.fx = b.fy = b.tx = b.ty = 0; });
+  const called = g => { const last = g.map(i => list[i].name.split(',').pop().trim()); if (list[g[0]].name.includes(',') && last.every(x => x === last[0])) return last[0]; const n = list[g[0]].name; return n.length < 23 ? `${n} and ${g.length - 1} more` : g.length + ' places'; };
+  function gather() {
+    split = v.r; const near = ROOM / v.r; let all = [];
+    list.forEach((_, i) => { if (i === here || fan?.m.includes(i)) { all.push({ m: [i], c: own[i], alone: true }); return; } const g = all.find(g => !g.alone && off(g.c, own[i]) < near); if (g) { g.m.push(i); g.c = unit(g.m.reduce((s, k) => s.map((x, j) => x + own[k][j]), [0, 0, 0])); } else all.push({ m: [i], c: own[i] }); });
+    for (let again = true; again;) { again = false; for (let i = 0; i < all.length && !again; i++) for (let j = i + 1; j < all.length; j++) if (!all[i].alone && !all[j].alone && off(all[i].c, all[j].c) < near) { const g = all[i]; g.m = [...g.m, ...all[j].m].sort((a, b) => a - b); g.c = unit(g.m.reduce((s, k) => s.map((x, q) => x + own[k][q]), [0, 0, 0])); all.splice(j, 1); again = true; break; } }
+    for (const g of all) for (const i of g.m) { const b = pins[i], n = g.m.length, lead = i === g.m[0], text = n > 1 && lead ? called(g.m) : list[i].name; b.group = g.m; b.goal = fan?.m.includes(i) ? fan.c : g.c; b.on = lead; b.classList.toggle('many', n > 1 && lead); b.classList.toggle('off', !lead); b.firstChild.textContent = n > 1 && lead ? n : ''; if (b.lastChild.textContent !== text) b.lastChild.textContent = text; b.setAttribute('aria-label', n > 1 && lead ? `${text}, ${n} places` : text); }
+    sorted = 0; dirty = true;
+  }
+  function into(g) {
+    const c = unit(g.reduce((s, k) => s.map((x, j) => x + own[k][j]), [0, 0, 0])), far = Math.max(...g.map(i => off(c, own[i]))), low = rest().r, most = low * DEEP, at = { lat: Math.asin(c[1]) / RAD, lng: Math.atan2(c[0], c[2]) / RAD, x: rest().x, y: rest().y }; fan = null;
+    // too close together for any zoom: get near, then open them up around the spot
+    if (far * 2 * most < ROOM * 1.6) { go({ ...at, r: clamp(v.r, low * 7, most) }, v.r > low * 6 ? 700 : 1900); fly.then = () => spread(g, c); }
+    else go({ ...at, r: clamp(.3 * Math.min(W, H) / far, Math.min(most, v.r * 1.8), most) }, 1700);
+  }
+  function spread(g, c) { fan = { m: g, c, r: v.r }; let n = 0, ring = 0; while (n < g.length) { const d = 62 + ring * 44, fits = Math.min(g.length - n, Math.floor(d * 6.28 / 46)); for (let k = 0; k < fits; k++) { const a = -Math.PI / 2 + (k + .5 * (ring % 2)) / fits * 6.283, b = pins[g[n++]]; b.tx = Math.cos(a) * d; b.ty = Math.sin(a) * d; } ring++; } gather(); }
+  function fold() { if (!fan) return; for (const i of fan.m) pins[i].tx = pins[i].ty = 0; fan = null; gather(); }
 
   function go(to, ms) {
     aim = 0;
@@ -78,13 +99,13 @@ window.placesPage = list => {
   }
   function quiet() { clearTimeout(showing); if (video) { video.pause(); video.removeAttribute('src'); video.load(); video = null; } }
   function open(i) {
-    const p = list[i]; if (i === here) return; quiet(); here = i; box.classList.add('open'); spot.classList.remove('up');
+    const p = list[i]; if (i === here) return; quiet(); here = i; fold(); gather(); box.classList.add('open'); spot.classList.remove('up');
     pins.forEach((b, k) => b.classList.toggle('here', k === i)); tabs.forEach((b, k) => k === i ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current')); stops.scrollTo({ left: tabs[i].offsetLeft - W / 2 + tabs[i].offsetWidth / 2, behavior: calm ? 'instant' : 'smooth' });
     go({ lng: p.lng, lat: p.lat, ...close() }, 2600); if (p.clips[0]?.poster) glow(pic(p.clips[0].poster)); history.replaceState(history.state, '', '/places#' + p.id.slice(0, 8));
     showing = setTimeout(() => show(p, 0), calm ? 50 : 1750);
   }
   function leave() {
-    if (here < 0) return; quiet(); const b = tabs[here]; here = -1; box.classList.remove('open'); spot.classList.remove('up'); pins.forEach(b => b.classList.remove('here')); tabs.forEach(b => b.removeAttribute('aria-current'));
+    if (here < 0) return; quiet(); const b = tabs[here]; here = -1; gather(); box.classList.remove('open'); spot.classList.remove('up'); pins.forEach(b => b.classList.remove('here')); tabs.forEach(b => b.removeAttribute('aria-current'));
     go({ lat: clamp(v.lat, -35, 35), ...rest() }, 2000); history.replaceState(history.state, '', '/places'); if (spot.contains(document.activeElement)) b.focus({ preventScroll: true });
   }
   // the clip keeps its own shape, as big as the space allows
@@ -101,11 +122,12 @@ window.placesPage = list => {
     const first = !spot.classList.contains('up'), c = p.clips[n];
     if (first) {
       const head = el('header'), t = el('div'), x = iconBtn('round', 'x', 'Back to the globe'), reel = el('div', 'reel'); t.append(el('h2', '', p.name)); if (p.when) t.append(el('p', '', p.when)); x.onclick = leave; head.append(t, x); spot.replaceChildren(head, reel);
-      if (p.clips.length > 1) { const bars = el('div', 'bars'); p.clips.forEach((_, k) => { const b = el('button'); b.type = 'button'; b.setAttribute('aria-label', `Clip ${k + 1} of ${p.clips.length}`); b.onclick = () => { quiet(); show(p, k); }; bars.append(b); }); spot.append(bars); }
+      if (p.clips.length > 1) { const bars = el('div', 'bars'); p.clips.forEach((_, k) => { const b = el('button'); b.type = 'button'; b.setAttribute('aria-label', `${p.clips[k].photo ? 'Photo' : 'Clip'} ${k + 1} of ${p.clips.length}`); b.onclick = () => { quiet(); show(p, k); }; bars.append(b); }); spot.append(bars); }
       spot.setAttribute('aria-label', p.name);
     }
-    const reel = spot.querySelector('.reel'), big = el('div', 'big'), snd = iconBtn('round hear2', loud ? 'sound' : 'hush', loud ? 'Mute' : 'Sound on'), me = video = el('video'); reel.dataset.shape = c.ratio || 16 / 9; reel.classList.remove('halt'); big.append(icon('play')); reel.replaceChildren();
-    if (c.poster) { const i = el('img'); i.src = c.poster; i.alt = ''; reel.append(i); }
+    const reel = spot.querySelector('.reel'), big = el('div', 'big'), snd = iconBtn('round hear2', loud ? 'sound' : 'hush', loud ? 'Mute' : 'Sound on'), me = video = c.photo ? null : el('video'); reel.dataset.shape = c.ratio || 16 / 9; reel.classList.remove('halt'); big.append(icon('play')); reel.replaceChildren();
+    if (c.poster) { const i = el('img'); i.src = c.poster; i.alt = c.photo ? `Photo from ${p.name}` : ''; reel.append(i); }
+    if (c.photo) { reel.onclick = null; if (p.clips.length > 1) showing = setTimeout(() => show(p, (n + 1) % p.clips.length), 5200); spot.querySelectorAll('.bars button').forEach((b, k) => k === n ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current')); lay(); spot.classList.add('up'); return; }
     me.playsInline = true; me.muted = !loud; me.loop = p.clips.length < 2; me.src = c.src; me.preload = 'auto'; me.setAttribute('aria-label', `Clip from ${p.name}`);
     me.onplaying = () => { me.classList.add('go'); reel.classList.remove('halt'); }; me.onpause = () => { if (me === video && !me.ended) reel.classList.add('halt'); }; me.onended = () => { if (me === video) { quiet(); show(p, (n + 1) % p.clips.length); } };
     me.onloadedmetadata = () => { if (me === video && me.videoWidth && !c.ratio) { reel.dataset.shape = c.ratio = me.videoWidth / me.videoHeight; lay(); } }; me.onerror = () => { if (me === video) reel.classList.add('halt'); };
@@ -119,9 +141,11 @@ window.placesPage = list => {
   // scrolling zooms toward the mouse. All the way out, it goes back to scrolling the page
   const turn = (dl, da) => { v.lng += dl; v.lat = clamp(v.lat + da, -80, 80); if (fly) for (const k of [fly.from, fly.to]) { k.lng += dl; k.lat = clamp(k.lat + da, -80, 80); } dirty = true; };
   function zoom(by, x, y) {
-    const low = rest().r, to = clamp((aim || v.r) * by, low, low * 10);
+    const low = rest().r, to = clamp((aim || v.r) * by, low, low * DEEP);
     // while a place is open, zooming far enough out goes back to the whole globe
     if (here >= 0 && by < 1 && to < close().r * .55) return leave();
+    // zooming in next to a light goes to that light, so it does not slip off the screen
+    if (here < 0 && by > 1) { let best = 70; const mx = x, my = y; for (const b of pins) if (b.on && b.z > .1 && !fan) { const d = Math.hypot(b.x - mx, b.y - my); if (d < best) { best = d; x = b.x; y = b.y; } } }
     if (here < 0) spin = 0; aim = to; spotX = x; spotY = y; dirty = true;
   }
   box.addEventListener('wheel', e => {
@@ -146,24 +170,27 @@ window.placesPage = list => {
 
   // names sit right or left of their light, and step aside when two would overlap
   function names() {
-    const taken = [], order = pins.map((b, i) => i).filter(i => pins[i].z > .2).sort((a, b) => (b === here) - (a === here) || pins[b].z - pins[a].z), hit = r => r[0] < 6 || r[2] > W - 6 || taken.some(q => r[0] < q[2] && r[2] > q[0] && r[1] < q[3] && r[3] > q[1]);
+    const taken = [], order = pins.map((b, i) => i).filter(i => pins[i].z > .2 && pins[i].on).sort((a, b) => (b === here) - (a === here) || pins[b].z - pins[a].z), hit = r => r[0] < 6 || r[2] > W - 6 || taken.some(q => r[0] < q[2] && r[2] > q[0] && r[1] < q[3] && r[3] > q[1]);
     for (const i of order) taken.push([pins[i].x - 7, pins[i].y - 7, pins[i].x + 7, pins[i].y + 7]);
-    for (const i of order) { const b = pins[i], w = b.lastChild.offsetWidth, R = [b.x + 13, b.y - 13, b.x + 18 + w, b.y + 13], L = [b.x - 18 - w, b.y - 13, b.x - 13, b.y + 13], stay = b.classList.contains('left') ? [L, R] : [R, L], got = stay.find(r => !hit(r)); b.classList.toggle('mute', !got); if (got) { b.classList.toggle('left', got === L); taken.push(got); } }
+    for (const i of order) { const b = pins[i], w = b.lastChild.offsetWidth, g = b.group?.length > 1 ? 7 : 0, R = [b.x + 13 + g, b.y - 13, b.x + 18 + g + w, b.y + 13], L = [b.x - 18 - g - w, b.y - 13, b.x - 13 - g, b.y + 13], stay = b.classList.contains('left') ? [L, R] : [R, L], got = stay.find(r => !hit(r)); b.classList.toggle('mute', !got); if (got) { b.classList.toggle('left', got === L); taken.push(got); } }
   }
   function frame(t) {
     if (!box.isConnected) { quiet(); paint?.free(); removeEventListener('keydown', key); return; }
     requestAnimationFrame(frame); const dt = Math.min(.05, (t - was) / 1000); was = t; if (document.hidden) return;
     if (box.offsetWidth !== W || box.offsetHeight !== H) { W = box.offsetWidth; H = box.offsetHeight; dpr = Math.min(2, devicePixelRatio || 1); cv.width = W * dpr; cv.height = H * dpr; if (!fly) Object.assign(v, here < 0 ? rest() : close()); else if (fly.to.r) Object.assign(fly.to, here < 0 ? rest() : close()); lay(); dirty = true; }
     if (fly) {
-      fly.t0 ||= t; const k = Math.min(1, (t - fly.t0) / fly.ms), e = ease(k), { from, to, dip } = fly; v.lng = mix(from.lng, to.lng, e); v.lat = mix(from.lat, to.lat, e); v.x = mix(from.x, to.x, e); v.y = mix(from.y, to.y, e); v.r = Math.exp(mix(Math.log(from.r), Math.log(to.r), e)) * (1 - dip * Math.sin(Math.PI * e)); dirty = true; if (k === 1) fly = null;
+      fly.t0 ||= t; const k = Math.min(1, (t - fly.t0) / fly.ms), e = ease(k), { from, to, dip } = fly; v.lng = mix(from.lng, to.lng, e); v.lat = mix(from.lat, to.lat, e); v.x = mix(from.x, to.x, e); v.y = mix(from.y, to.y, e); v.r = Math.exp(mix(Math.log(from.r), Math.log(to.r), e)) * (1 - dip * Math.sin(Math.PI * e)); dirty = true; if (k === 1) { const { then } = fly; fly = null; then?.(); }
     } else if (aim) closer(dt);
     else if (here < 0 && !drag) {
       // drifts by itself, and keeps rolling for a moment after a push
       spin *= Math.exp(-dt * 1.7); const own = calm || over || v.r > rest().r * 1.25 || stops.contains(document.activeElement) ? 0 : -3.4; if (Math.abs(spin) > 100 / v.r || own) { v.lng += (spin + own) * dt; dirty = true; }
     }
+    if (fan && Math.abs(Math.log(v.r / fan.r)) > .16) fold(); if (!split || Math.abs(Math.log(v.r / split)) > .03) gather();
+    // lights glide together and apart
+    const ease1 = calm || first ? 1 : 1 - Math.exp(-dt * 8); first = false; for (const b of pins) { if (off(b.u, b.goal) * v.r > .15) { b.u = ease1 === 1 ? b.goal : unit(b.u.map((x, j) => mix(x, b.goal[j], ease1))); dirty = true; } else b.u = b.goal; for (const [k, to] of [['a', b.on ? 1 : 0], ['fx', b.tx], ['fy', b.ty]]) if (b[k] !== to) { b[k] = Math.abs(b[k] - to) < .01 ? to : mix(b[k], to, ease1); dirty = true; } }
     if (!dirty) return; dirty = false; box.classList.toggle('deep', here < 0 && v.r > rest().r * 1.05);
     const near = clamp((v.r / rest().r - 1.2) / 2, 0, 1), sl = Math.sin(v.lat * RAD), cl = Math.cos(v.lat * RAD); paint?.draw(v, W, H, dpr, near);
-    list.forEach((p, i) => { const la = p.lat * RAD, l = (p.lng - v.lng) * RAD, c = Math.cos(la), y = Math.sin(la), z = c * Math.cos(l), b = pins[i]; b.z = y * sl + z * cl; b.x = v.x + c * Math.sin(l) * v.r; b.y = v.y - (y * cl - z * sl) * v.r; b.style.transform = `translate(${b.x.toFixed(1)}px,${b.y.toFixed(1)}px)`; const o = clamp((b.z - .06) * 5, 0, 1); b.style.opacity = o; b.style.visibility = o && b.x > -20 && b.x < W + 20 ? '' : 'hidden'; });
+    const sg = Math.sin(v.lng * RAD), cg = Math.cos(v.lng * RAD); pins.forEach(b => { const [ux, y, uz] = b.u, x = ux * cg - uz * sg, z = ux * sg + uz * cg; b.z = y * sl + z * cl; b.x = v.x + x * v.r + b.fx; b.y = v.y - (y * cl - z * sl) * v.r + b.fy; const d = Math.hypot(b.fx, b.fy); if (d || b.d) { b.d = d; b.style.setProperty('--d', d.toFixed(1) + 'px'); b.style.setProperty('--a', (Math.atan2(-b.fy, -b.fx) / RAD).toFixed(1) + 'deg'); } b.style.transform = `translate(${b.x.toFixed(1)}px,${b.y.toFixed(1)}px)`; const o = clamp((b.z - .06) * 5, 0, 1) * b.a; b.style.opacity = o; b.style.visibility = o && b.x > -20 && b.x < W + 20 ? '' : 'hidden'; });
     if (t - sorted > 160 || !fly) { sorted = t; names(); }
   }
 
@@ -171,8 +198,8 @@ window.placesPage = list => {
   const fingers = new Map(), gap = () => { const [a, b] = [...fingers.values()]; return { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; };
   cv.onpointerdown = e => { if (e.button) return; if (e.pointerType === 'touch') { fingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (fingers.size > 1) { drag = null; spin = 0; return; } } drag = { id: e.pointerId, x: e.clientX, y: e.clientY, at: e.timeStamp, far: 0 }; spin = 0; if (here < 0) aim = 0; };
   cv.onpointermove = e => { if (fingers.has(e.pointerId)) { const two = fingers.size === 2, a = two && gap(); fingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (two) { if (fly) return; const b = gap(), o = box.getBoundingClientRect(); zoom(b.d / a.d, b.x - o.left, b.y - o.top); return; } } if (!drag || e.pointerId !== drag.id) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y, ms = Math.max(8, e.timeStamp - drag.at); drag.far += Math.hypot(dx, dy); if (drag.far > 5 && !drag.held) { drag.held = true; try { cv.setPointerCapture(e.pointerId); } catch {} } drag.x = e.clientX; drag.y = e.clientY; drag.at = e.timeStamp; if (here >= 0) return; const k = 57.3 / v.r; turn(-dx * k / Math.max(.35, Math.cos(v.lat * RAD)), dy * k); spin = mix(spin, -dx * k / ms * 1000, .5); dirty = true; };
-  cv.onpointerup = cv.onpointercancel = e => { fingers.delete(e.pointerId); if (!drag) return; const tap = drag.far < 6 && e.type === 'pointerup', slow = e.timeStamp - drag.at > 90; drag = null; if (slow) spin = 0; spin = clamp(spin, -260, 260); if (tap && here >= 0) leave(); };
-  const key = e => { if (document.body.classList.contains('open') || document.querySelector('dialog[open]') || e.ctrlKey || e.metaKey || e.altKey) return; if (e.key === 'Escape') { if (here < 0 && !fly) { spotX = v.x; spotY = v.y; aim = rest().r; } else leave(); } else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); const n = list.length, d = e.key === 'ArrowRight' ? 1 : -1; open(here < 0 ? (d > 0 ? 0 : n - 1) : (here + d + n) % n); } };
+  cv.onpointerup = cv.onpointercancel = e => { fingers.delete(e.pointerId); if (!drag) return; const tap = drag.far < 6 && e.type === 'pointerup', slow = e.timeStamp - drag.at > 90; drag = null; if (slow) spin = 0; spin = clamp(spin, -260, 260); if (tap && here >= 0) leave(); else if (tap) fold(); };
+  const key = e => { if (document.body.classList.contains('open') || document.querySelector('dialog[open]') || e.ctrlKey || e.metaKey || e.altKey) return; if (e.key === 'Escape') { if (fan) fold(); else if (here < 0 && !fly) { spotX = v.x; spotY = v.y; aim = rest().r; } else leave(); } else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); const n = list.length, d = e.key === 'ArrowRight' ? 1 : -1; open(here < 0 ? (d > 0 ? 0 : n - 1) : (here + d + n) % n); } };
   addEventListener('keydown', key);
 
   load().then(w => { paint?.add(w); dirty = true; }).catch(() => {}).then(() => box.classList.add('on'));
