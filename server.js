@@ -46,7 +46,7 @@ const clean = html => sanitize(html, {
   transformTags: { a: sanitize.simpleTransform('a', { target: '_blank', rel: 'noopener' }) }
 }).trim();
 const describe = d => !d || /^\s*</.test(d) ? clean(d || '') : clean(marked.parse(d.replace(/\r/g, ''), { breaks: true })).replace(/<\/(p|ul|ol|h[2-4])>\s*(?=<)/g, (m, t) => /^(p|ul|ol)$/.test(t) ? `</${t}><p></p>` : `</${t}>`).replace(/(<li>(?:(?!<\/li>).)*)<p><\/p>/gs, '$1');
-const view = ({ files, sound_on, sounds, ...p }) => ({ ...p, sounds: sound_on && sounds?.length ? sounds : undefined, desc: describe(p.desc), files: files.map(f => {
+const view = ({ files, sound_on, sounds, no_panel, ...p }) => ({ ...p, sounds: sound_on && sounds?.length ? sounds : undefined, desc: describe(p.desc), files: files.map(f => {
   let size = 0; try { size = fs.statSync(data('files/' + f.stored)).size; } catch {}
   return { ext: path.extname(f.name).slice(1).toUpperCase() || 'FILE', size };
 }) });
@@ -154,6 +154,8 @@ const soundsOf = (req, p = {}) => {
   }).filter(Boolean);
   return { sound_on: req.body.sound_on === '1' && !!sounds.length, sounds };
 };
+// switched off for things that aren't for After Effects, like Resolve presets
+const panelOf = (req, p = {}) => ({ no_panel: req.body.panel_set ? req.body.panel_on !== '1' : !!p.no_panel });
 const coversOf = req => (req.files?.covers || []).map(f => '/uploads/' + f.filename);
 const filesOf = req => (req.files?.files || []).map(f => ({ stored: f.filename, name: Buffer.from(f.originalname, 'latin1').toString() }));
 
@@ -256,7 +258,7 @@ app.post('/admin/api/image', upload, (req, res) => {
   f ? res.json({ url: '/uploads/' + f.filename }) : res.status(400).json({ error: 'Use a JPG, PNG, WebP or GIF.' });
 });
 app.get('/admin/api/products', (req, res) => res.json(products.filter(p => !p.deleted).map(p => {
-  const v = view(p); return { ...v, sound_on: !!p.sound_on, sounds: p.sounds || [], files: v.files.map((f, i) => ({ ...f, name: p.files[i].name })) };
+  const v = view(p); return { ...v, no_panel: !!p.no_panel, sound_on: !!p.sound_on, sounds: p.sounds || [], files: v.files.map((f, i) => ({ ...f, name: p.files[i].name })) };
 })));
 app.post('/admin/api/products', upload, (req, res) => {
   const { title, desc = '', video = '', vis } = req.body, free = req.body.free === '1', price = free ? 0 : req.body.price, was = free ? 0 : req.body.was;
@@ -266,7 +268,7 @@ app.post('/admin/api/products', upload, (req, res) => {
   products.push({
     id: crypto.randomUUID(), free, title, price: Number(price).toFixed(2), was: Number(was) > Number(price) ? Number(was).toFixed(2) : '', desc: clean(desc), video, ...dropOf(req),
     vis: ['Visible', 'Invisible', 'Unlisted'].includes(vis) ? vis : 'Invisible',
-    covers: arrange(req.body.cover_order, [], coversOf(req)).slice(0, 9), ...pair(req), ...soundsOf(req),
+    covers: arrange(req.body.cover_order, [], coversOf(req)).slice(0, 9), ...pair(req), ...soundsOf(req), ...panelOf(req),
     files
   });
   save(); res.json({ ok: true });
@@ -284,7 +286,7 @@ app.put('/admin/api/products/:id', upload, (req, res) => {
   const files = arrange(req.body.file_order, p.files, filesOf(req));
   if (!files.length) return res.status(400).json({ error: 'Keep or add at least one product file.' });
   if (badSale(was, price)) return res.status(400).json({ error: badSale(was, price) });
-  Object.assign(p, { files, covers: arrange(req.body.cover_order, p.covers, coversOf(req)).slice(0, 9), ...pair(req, p), ...soundsOf(req, p), free, title, price: Number(price).toFixed(2), was: Number(was) > Number(price) ? Number(was).toFixed(2) : '', desc: clean(desc), video, ...dropOf(req, p) });
+  Object.assign(p, { files, covers: arrange(req.body.cover_order, p.covers, coversOf(req)).slice(0, 9), ...pair(req, p), ...soundsOf(req, p), ...panelOf(req, p), free, title, price: Number(price).toFixed(2), was: Number(was) > Number(price) ? Number(was).toFixed(2) : '', desc: clean(desc), video, ...dropOf(req, p) });
   if (['Visible', 'Invisible', 'Unlisted'].includes(vis)) p.vis = vis;
   save(); tidy(before); res.json({ ok: true });
 });

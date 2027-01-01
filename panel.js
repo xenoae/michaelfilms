@@ -54,7 +54,7 @@ module.exports = (app, s) => {
   api.get('/library', async (req, res) => {
     let mine; try { mine = await owns(req.email); } catch (e) { console.error('Panel, orders:', e.message); return res.status(503).json({ error: 'Your orders could not be read right now. Try again in a minute.' }); }
     const packs = []; for (const p of s.products()) {
-      const own = mine.get(p.id), has = mine.has(p.id); if (!has && (p.deleted || p.vis !== 'Visible' || !s.released(p))) continue;
+      const own = mine.get(p.id), has = mine.has(p.id); if (p.no_panel) continue; if (!has && (p.deleted || p.vis !== 'Visible' || !s.released(p))) continue;
       const now = s.priced(p), base = { id: p.id, title: p.title, cover: !p.deleted && p.covers[0] ? s.BASE_URL + p.covers[0] : '', own: has };
       if (!has) { packs.push({ ...base, price: p.free ? 0 : Number(now.price), was: Number(now.was) || 0, url: s.BASE_URL + '/?p=' + p.id }); continue; }
       packs.push({ ...base, page: s.BASE_URL + (own ? '/success?session_id=' + own : '/?p=' + p.id), version: crypto.createHash('sha1').update(p.files.map(f => f.stored).join()).digest('hex').slice(0, 10) });
