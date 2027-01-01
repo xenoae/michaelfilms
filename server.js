@@ -114,7 +114,7 @@ function count(req, kind, id, from, at) {
   if (kind === 'c') { d.c++; feed.push({ at: Date.now(), do: 'checkout', land, on: kindOf(ua) }); }
   else {
     d.n++;
-    const who = crypto.createHash('sha256').update(stats.salt + (req.get('cf-connecting-ip') || req.ip) + ua).digest('hex').slice(0, 14), page = id ? 'pack' : at === '/films' ? 'films' : at === '/places' ? 'places' : 'home';
+    const who = crypto.createHash('sha256').update(stats.salt + (req.get('cf-connecting-ip') || req.ip) + ua).digest('hex').slice(0, 14), page = id ? 'pack' : at === '/films' ? 'films' : at === '/places' ? 'places' : at === '/panel' ? 'panel' : 'home';
     if (people.size < 5000) people.set(who, { at: Date.now(), land }); if (feed.length > 200) feed = feed.slice(-60); feed.push({ at: Date.now(), do: page, what: id ? find(id)?.title : '', land, on: kindOf(ua) });
     if (seen.size < 1e5) {
       if (!seen.has(who)) {
@@ -366,7 +366,7 @@ if (fs.existsSync(DB) && fs.existsSync(SET)) {
   for (const d of ['uploads', 'files']) for (const n of fs.readdirSync(data(d)))
     if (/^[0-9a-f]{8}-[0-9a-f-]{27}(\.\w+)*$/.test(n) && !now.has(`/${d}/${n}`) && Date.now() - fs.statSync(data(`${d}/${n}`)).mtimeMs > 36e5) drop(`/${d}/${n}`);
 }
-app.get('/api/settings', (req, res) => res.set('Cache-Control', 'private, no-store').json({ ...settings, globe: GLOBE, sale: saleOn() ? { ends: settings.sale.ends } : undefined, stills: undefined, address: undefined, up_id: upsell()?.id || '', up_pick: settings.up_id, contact: !!(RESEND_API_KEY && CONTACT_EMAIL), admin: isAdmin(req) }));
+app.get('/api/settings', (req, res) => res.set('Cache-Control', 'private, no-store').json({ ...settings, globe: GLOBE, panel: hasPanel ? { v: PANEL_PAGE, ids: onSale().filter(forAE).map(p => p.id) } : undefined, sale: saleOn() ? { ends: settings.sale.ends } : undefined, stills: undefined, address: undefined, up_id: upsell()?.id || '', up_pick: settings.up_id, contact: !!(RESEND_API_KEY && CONTACT_EMAIL), admin: isAdmin(req) }));
 
 // contact form: emails you, with the visitor as the reply address
 const sent = new Map(); let today = '', messages = 0;
@@ -1113,8 +1113,8 @@ const shorten = t => t.length > 180 ? t.slice(0, 177).replace(/\s+\S*$/, '') + '
 const PAGE = fs.readFileSync(dir('index.html'), 'utf8');
 function page(req, res) {
   const p = typeof req.query.p === 'string' && find(req.query.p), shown = p && p.vis !== 'Invisible' ? priced(p) : null;
-  const reel = req.path === '/films', world = req.path === '/places', title = shown ? shown.title : reel ? 'Films by ' + settings.brand : world ? 'Places, ' + settings.brand : settings.brand, url = BASE_URL + (shown ? '/?p=' + shown.id : reel ? '/films' : world ? '/places' : '/');
-  const about = shorten(shown && !released(shown) ? `Drops ${when(shown.drop)}. ${plain(describe(shown.desc))}`.trim() : shown ? `${shown.free ? 'Free' : '$' + shown.price}${shown.was ? ` (was $${shown.was})` : ''}. ${plain(describe(shown.desc))}`.trim() : reel ? 'My films, and the presets behind them.' : world ? `Spin the globe and see what I filmed in ${places.slice(0, 3).map(p => p.name).join(', ')}${places.length > 3 ? ' and more' : ''}.` : settings.headline || settings.sub || 'After Effects and DaVinci Resolve presets.');
+  const reel = req.path === '/films', world = req.path === '/places', dock = req.path === '/panel', title = shown ? shown.title : reel ? 'Films by ' + settings.brand : world ? 'Places, ' + settings.brand : dock ? 'After Effects panel, ' + settings.brand : settings.brand, url = BASE_URL + (shown ? '/?p=' + shown.id : reel ? '/films' : world ? '/places' : dock ? '/panel' : '/');
+  const about = shorten(shown && !released(shown) ? `Drops ${when(shown.drop)}. ${plain(describe(shown.desc))}`.trim() : shown ? `${shown.free ? 'Free' : '$' + shown.price}${shown.was ? ` (was $${shown.was})` : ''}. ${plain(describe(shown.desc))}`.trim() : reel ? 'My films, and the presets behind them.' : world ? `Spin the globe and see what I filmed in ${places.slice(0, 3).map(p => p.name).join(', ')}${places.length > 3 ? ' and more' : ''}.` : dock ? 'A free After Effects panel that keeps your packs next to your comp. One click adds a look or a sound to your edit.' : settings.headline || settings.sub || 'After Effects and DaVinci Resolve presets.');
   const cover = reel ? playable()[0].poster : world ? seen1() || '0' : shown?.covers[0] || products.find(p => !p.deleted && p.vis === 'Visible' && p.covers[0])?.covers[0] || '0', image = `${BASE_URL}/preview/${reel ? 'films' : world ? 'places' : shown ? shown.id : 'home'}.jpg?v=${path.basename(cover).slice(0, 8)}`;
   const tag = (k, v, a = 'property') => `<meta ${a}="${k}" content="${esc(String(v))}">`;
   res.set('Cache-Control', 'no-cache').type('html').send(PAGE.replace('<title>Michaelfilms</title>', () => [`<title>${esc(shown ? shown.title + ', ' + settings.brand : title)}</title>`,
@@ -1131,6 +1131,10 @@ for (const f of ['favicon.ico', 'icon.png']) app.get('/' + f, (req, res) => res.
 app.get('/about.jpg', (req, res) => res.sendFile(dir('about.jpg'), { maxAge: '1d' }));
 app.get(['/', '/index.html'], page);
 // its address changes whenever the file does, because Cloudflare has browsers keep the old one for hours
+// the Panel page shows the packs it works with: not switched off, and not only Lightroom or Resolve files
+const forAE = p => !p.no_panel && !(p.files.length && p.files.every(f => /\.(xmp|dng|lrtemplate|cube|drx|drp|dra)$/i.test(f.name)));
+const PANEL_PAGE = crypto.createHash('sha1').update(fs.readFileSync(dir('panel-page.js'))).digest('hex').slice(0, 10);
+app.get('/panel-page.js', (req, res) => res.sendFile(dir('panel-page.js'), { cacheControl: false, headers: { 'Cache-Control': 'no-cache' } }));
 const GLOBE = crypto.createHash('sha1').update(fs.readFileSync(dir('places.js'))).digest('hex').slice(0, 10);
 app.get('/places.js', (req, res) => res.sendFile(dir('places.js'), { cacheControl: false, headers: { 'Cache-Control': 'no-cache' } }));
 app.get('/globe.bin', (req, res) => res.type('application/octet-stream').sendFile(dir('globe.bin'), { maxAge: '30d' }));
@@ -1218,16 +1222,6 @@ app.post('/admin/api/restore', express.json({ limit: '80mb' }), (req, res) => {
 const ZXP = dir('panel/Michaelfilms.zxp'), hasPanel = fs.existsSync(ZXP), PANEL = (() => { try { return /ExtensionBundleVersion="([\d.]+)"/.exec(fs.readFileSync(dir('panel/Michaelfilms/CSXS/manifest.xml'), 'utf8'))[1]; } catch { return ''; } })();
 require('./panel')(app, { stripe, data, PASSWORD: ADMIN_PASSWORD, BASE_URL, CONTACT_EMAIL, canMail: !!RESEND_API_KEY, LOOKS_OK, mail, mailsLeft: () => EMAILS_A_DAY - mailedToday(), sales, orders: () => orders, leads: () => leads, products: () => products, settings: () => settings, priced, released, version: () => hasPanel ? PANEL : '' });
 app.get('/panel/Michaelfilms.zxp', (req, res) => hasPanel ? res.set('Cache-Control', 'no-cache').download(ZXP) : res.redirect('/'));
-app.get('/panel', (req, res) => {
-  if (!hasPanel) return res.redirect('/');
-  res.set('Cache-Control', 'no-cache').send(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>After Effects panel, ${esc(settings.brand)}</title><link rel="icon" href="/favicon.ico?v=1"><link rel="apple-touch-icon" href="/icon.png?v=1">
-<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap" rel="stylesheet">
-<style>:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:#000;color:#c9c9cf;font:17px/1.6 Geist,system-ui,sans-serif;-webkit-font-smoothing:antialiased}body::before{content:"";position:fixed;inset:-20%;z-index:-1;opacity:.42;filter:blur(100px) saturate(1.5);background:radial-gradient(circle at 18% 25%,${settings.color1},#0000 58%),radial-gradient(circle at 85% 35%,${settings.color2},#0000 58%),radial-gradient(circle at 50% 95%,${settings.color3},#0000 62%)}
-header{padding:22px max(4vw,20px)}header a{color:#f4f4f5;font-weight:600;font-size:18px;letter-spacing:-.03em;text-decoration:none}main{max-width:720px;margin:auto;padding:9vh 20px 110px;animation:in 1.2s cubic-bezier(.16,.84,.3,1)}
-h1{color:#f4f4f5;font-size:clamp(46px,10vw,96px);line-height:.96;letter-spacing:-.06em;margin:0 0 22px;text-wrap:balance}h1+p{font-size:20px;max-width:30em;margin:0 0 34px}.get{display:inline-flex;gap:12px;align-items:center;background:#fff;color:#000;font-weight:500;text-decoration:none;border-radius:99px;padding:17px 30px;font-size:18px}.get svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-h2{color:#f4f4f5;font-size:28px;letter-spacing:-.04em;margin:84px 0 6px}ol{list-style:none;margin:0;padding:0;counter-reset:a}li{counter-increment:a;display:flex;gap:20px;padding:20px 0;border-top:1px solid #ffffff1f}li:first-child{border:0}li::before{content:counter(a);color:#f4f4f5;font-weight:600;font-size:21px;line-height:1.35;width:16px;flex:none}main li a,.foot a{color:#fff;text-underline-offset:4px}.foot{margin-top:46px;color:#9a9aa3;font-size:15px}@keyframes in{from{opacity:0;translate:0 20px}}@media(prefers-reduced-motion:reduce){main{animation:none}}</style></head>
-<body><header><a href="/">${esc(settings.brand)}</a></header><main><h1>Your packs, inside After Effects.</h1><p>Browse everything you bought and add it to your edit with one click. It's free with any pack.</p><a class="get" href="/panel/Michaelfilms.zxp" download><svg viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>Download the panel</a>
-<h2>Setting it up</h2><ol><li><span>Get the free <a href="https://aescripts.com/learn/zxp-installer/" target="_blank" rel="noopener">ZXP installer from aescripts</a> and open it.</span></li><li><span>Drag the panel file you downloaded onto it.</span></li><li><span>Restart After Effects, then open Window, Extensions, Michaelfilms.</span></li><li><span>Log in with the email you bought with. You get a code, no password.</span></li><li><span>Download your pack, unzip it, and choose its folder in the panel. You do this once per pack.</span></li></ol><p class="foot">Works in After Effects 2022 and newer, on Windows and Mac. ${hasContact ? '<a href="/?contact=1" data-contact>Message me</a> if anything gets stuck.' : ''}</p></main>${contactPop()}</body></html>`);
-});
+app.get('/panel', (req, res) => hasPanel ? page(req, res) : res.redirect('/'));
 app.use((err, req, res, next) => { console.error(err); res.status(500).json({ error: 'Something went wrong. Try again.' }); });
 app.listen(PORT, () => console.log('http://localhost:' + PORT));
