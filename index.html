@@ -606,7 +606,7 @@ async function render(first){
  if(!id&&!reel&&!world&&!dock){fit();arrange();if(last)(cards().find(c=>c.dataset.id===last)||$('grid')).scrollIntoView({block:'center',behavior:'instant'})}
  onHero();
  fetch('/api/hit',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({p:p?id:'',at:location.pathname,from:(()=>{try{const h=new URL(document.referrer).hostname;return h===location.hostname?'':h}catch{return ''}})()})}).catch(()=>{});
- document.title=p?p.title+', '+look.brand:reel?'Films by '+look.brand:world?'Places, '+look.brand:dock?'After Effects panel, '+look.brand:look.brand;
+ document.title=(p?p.title.trim():id?'Not found':reel?'Films':world?'Places':dock?'Panel':'Home')+' — '+look.brand;
  document.body.classList.remove('out');reveal();if(reel)near();
  if(!first)setTimeout(()=>me===turn&&document.body.classList.remove('quick'),900)}
 /* the globe is its own file, fetched the first time someone opens Places */
@@ -655,7 +655,7 @@ onkeydown=e=>{if(e.key==='Escape')toggle(false);};
 (async()=>{
  const [s,list,reel,next,map]=await Promise.all([get('/api/settings'),get('/api/products'),get('/api/films').catch(()=>null),get('/api/drops').catch(()=>null),get('/api/places').catch(()=>null)]);spots=map||[];$('roam').hidden=!spots.length;$('dockit').hidden=!s?.panel;all=list;drops=(next||[]).map(timed);films=reel||[];$('watch').hidden=!films.length;
  for(const k of ['headline','sub','heading'])$(k).textContent=s[k];
- look=s;if(s.sale){look.saleEnds=s.sale.ends;endsIn($('ends'));saleOver()}deal={min:+s.bundle_min,pct:+s.bundle_pct,allPct:+s.all_pct,up:s.up_id,upPct:+s.up_pct};$('terms').hidden=!s.policy;$('foot').hidden=!s.policy;{let mine=s.admin;try{mine||=+localStorage.getItem('owner')>Date.now()}catch{}$('manage').hidden=!mine}Promise.all(all.map(p=>freeze(p.covers[0]))).then(()=>$('home').hidden||['/films','/places','/panel'].includes(location.pathname)||homeLight(all.find(p=>p.id===last)||all[0]));$('brand').textContent=document.title=s.brand;
+ look=s;if(s.sale){look.saleEnds=s.sale.ends;endsIn($('ends'));saleOver()}deal={min:+s.bundle_min,pct:+s.bundle_pct,allPct:+s.all_pct,up:s.up_id,upPct:+s.up_pct};$('terms').hidden=!s.policy;$('foot').hidden=!s.policy;{let mine=s.admin;try{mine||=+localStorage.getItem('owner')>Date.now()}catch{}$('manage').hidden=!mine}Promise.all(all.map(p=>freeze(p.covers[0]))).then(()=>$('home').hidden||['/films','/places','/panel'].includes(location.pathname)||homeLight(all.find(p=>p.id===last)||all[0]));$('brand').textContent=s.brand;
  if(s.before&&s.after){$('before').src=s.before;$('after').src=s.after;$('wipe').hidden=false;$('wipe_text').textContent=s.wipe_text;$('wipe_text').hidden=!s.wipe_text}
  cart=cart.filter(c=>all.some(p=>p.id===c.id&&!p.free)).map(c=>{const p=all.find(p=>p.id===c.id);return{id:p.id,title:p.title,price:p.price,cover:p.covers[0]}});
  keep();

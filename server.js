@@ -212,7 +212,7 @@ const gate = () => app.use('/admin', (req, res, next) => {
   next();
 });
 const phone = require('./phone')(app, { stripe, data, hash, PASSWORD: ADMIN_PASSWORD, BASE_URL, CONTACT_EMAIL, canMail: !!(RESEND_API_KEY && CONTACT_EMAIL), dayOf, find, save, tryLogin, letIn, gate, live, mail: x => mail(x), sales: (...a) => sales(...a), forgetSales: () => { salesCache = {}; }, priced: p => priced(p), saleOn: () => saleOn(), settings: () => settings, stats: () => stats, products: () => products, reviews: () => reviews, leads: () => leads, films: () => films, places: () => places, globe: () => GLOBE, saw: x => feed.push({ at: Date.now(), on: '', ...x }), spotName: (...a) => spotName(...a) });
-const loginPage = say => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#000000"><title>Log in, ${esc(settings.brand)}</title><link rel="icon" href="/favicon.ico?v=1"><link rel="apple-touch-icon" href="/icon.png?v=1">
+const loginPage = say => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#000000"><title>Log in — ${esc(settings.brand)}</title><link rel="icon" href="/favicon.ico?v=1"><link rel="apple-touch-icon" href="/icon.png?v=1">
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap" rel="stylesheet">
 <style>:root{color-scheme:dark}*{box-sizing:border-box}html{background:#000}body{margin:0;min-height:100dvh;display:flex;flex-direction:column;color:#f4f4f5;font:16px/1.6 Geist,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
 body::before{content:"";position:fixed;inset:-20%;z-index:-2;opacity:.42;filter:blur(100px) saturate(1.5);background:radial-gradient(circle at 18% 25%,${settings.color1},#0000 58%),radial-gradient(circle at 85% 35%,${settings.color2},#0000 58%),radial-gradient(circle at 50% 95%,${settings.color3},#0000 62%);animation:glow 2.4s ease backwards}
@@ -760,7 +760,7 @@ app.post('/api/news', express.json({ limit: '5kb' }), async (req, res) => {
   saveSubs(); saveLeads();
   res.json({ ok: true });
 });
-const simple = (title, body) => `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title}</title><body style="background:#000;color:#f4f4f5;font:17px/1.6 Geist,system-ui,sans-serif;display:grid;place-items:center;min-height:90vh;text-align:center;padding:24px"><div>${body}</div>`;
+const simple = (title, body) => `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title} — ${esc(settings.brand)}</title><body style="background:#000;color:#f4f4f5;font:17px/1.6 Geist,system-ui,sans-serif;display:grid;place-items:center;min-height:90vh;text-align:center;padding:24px"><div>${body}</div>`;
 app.get('/unsubscribe', (req, res) => {
   const l = byToken(req.query.t);
   quiet(res).send(simple('Unsubscribe', l ? `<p>Stop getting news about new releases?</p><form method="post" action="/unsubscribe?t=${l.token}"><button style="font:inherit;font-weight:600;background:#fff;color:#000;border:0;border-radius:99px;padding:13px 26px;cursor:pointer">Unsubscribe</button></form>` : '<p>That link does not work anymore.</p>'));
@@ -964,7 +964,7 @@ app.get('/success', async (req, res) => {
   const icon = d => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
   const why = !o ? "This download link doesn't work. Check that you copied all of it." : { off: 'This download link has been turned off.', refunded: 'This order was refunded, so its downloads are closed.', expired: 'This download link has expired.' }[o.state];
   const links = why ? '' : items.map(p => `<h2>${esc(p.title)}</h2>` + p.files.map((f, i) => `<a href="/download/${encodeURIComponent(id)}/${p.id}/${i}"><span>${esc(f.name)}</span>${icon('M12 4v11M7 11l5 5 5-5M5 20h14')}</a>`).join('')).join('');
-  res.status(why ? 403 : 200).send(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Your downloads</title><link rel="icon" href="/favicon.ico?v=1"><link rel="apple-touch-icon" href="/icon.png?v=1">
+  res.status(why ? 403 : 200).send(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Your downloads — ${esc(settings.brand)}</title><link rel="icon" href="/favicon.ico?v=1"><link rel="apple-touch-icon" href="/icon.png?v=1">
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap" rel="stylesheet">
 <style>body{margin:0;background:#000;color:#f4f4f5;font:15px/1.5 Geist,system-ui,sans-serif;display:grid;place-items:center;min-height:100vh}
 main{width:min(440px,100% - 32px);text-align:center;padding:40px 0}i{display:inline-grid;place-items:center;width:64px;height:64px;border-radius:50%;background:#fff;color:#000}
@@ -984,7 +984,7 @@ app.get('/review', async (req, res) => {
 <div class="foot"><p class="note" role="status"></p><button aria-label="Send review" title="Send review"><svg viewBox="0 0 24 24"><path d="M21 3L10 14M21 3l-7 18-4-7-7-4z"/></svg></button></div>
 <div class="done" role="status"><i><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></i><p>Thank you. I read every one before it goes up.</p></div></form>`;
   }).join('') : `<p>This review link doesn't work.</p>${hasContact ? '<a class="help" href="/?contact=1" data-contact>Message me</a>' : ''}`;
-  res.status(ok ? 200 : 403).send(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Leave a review</title><link rel="icon" href="/favicon.ico?v=1"><link rel="apple-touch-icon" href="/icon.png?v=1">
+  res.status(ok ? 200 : 403).send(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Leave a review — ${esc(settings.brand)}</title><link rel="icon" href="/favicon.ico?v=1"><link rel="apple-touch-icon" href="/icon.png?v=1">
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap" rel="stylesheet">
 <style>:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:#000;color:#f4f4f5;font:16px/1.6 Geist,system-ui,sans-serif}body::before{content:"";position:fixed;inset:-20%;z-index:-1;opacity:.3;filter:blur(100px) saturate(1.5);background:radial-gradient(circle at 18% 25%,${settings.color1},#0000 58%),radial-gradient(circle at 85% 35%,${settings.color2},#0000 58%),radial-gradient(circle at 50% 95%,${settings.color3},#0000 62%)}
 header{padding:22px max(4vw,20px)}header a{color:inherit;font-weight:600;font-size:18px;letter-spacing:-.03em;text-decoration:none}main{max-width:520px;margin:auto;padding:5vh 16px 100px;animation:in 1.2s cubic-bezier(.16,.84,.3,1)}
@@ -1011,7 +1011,7 @@ app.get('/download/:session/:product/:i', async (req, res) => {
   if (req.method === 'HEAD' || isAdmin(req)) return res.download(file, f.name);
   const key = product + '/' + i, who = [session, key, req.get('cf-connecting-ip') || req.ip].join(), used = orders[session]?.files?.[key] || 0;
   if (!(Date.now() - recent.get(who) < 6e5)) {
-    if (used >= maxDownloads()) return res.status(403).type('html').send(`<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><title>Download limit</title><link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap" rel="stylesheet"><body style="margin:0;background:#000;color:#f4f4f5;font:17px/1.6 Geist,system-ui,sans-serif;display:grid;place-items:center;min-height:90vh;text-align:center;padding:24px"><p>This file has been downloaded ${maxDownloads()} times, which is the limit for one order.<br>${hasContact ? '<a style="color:#fff" href="/?contact=1" data-contact>Message me</a> if you need it again.' : ''}</p>${contactPop(session)}`);
+    if (used >= maxDownloads()) return res.status(403).type('html').send(`<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><title>Download limit — ${esc(settings.brand)}</title><link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap" rel="stylesheet"><body style="margin:0;background:#000;color:#f4f4f5;font:17px/1.6 Geist,system-ui,sans-serif;display:grid;place-items:center;min-height:90vh;text-align:center;padding:24px"><p>This file has been downloaded ${maxDownloads()} times, which is the limit for one order.<br>${hasContact ? '<a style="color:#fff" href="/?contact=1" data-contact>Message me</a> if you need it again.' : ''}</p>${contactPop(session)}`);
     if (recent.size > 5000) recent.clear();
     recent.set(who, Date.now());
     note(session, { files: { ...orders[session]?.files, [key]: used + 1 } });
@@ -1081,7 +1081,7 @@ app.get('/admin/api/stats', (req, res) => {
 // ---- license and refund policy
 app.get('/policy', (req, res) => {
   if (!settings.policy) return res.redirect('/');
-  res.send(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>License and refunds, ${esc(settings.brand)}</title><link rel="icon" href="/favicon.ico?v=1"><link rel="apple-touch-icon" href="/icon.png?v=1">
+  res.send(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>License and refunds — ${esc(settings.brand)}</title><link rel="icon" href="/favicon.ico?v=1"><link rel="apple-touch-icon" href="/icon.png?v=1">
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap" rel="stylesheet">
 <style>body{margin:0;background:#000;color:#c9c9cf;font:17px/1.7 Geist,system-ui,sans-serif}body::before{content:"";position:fixed;inset:-20%;z-index:-1;opacity:.3;filter:blur(100px) saturate(1.5);background:radial-gradient(circle at 18% 25%,${settings.color1},#0000 58%),radial-gradient(circle at 85% 35%,${settings.color2},#0000 58%),radial-gradient(circle at 50% 95%,${settings.color3},#0000 62%)}
 header{padding:22px max(4vw,20px)}header a{color:#f4f4f5;font-weight:600;font-size:18px;letter-spacing:-.03em;text-decoration:none}main{max-width:660px;margin:auto;padding:6vh 20px 120px;animation:in 1.2s cubic-bezier(.16,.84,.3,1)}
@@ -1113,13 +1113,13 @@ const shorten = t => t.length > 180 ? t.slice(0, 177).replace(/\s+\S*$/, '') + '
 const PAGE = fs.readFileSync(dir('index.html'), 'utf8');
 function page(req, res) {
   const p = typeof req.query.p === 'string' && find(req.query.p), shown = p && p.vis !== 'Invisible' ? priced(p) : null;
-  const reel = req.path === '/films', world = req.path === '/places', dock = req.path === '/panel', title = shown ? shown.title : reel ? 'Films by ' + settings.brand : world ? 'Places, ' + settings.brand : dock ? 'After Effects panel, ' + settings.brand : settings.brand, url = BASE_URL + (shown ? '/?p=' + shown.id : reel ? '/films' : world ? '/places' : dock ? '/panel' : '/');
+  const reel = req.path === '/films', world = req.path === '/places', dock = req.path === '/panel', title = `${shown ? shown.title.trim() : reel ? 'Films' : world ? 'Places' : dock ? 'Panel' : 'Home'} — ${settings.brand}`, url = BASE_URL + (shown ? '/?p=' + shown.id : reel ? '/films' : world ? '/places' : dock ? '/panel' : '/');
   const about = shorten(shown && !released(shown) ? `Drops ${when(shown.drop)}. ${plain(describe(shown.desc))}`.trim() : shown ? `${shown.free ? 'Free' : '$' + shown.price}${shown.was ? ` (was $${shown.was})` : ''}. ${plain(describe(shown.desc))}`.trim() : reel ? 'My films, and the presets behind them.' : world ? `Spin the globe and see what I filmed in ${places.slice(0, 3).map(p => p.name).join(', ')}${places.length > 3 ? ' and more' : ''}.` : dock ? 'A free After Effects panel that keeps your packs next to your comp. One click adds a look or a sound to your edit.' : settings.headline || settings.sub || 'After Effects and DaVinci Resolve presets.');
   const cover = reel ? playable()[0].poster : world ? seen1() || '0' : shown?.covers[0] || products.find(p => !p.deleted && p.vis === 'Visible' && p.covers[0])?.covers[0] || '0', image = `${BASE_URL}/preview/${reel ? 'films' : world ? 'places' : shown ? shown.id : 'home'}.jpg?v=${path.basename(cover).slice(0, 8)}`;
   const tag = (k, v, a = 'property') => `<meta ${a}="${k}" content="${esc(String(v))}">`;
-  res.set('Cache-Control', 'no-cache').type('html').send(PAGE.replace('<title>Michaelfilms</title>', () => [`<title>${esc(shown ? shown.title + ', ' + settings.brand : title)}</title>`,
+  res.set('Cache-Control', 'no-cache').type('html').send(PAGE.replace('<title>Michaelfilms</title>', () => [`<title>${esc(title)}</title>`,
     tag('description', about, 'name'), `<link rel="canonical" href="${esc(url)}">`, shown?.vis === 'Unlisted' ? tag('robots', 'noindex', 'name') : '', tag('theme-color', '#000000', 'name'),
-    tag('og:site_name', settings.brand), tag('og:type', shown ? 'product' : 'website'), tag('og:title', title), tag('og:description', about), tag('og:url', url), tag('og:image', image), tag('og:image:width', 1200), tag('og:image:height', 630), tag('og:image:alt', title),
+    tag('og:site_name', settings.brand), tag('og:type', shown ? 'product' : 'website'), tag('og:title', shown ? shown.title.trim() : title), tag('og:description', about), tag('og:url', url), tag('og:image', image), tag('og:image:width', 1200), tag('og:image:height', 630), tag('og:image:alt', title),
     shown ? tag('product:price:amount', shown.price) + tag('product:price:currency', 'USD') : '', tag('twitter:card', 'summary_large_image', 'name')].join('')));
 }
 
