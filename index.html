@@ -615,9 +615,9 @@ const globe=()=>globing??=new Promise((ok,no)=>{const s=el('script');s.src='/pla
 /* the pill in the header: on the page you are on, or the link under the mouse or keyboard */
 const bar=document.querySelector('header nav'),pill=bar.querySelector('i');let heading;
 function slide(a,still){for(const x of bar.querySelectorAll('a'))x.classList.toggle('lit',x===a);if(!a||!a.offsetWidth){pill.classList.remove('on');return}pill.classList.toggle('still',!!still||!pill.classList.contains('on'));pill.style.setProperty('--x',a.offsetLeft+'px');pill.style.setProperty('--w',a.offsetWidth+'px');pill.offsetWidth;pill.classList.add('on')}
-const here=()=>heading||bar.querySelector('[aria-current]'),settle=()=>{heading=null;slide(bar.querySelector('a:hover')||here())};
-for(const a of bar.querySelectorAll('a')){a.onpointerenter=e=>{if(e.pointerType==='mouse')slide(a)};a.onfocus=()=>{if(a.matches(':focus-visible'))slide(a)};a.onblur=()=>slide(here());a.addEventListener('click',e=>{if(!(e.ctrlKey||e.metaKey||e.shiftKey)&&!a.hasAttribute('aria-current')){heading=a;slide(a)}})}
-bar.onpointerleave=()=>slide(here());new ResizeObserver(()=>slide(bar.querySelector('a:hover')||here(),true)).observe(bar);
+const here=()=>heading||bar.querySelector('[aria-current]'),rest=()=>slide(heading||bar.querySelector('a:hover')||here()),settle=()=>{heading=null;rest()};
+for(const a of bar.querySelectorAll('a')){a.onpointerenter=e=>{if(e.pointerType==='mouse'){if(heading!==a)slide(a)}};a.onfocus=()=>{if(a.matches(':focus-visible'))slide(a)};a.onblur=rest;a.addEventListener('click',e=>{if(!(e.ctrlKey||e.metaKey||e.shiftKey)&&!a.hasAttribute('aria-current')){heading=a;slide(a)}})}
+bar.onpointerleave=()=>slide(here());new ResizeObserver(()=>slide(heading||bar.querySelector('a:hover')||here(),true)).observe(bar);
 let dockIn;const docking=()=>dockIn??=new Promise((ok,no)=>{const s=el('script');s.src='/panel-page.js?v='+(look.panel?.v||'');s.onload=ok;s.onerror=()=>{dockIn=null;no()};document.head.append(s)});
 $('dockit').onclick=e=>{if(e.ctrlKey||e.metaKey||e.shiftKey)return;e.preventDefault();if(location.pathname==='/panel')scrollTo({top:0,behavior:calm?'instant':'smooth'});else go('/panel')};
 for(const k of ['roam'])$(k).onclick=e=>{if(e.ctrlKey||e.metaKey||e.shiftKey)return;e.preventDefault();if(location.pathname!=='/places')go('/places')};
