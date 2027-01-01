@@ -66,6 +66,9 @@ module.exports = (app, s) => {
     const out = all.map(x => taken.has(x) || /(^|\/)(previews?|thumbnails?|thumbs|tutorials?)\//i.test(x.name) && x.kind === 'overlay' ? { ...x, kind: '' } : x);
     shelf.set(f.stored, out); if (shelf.size > 400) shelf.delete(shelf.keys().next().value); return out;
   }
+  // the folders a file is in, and how many of them everything in the pack is inside of. Those are skipped, so a pack doesn't open on one lonely folder
+  const folders = x => x.name.split('/').slice(0, -1).filter(f => f && f !== '.');
+  const shared = l => { if (!l.length) return 0; const a = folders(l[0]); let n = a.length; for (const x of l) { const b = folders(x); let i = 0; while (i < n && a[i] === b[i]) i++; n = i; } return n; };
   const itemsOf = async p => (await Promise.all(p.files.map(look))).flat();
   api.get('/library', async (req, res) => {
     let mine; try { mine = await owns(req.email); } catch (e) { console.error('Panel, orders:', e.message); return res.status(503).json({ error: 'Your orders could not be read right now. Try again in a minute.' }); }
@@ -73,8 +76,8 @@ module.exports = (app, s) => {
       const own = mine.get(p.id), has = mine.has(p.id); if (!has && (p.deleted || p.vis !== 'Visible' || !s.released(p))) continue;
       const now = s.priced(p), base = { id: p.id, title: p.title, cover: !p.deleted && p.covers[0] ? s.BASE_URL + p.covers[0] : '', own: has };
       if (!has) { packs.push({ ...base, price: p.free ? 0 : Number(now.price), was: Number(now.was) || 0, url: s.BASE_URL + '/?p=' + p.id }); continue; }
-      const all = await itemsOf(p); packs.push({ ...base, page: s.BASE_URL + (own ? '/success?session_id=' + own : '/?p=' + p.id), version: crypto.createHash('sha1').update(p.files.map(f => f.stored).join()).digest('hex').slice(0, 10),
-        items: all.filter(x => x.kind).map(x => ({ id: x.id, name: stem(x.name), ext: ext(x.name), kind: x.kind, group: path.posix.basename(path.posix.dirname(x.name)).replace(/^\.$/, ''), size: x.size, ...(x.pic && { pic: x.pic, picType: ext(all.find(y => y.id === x.pic).name) }) })).sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true })) });
+      const all = await itemsOf(p), top = shared(all.filter(x => x.kind)); packs.push({ ...base, page: s.BASE_URL + (own ? '/success?session_id=' + own : '/?p=' + p.id), version: crypto.createHash('sha1').update(p.files.map(f => f.stored).join()).digest('hex').slice(0, 10),
+        items: all.filter(x => x.kind).map(x => ({ id: x.id, name: stem(x.name), ext: ext(x.name), kind: x.kind, group: path.posix.basename(path.posix.dirname(x.name)).replace(/^\.$/, ''), dir: folders(x).slice(top).join('/'), size: x.size, ...(x.pic && { pic: x.pic, picType: ext(all.find(y => y.id === x.pic).name) }) })).sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true })) });
     }
     res.json({ brand: s.settings().brand, email: req.email, store: s.BASE_URL, packs, newest: s.version() });
   });

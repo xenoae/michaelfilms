@@ -56,7 +56,7 @@ const IMG = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp' }
 const GIF = ['covers', 'desc_image']; // these can also be animated GIFs
 const VID = { 'video/mp4': '.mp4', 'video/webm': '.webm' };
 const AUD = { 'audio/mpeg': '.mp3', 'audio/wav': '.wav', 'audio/mp4': '.m4a' }; // the admin page sends one of these three, going by the file's ending
-const upload = multer({
+const takeForm = multer({
   storage: multer.diskStorage({
     destination: (req, f, cb) => cb(null, data(MEDIA.includes(f.fieldname) ? 'uploads' : 'files')),
     filename: (req, f, cb) => cb(null, crypto.randomUUID() + (MEDIA.includes(f.fieldname) ? IMG[f.mimetype] || VID[f.mimetype] || AUD[f.mimetype] || '.gif' : ''))
@@ -64,6 +64,33 @@ const upload = multer({
   fileFilter: (req, f, cb) => cb(null, !MEDIA.includes(f.fieldname) || (f.fieldname === 's_files' && f.mimetype in AUD) || (f.mimetype in IMG && !['f_clip', 's_files', 'pl_clips'].includes(f.fieldname)) || (['f_clip', 'pl_clips'].includes(f.fieldname) && f.mimetype in VID) || (GIF.includes(f.fieldname) && f.mimetype === 'image/gif') || (f.fieldname === 'hero' && f.mimetype in VID)),
   limits: { fileSize: 5 * 1024 ** 3 }
 }).fields([{ name: 'files', maxCount: 20 }, { name: 'covers', maxCount: 9 }, { name: 'before', maxCount: 1 }, { name: 'after', maxCount: 1 }, { name: 'hero', maxCount: 1 }, { name: 'photo', maxCount: 1 }, { name: 'glow_image', maxCount: 1 }, { name: 'name_image', maxCount: 1 }, { name: 'desc_image', maxCount: 1 }, { name: 'p_before', maxCount: 1 }, { name: 'p_after', maxCount: 1 }, { name: 'f_poster', maxCount: 1 }, { name: 'f_clip', maxCount: 1 }, { name: 's_files', maxCount: 40 }, { name: 'pl_clips', maxCount: 8 }, { name: 'pl_posters', maxCount: 8 }]);
+// Cloudflare stops anything over 100 MB, so big files come in pieces first and wait in "pieces" until the form is saved
+const PIECES = data('pieces'), IN_PIECES = { files: 20, s_files: 40, f_clip: 1, pl_clips: 8 }, PIECE_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+fs.mkdirSync(PIECES, { recursive: true });
+const oldPieces = () => { for (const n of fs.readdirSync(PIECES)) try { if (Date.now() - fs.statSync(path.join(PIECES, n)).mtimeMs > 864e5) fs.unlinkSync(path.join(PIECES, n)); } catch {} };
+oldPieces(); setInterval(oldPieces, 36e5);
+// the finished pieces join the form as if they had been sent with it
+function joinPieces(req) {
+  let list; try { list = JSON.parse(req.body.pieces || '[]'); } catch { list = null; }
+  if (!Array.isArray(list) || list.length > 69) throw new Error('pieces');
+  const found = list.map(x => {
+    const from = PIECE_ID.test(x?.id) && path.join(PIECES, x.id), type = String(x?.type || ''), kinds = x?.field === 's_files' ? AUD : VID;
+    if (!from || !Object.hasOwn(IN_PIECES, x.field) || fs.statSync(from).size !== x.size || (x.field !== 'files' && !Object.hasOwn(kinds, type))) throw new Error('pieces');
+    return { from, field: x.field, name: String(x.name || 'file').slice(0, 300), ext: x.field === 'files' ? '' : kinds[type], type, size: x.size };
+  });
+  if (new Set(found.map(x => x.from)).size !== found.length) throw new Error('pieces');
+  req.files ??= {};
+  for (const x of found) {
+    const l = req.files[x.field] ??= []; if (l.length >= IN_PIECES[x.field]) throw new Error('pieces');
+    const filename = crypto.randomUUID() + x.ext; fs.renameSync(x.from, data((x.field === 'files' ? 'files/' : 'uploads/') + filename));
+    l.push({ fieldname: x.field, originalname: Buffer.from(x.name).toString('latin1'), mimetype: x.type, filename, size: x.size });
+  }
+}
+const upload = (req, res, next) => takeForm(req, res, e => {
+  if (e) return next(e);
+  if (req.body?.pieces) try { joinPieces(req); } catch (e) { console.error('Pieces:', e.message); return res.status(400).json({ error: 'The upload did not finish. Save again.' }); }
+  next();
+});
 
 // the admin sends the order as "old:2,new:0,..." so existing and new uploads can be mixed, moved and removed
 const STATS = data('stats.json');
@@ -206,6 +233,18 @@ e.onclick=()=>{const on=p.type==='password';p.type=on?'text':'password';e.setAtt
 // goes back to the page that was asked for, like admin#sales/reviews
 f.onsubmit=()=>{p.type='password';f.action='/admin/login'+location.hash;f.querySelector('.go').disabled=true};addEventListener('pageshow',()=>f.querySelector('.go').disabled=false);if(location.search)history.replaceState(null,'','/admin'+location.hash)</script></body></html>`;
 app.get('/admin', (req, res) => res.sendFile(dir('admin.html')));
+// one piece of a big file. "at" is where it goes. If part of it already arrived, the answer says where to go on from
+const writing = new Set();
+app.post('/admin/api/piece/:id', (req, res) => {
+  const { id } = req.params, at = Number(req.query.at), file = path.join(PIECES, id), length = Number(req.headers['content-length']);
+  if (!PIECE_ID.test(id) || !Number.isInteger(at) || at < 0) return res.sendStatus(400);
+  if (!(length > 0 && length <= 60e6) || at + length > 5 * 1024 ** 3) return res.status(413).json({ error: 'That file is too big.' });
+  const size = () => { try { return fs.statSync(file).size; } catch { return 0; } };
+  if (writing.has(id)) return res.status(409).json({ busy: true, size: size() });
+  if (size() !== at) return res.status(409).json({ size: size() });
+  writing.add(id); const out = fs.createWriteStream(file, { flags: 'a' });
+  require('stream').pipeline(req, out, e => { writing.delete(id); if (e) { console.error('Piece:', e.message); if (!res.headersSent && !res.destroyed) res.status(500).json({ error: e.code === 'ENOSPC' ? 'The server is out of space. Make the volume bigger in Railway.' : 'That piece did not arrive.', full: e.code === 'ENOSPC' }); } else res.json({ size: size() }); });
+});
 // the description editor, loaded only by the admin page
 for (const f of ['quill/dist/quill.js', 'quill/dist/quill.snow.css', 'marked/lib/marked.umd.js'])
   app.get('/admin/lib/' + path.basename(f), (req, res) => res.sendFile(dir('node_modules/' + f)));

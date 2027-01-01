@@ -662,14 +662,22 @@ function drawOrders(){const q=$('find').value.trim().toLowerCase(),hits=orders.f
 $('range').addEventListener('change',()=>salesView(view3));
 $('find').oninput=drawOrders;
 
-function send(form,method,url,done,extra){
+// big files go up in 25 MB pieces, because Cloudflare stops anything over 100 MB. After a dropped connection it goes on where it stopped
+const nap=ms=>new Promise(r=>setTimeout(r,ms)),post1=(url,body,step)=>new Promise(ok=>{const x=new XMLHttpRequest();x.open('POST',url);x.upload.onprogress=e=>step(e.loaded);x.onloadend=()=>{let d={};try{d=JSON.parse(x.responseText)}catch{}ok({status:x.status,...d})};x.send(body)});
+async function inPieces(file,step){const id=crypto.randomUUID(),SIZE=25e6;let at=0,bad=0;while(at<file.size){const r=await post1(`/admin/api/piece/${id}?at=${at}`,file.slice(at,at+SIZE),n=>step(at+n));
+  if(r.status===401)throw Error('You were logged out. Open admin in a new tab, log in, then save here again.');if(r.full||r.status===413)throw Error(r.error||'That file is too big.');
+  if(r.status===200){at=r.size;bad=0}else{if(++bad>8)throw Error('The upload keeps stopping. Check your connection and save again.');if(r.status===409&&!r.busy&&r.size<=file.size)at=r.size;await nap(Math.min(8e3,600*bad))}step(at)}return id}
+async function send(form,method,url,done,extra){
  const b=form.querySelector('[type=submit]'),bar=b.parentElement,x=new XMLHttpRequest(),data=new FormData(form);
- if(b.disabled)return;extra?.(data);const label=b.lastChild;
- // Cloudflare's free plan turns away anything over 100 MB. The railway.app address doesn't go through it
- if([...data.values()].reduce((n,v)=>n+(v.size||0),0)>99e6&&!/railway\.app$|^localhost$/.test(location.hostname))return say('Those files add up to over 100 MB, the most Cloudflare lets through at once. Save a few at a time, or open admin from your railway.app address.');
- b.disabled=true;label.textContent='Saving';x.open(method,url);
- x.upload.onprogress=e=>{const p=Math.round(e.loaded/e.total*100);bar.style.setProperty('--p',p+'%');label.textContent=p<100?`Uploading ${p}%`:'Saving'};
- x.onloadend=()=>{b.disabled=false;label.textContent='Save';bar.style.removeProperty('--p');if(x.status===200){dirty=false;return done()}
+ if(b.disabled)return;extra?.(data);const label=b.lastChild,sum=l=>l.reduce((n,v)=>n+(v.size||0),0),show=p=>{bar.style.setProperty('--p',p+'%');label.textContent=p<100?`Uploading ${p}%`:'Saving'},reset=()=>{b.disabled=false;label.textContent='Save';bar.style.removeProperty('--p')};
+ b.disabled=true;label.textContent='Saving';let before=0,all=sum([...data.values()]);
+ if(all>90e6){const big=['files','s_files','f_clip','pl_clips'].flatMap(k=>data.getAll(k).filter(v=>v.size).map(v=>[k,v]));
+  if(all-sum(big.map(x=>x[1]))>95e6){reset();return say('The pictures add up to over 100 MB, the most that goes through at once. Save a few at a time.')}
+  const list=[];try{for(const [field,f] of big){const id=await inPieces(f,n=>show(Math.min(99,Math.floor((before+n)/all*100))));list.push({field,id,name:f.name,size:f.size,type:f.type});before+=f.size}}catch(e){reset();return say(e.message)}
+  for(const k of new Set(big.map(x=>x[0])))data.delete(k);data.append('pieces',JSON.stringify(list))}
+ x.open(method,url);
+ x.upload.onprogress=e=>show(Math.round((before+e.loaded/e.total*(all-before))/Math.max(1,all)*100));
+ x.onloadend=()=>{reset();if(x.status===200){dirty=false;return done()}
   let m='Save failed. Check your connection and try again.';try{m=JSON.parse(x.responseText).error||m}catch{}say(m)};
  x.send(data)}
 const point=(x,t)=>{x.scrollIntoView({block:'center'});x.focus?.({preventScroll:true});say(t)};
