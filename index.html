@@ -592,7 +592,7 @@ async function render(first){
  let main;
  $('manage').href=p?'/admin#edit/'+id:reel?'/admin#films':world?'/admin#places':'/admin';for(const [k,on] of [['watch',reel],['roam',world],['dockit',dock],['start',!id&&!reel&&!world&&!dock]])on?$(k).setAttribute('aria-current','page'):$(k).removeAttribute('aria-current');settle();
  if(id){last=id;$('page').append(p?product(p):el('p','muted','That product is not available.'));$('page').append(made(id),reviews(p),like(id));glow(look.product_glow==='home'?homeGlow(p?.covers[0]):pic(p?.covers[0]));main=$('page').querySelector('.cover')}
- else if(world){try{await globe();if(me!==turn)return;$('page').append(spots.length?placesPage(spots):el('p','muted','No places yet.'));glow(pic(spots.flatMap(p=>p.clips).find(c=>c.poster)?.poster))}catch{$('page').append(el('p','muted','This page did not load. Try again.'))}}
+ else if(world){try{await globe();if(me!==turn)return;$('page').append(spots.length?placesPage(spots):el('p','muted','No places yet.'));glow(pic(spots.flatMap(p=>p.clips).find(c=>c.poster)?.poster?.replace(/^\/uploads\/([\w.-]+\.(?:jpe?g|png|webp))$/i,'/img/640/$1.webp')))}catch{$('page').append(el('p','muted','This page did not load. Try again.'))}}
  else if(dock){try{await docking();if(me!==turn)return;$('page').append(panelPage(all));glow(homeGlow(all.find(p=>look.panel.ids.includes(p.id))?.covers[0]))}catch{$('page').append(el('p','muted','This page did not load. Try again.'))}}
  else if(reel){$('page').append(films.length?filmsPage():el('p','muted','Films are on the way.'));if(films[0]){glow(pic(films[0].poster));main=$('page').querySelector('.screen img')}}
  else{

@@ -63,16 +63,16 @@ const takeForm = multer({
   }),
   fileFilter: (req, f, cb) => cb(null, !MEDIA.includes(f.fieldname) || (f.fieldname === 's_files' && f.mimetype in AUD) || (f.mimetype in IMG && !['f_clip', 's_files', 'pl_clips'].includes(f.fieldname)) || (['f_clip', 'pl_clips'].includes(f.fieldname) && f.mimetype in VID) || (GIF.includes(f.fieldname) && f.mimetype === 'image/gif') || (f.fieldname === 'hero' && f.mimetype in VID)),
   limits: { fileSize: 5 * 1024 ** 3 }
-}).fields([{ name: 'files', maxCount: 20 }, { name: 'covers', maxCount: 9 }, { name: 'before', maxCount: 1 }, { name: 'after', maxCount: 1 }, { name: 'hero', maxCount: 1 }, { name: 'photo', maxCount: 1 }, { name: 'glow_image', maxCount: 1 }, { name: 'name_image', maxCount: 1 }, { name: 'desc_image', maxCount: 1 }, { name: 'p_before', maxCount: 1 }, { name: 'p_after', maxCount: 1 }, { name: 'f_poster', maxCount: 1 }, { name: 'f_clip', maxCount: 1 }, { name: 's_files', maxCount: 40 }, { name: 'pl_clips', maxCount: 8 }, { name: 'pl_posters', maxCount: 8 }]);
+}).fields([{ name: 'files', maxCount: 20 }, { name: 'covers', maxCount: 9 }, { name: 'before', maxCount: 1 }, { name: 'after', maxCount: 1 }, { name: 'hero', maxCount: 1 }, { name: 'photo', maxCount: 1 }, { name: 'glow_image', maxCount: 1 }, { name: 'name_image', maxCount: 1 }, { name: 'desc_image', maxCount: 1 }, { name: 'p_before', maxCount: 1 }, { name: 'p_after', maxCount: 1 }, { name: 'f_poster', maxCount: 1 }, { name: 'f_clip', maxCount: 1 }, { name: 's_files', maxCount: 40 }, { name: 'pl_clips', maxCount: 60 }, { name: 'pl_posters', maxCount: 60 }]);
 // Cloudflare stops anything over 100 MB, so big files come in pieces first and wait in "pieces" until the form is saved
-const PIECES = data('pieces'), IN_PIECES = { files: 20, s_files: 40, f_clip: 1, pl_clips: 8 }, PIECE_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+const PIECES = data('pieces'), IN_PIECES = { files: 20, s_files: 40, f_clip: 1, pl_clips: 60 }, PIECE_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 fs.mkdirSync(PIECES, { recursive: true });
 const oldPieces = () => { for (const n of fs.readdirSync(PIECES)) try { if (Date.now() - fs.statSync(path.join(PIECES, n)).mtimeMs > 864e5) fs.unlinkSync(path.join(PIECES, n)); } catch {} };
 oldPieces(); setInterval(oldPieces, 36e5);
 // the finished pieces join the form as if they had been sent with it
 function joinPieces(req) {
   let list; try { list = JSON.parse(req.body.pieces || '[]'); } catch { list = null; }
-  if (!Array.isArray(list) || list.length > 69) throw new Error('pieces');
+  if (!Array.isArray(list) || list.length > 130) throw new Error('pieces');
   const found = list.map(x => {
     const from = PIECE_ID.test(x?.id) && path.join(PIECES, x.id), type = String(x?.type || ''), kinds = x?.field === 's_files' ? AUD : VID;
     if (!from || !Object.hasOwn(IN_PIECES, x.field) || fs.statSync(from).size !== x.size || (x.field !== 'files' && !Object.hasOwn(kinds, type))) throw new Error('pieces');
@@ -357,7 +357,9 @@ const inUse = () => new Set([
   ...['before', 'after', 'hero', 'photo', 'glow_image', 'name_image'].map(k => settings[k]), ...settings.stills, /* no longer shown, but the photos are not deleted */ ...films.flatMap(f => [f.poster, f.clip]), ...places.flatMap(p => p.clips.flatMap(c => [c.src, c.poster])),
   ...products.flatMap(p => [...(p.deleted ? [] : [...p.covers, p.before, p.after, ...(p.sounds || []).map(s => s.src), ...(p.desc || '').match(/\/uploads\/[\w.-]+/g) || []]), ...p.files.map(f => '/files/' + f.stored)])
 ].filter(x => /^\/(uploads|files)\/[\w.-]+$/.test(x || '')));
-const drop = x => fs.unlink(data(x.slice(1)), e => e && e.code !== 'ENOENT' && console.error(e.message));
+const drop = x => { for (const w of SIZES) fs.unlink(data(`small/${w}-${path.basename(x)}.webp`), () => {}); gone(x); };
+const SIZES = [640, 2000];
+const gone = x => fs.unlink(data(x.slice(1)), e => e && e.code !== 'ENOENT' && console.error(e.message));
 // delete what was in use before a change and is not any more
 const tidy = before => { const now = inUse(); for (const x of before) if (!now.has(x)) drop(x); };
 // once at startup, clear leftovers from before. Skipped if either list is missing, and never touches anything under an hour old
@@ -574,13 +576,14 @@ function savePlace(req, res) {
   if (!(Math.abs(lat) <= 90 && Math.abs(lng) <= 180)) return no('Find where it is first.');
   if (!old && places.length >= 500) return no('500 places is the most.');
   let list; try { list = JSON.parse(req.body.clips); } catch {} if (!Array.isArray(list)) list = [];
-  const clips = list.slice(0, 8).map(c => {
+  if (list.length > 60) return no('A place holds 60 photos and clips.');
+  const clips = list.map(c => {
     if (Number.isInteger(c?.old)) return old?.clips[c.old];
     const shot = Number.isInteger(c?.photo) && pics[c.photo]; if (shot) { const src = '/uploads/' + shot.filename, r = Number(c.ratio); return { src, ratio: r >= .2 && r <= 5 ? r : 0, poster: src, photo: true }; }
     const f = clipFiles[c?.file], src = f ? '/uploads/' + f.filename : direct(c?.link), ratio = Number(c?.ratio), pic = pics[c?.pic];
     return src && { src, ratio: ratio >= .3 && ratio <= 4 ? ratio : 0, poster: pic ? '/uploads/' + pic.filename : '' };
   }).filter(Boolean);
-  if (!clips.length) return no('Add at least one clip.');
+  if (!clips.length) return no('Add at least one photo or clip.');
   const before = inUse(), p = { id: old?.id || crypto.randomUUID(), name, when, lat, lng, clips };
   places = old ? places.map(x => x.id === p.id ? p : x) : [...places, p];
   savePlaces(); tidy(before); res.json({ ok: true, id: p.id });
@@ -1125,6 +1128,15 @@ function page(req, res) {
 }
 
 // every upload gets a new random name, so a saved copy can never be out of date
+// smaller copies of a picture, made once and kept. A wall of photos then loads fast and sends very little
+fs.mkdirSync(data('small'), { recursive: true }); const shrinking = new Map();
+app.get('/img/:w/:name', async (req, res) => {
+  const w = Number(req.params.w), name = /^([\w-]+\.(?:jpe?g|png|webp))\.webp$/i.exec(req.params.name)?.[1], from = name && data('uploads/' + name); if (!SIZES.includes(w) || !name || !fs.existsSync(from)) return res.sendStatus(404);
+  const to = data(`small/${w}-${name}.webp`), send = () => res.sendFile(to, { maxAge: '1y', immutable: true });
+  if (fs.existsSync(to)) return send(); if (!sharp) return res.redirect('/uploads/' + name);
+  try { if (!shrinking.has(to)) shrinking.set(to, sharp(from).rotate().resize(w, w, { fit: 'inside', withoutEnlargement: true }).webp({ quality: w > 1000 ? 86 : 78 }).toFile(to + '.tmp').then(() => fs.promises.rename(to + '.tmp', to)).finally(() => shrinking.delete(to))); await shrinking.get(to); send(); }
+  catch (e) { console.error('Smaller picture:', e.message); res.redirect('/uploads/' + name); }
+});
 app.use('/uploads', express.static(data('uploads'), { maxAge: '1y', immutable: true, index: false,
   // whole films are kept by browsers but not by Cloudflare, whose free plan isn't meant for storing video
   setHeaders: (res, file) => { if (/\.(mp4|webm)$/.test(file) && [...films.map(f => f.clip), ...places.flatMap(p => p.clips.map(c => c.src))].some(c => c && c.endsWith(path.basename(file)))) res.set('Cloudflare-CDN-Cache-Control', 'no-store'); } }));

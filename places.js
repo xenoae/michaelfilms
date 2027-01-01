@@ -13,7 +13,9 @@ css.textContent = `#places{position:relative;height:100vh;height:100svh;min-heig
 #spot{position:absolute;z-index:3;opacity:0;translate:0 30px;pointer-events:none;transition:opacity .5s,translate .9s var(--slow);display:flex;flex-direction:column}#spot.up{opacity:1;translate:0 0;pointer-events:auto;transition:opacity 1.1s,translate 1.3s var(--slow)}
 #spot::before{content:"";position:absolute;inset:-70px -90px;z-index:-1;pointer-events:none;background:radial-gradient(closest-side,#000000bf 40%,#0000)}
 #spot header{all:unset;display:flex;align-items:flex-end;gap:16px;margin-bottom:18px}#spot h2{margin:0;font-size:clamp(34px,4.6vw,66px);font-weight:600;letter-spacing:-.055em;line-height:1;overflow-wrap:anywhere}#spot header p{margin:8px 0 0;color:var(--mute)}#spot header div{flex:1;min-width:0}
-#spot .reel{position:relative;border-radius:18px;overflow:hidden;background:#0b0b0d;box-shadow:0 40px 110px -10px #000;cursor:pointer;transition:width .8s var(--slow),height .8s var(--slow)}#spot .reel :is(img,video){position:absolute;inset:0;width:100%;height:100%;object-fit:contain;transition:opacity .8s}#spot video{opacity:0}#spot video.go{opacity:1}
+#spot .reel{position:relative;border-radius:16px;overflow:hidden;background:#0b0b0d;box-shadow:0 40px 110px -10px #000;cursor:pointer;touch-action:pan-y;user-select:none;-webkit-user-select:none}#spot .reel :is(img,video){position:absolute;inset:0;width:100%;height:100%;object-fit:contain;transition:opacity .8s;-webkit-user-drag:none}#spot video{opacity:0}#spot video.go{opacity:1}
+#spot .wall{display:flex;flex-wrap:wrap;align-content:flex-start;box-sizing:border-box}#spot .wall.long{overflow-y:auto;overscroll-behavior:contain;padding-right:12px;scrollbar-width:thin;scrollbar-color:#ffffff45 #0000;-webkit-mask:linear-gradient(#000 calc(100% - 46px),#0003);mask:linear-gradient(#000 calc(100% - 46px),#0003)}#spot .wall button{position:relative;flex:none;border-radius:10px;overflow:hidden;background:#ffffff12;transition:box-shadow .3s}#spot .wall img{width:100%;height:100%;object-fit:contain;display:block;opacity:0;transition:opacity .6s,scale .8s var(--slow)}#spot .wall img.in{opacity:1}#spot .wall svg{position:absolute;right:8px;bottom:8px;width:15px;height:15px;fill:#fff;stroke:#fff;filter:drop-shadow(0 0 5px #000)}#spot .wall button:focus-visible{outline:2px solid #fff;outline-offset:2px}@media(hover:hover){#spot .wall button:hover{box-shadow:0 0 0 2px #fff}}
+#spot .turn{display:flex;align-items:center;justify-content:center;gap:14px;width:var(--bw,100%);margin-top:10px}#spot .turn .round{width:42px;height:42px}#spot .turn .flip1 svg{rotate:180deg}#spot .turn>button:not(.round){min-width:84px;height:42px;font-weight:500;font-variant-numeric:tabular-nums;text-align:center}
 #spot .big{position:absolute;inset:0;display:grid;place-items:center;opacity:0;pointer-events:none;transition:opacity .4s}#spot .halt .big{opacity:1}#spot .big svg{width:62px;height:62px;padding:19px;border-radius:50%;background:#0007;backdrop-filter:blur(10px);fill:#fff}
 #spot .hear2{position:absolute;right:12px;bottom:12px;z-index:2;background:#0007}#spot .bars{display:flex;gap:6px;margin-top:14px}#spot .bars button{flex:1;max-width:80px;height:24px}#spot .bars button::before{content:"";display:block;height:3px;border-radius:3px;background:#ffffff3d;transition:background .4s}#spot .bars [aria-current]::before{background:#fff}
 @media(max-width:899px){.pin span{font-size:14px}#spot header{margin-bottom:12px}#places h1{top:88px}#spot header p{margin-top:4px}}
@@ -101,41 +103,55 @@ window.placesPage = list => {
   function open(i) {
     const p = list[i]; if (i === here) return; quiet(); here = i; fold(); gather(); box.classList.add('open'); spot.classList.remove('up');
     pins.forEach((b, k) => b.classList.toggle('here', k === i)); tabs.forEach((b, k) => k === i ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current')); stops.scrollTo({ left: tabs[i].offsetLeft - W / 2 + tabs[i].offsetWidth / 2, behavior: calm ? 'instant' : 'smooth' });
-    go({ lng: p.lng, lat: p.lat, ...close() }, 2600); if (p.clips[0]?.poster) glow(pic(p.clips[0].poster)); history.replaceState(history.state, '', '/places#' + p.id.slice(0, 8));
-    showing = setTimeout(() => show(p, 0), calm ? 50 : 1750);
+    go({ lng: p.lng, lat: p.lat, ...close() }, 2600); if (p.clips[0]?.poster) glow(pic(small(p.clips[0].poster, 640))); history.replaceState(history.state, '', '/places#' + p.id.slice(0, 8));
+    shown = -1; showing = setTimeout(() => show(p), calm ? 50 : 1750);
   }
   function leave() {
     if (here < 0) return; quiet(); const b = tabs[here]; here = -1; gather(); box.classList.remove('open'); spot.classList.remove('up'); pins.forEach(b => b.classList.remove('here')); tabs.forEach(b => b.removeAttribute('aria-current'));
     go({ lat: clamp(v.lat, -35, 35), ...rest() }, 2000); history.replaceState(history.state, '', '/places'); if (spot.contains(document.activeElement)) b.focus({ preventScroll: true });
   }
-  // the clip keeps its own shape, as big as the space allows
-  function room(shape) {
-    const top = spot.firstChild?.offsetHeight + 18 || 90, w = wide() ? W * .47 : W - 32, h = wide() ? H - 210 - top : H - Math.max(290, H * .39) - 104 - top, bw = Math.max(120, Math.min(w, h * shape));
-    return [bw, bw / shape];
+  // one thing keeps its own shape and a modest size. Several are laid out as a wall of small ones that scrolls inside itself
+  const small = (src, w) => /^\/uploads\/[\w.-]+\.(jpe?g|png|webp)$/i.test(src) ? `/img/${w}/${src.slice(9)}.webp` : src;
+  let shown = -1; const many = () => here >= 0 && list[here].clips.length > 1, width = () => wide() ? Math.min(W * .47, 760) : W - 32, space = () => { const top = (spot.firstChild?.offsetHeight || 72) + 18; return wide() ? H - 210 - top : H - Math.max(290, H * .39) - 96 - top; };
+  function wall(g, w, most) {
+    const gap = wide() ? 8 : 6, tiles = [...g.children], shapes = tiles.map(t => +t.dataset.shape), low = wide() ? 104 : 86; let rows, tall;
+    for (let t = wide() ? 210 : 150; ; t -= 8) {
+      rows = []; let row = [], sum = 0; shapes.forEach((a, i) => { row.push(i); sum += a; if (sum * t + gap * (row.length - 1) >= w) { rows.push([row, (w - gap * (row.length - 1)) / sum]); row = []; sum = 0; } }); if (row.length) rows.push([row, Math.min(t * 1.12, (w - gap * (row.length - 1)) / sum)]);
+      tall = rows.reduce((n, r) => n + r[1] + gap, -gap); if (tall <= most || t <= low) break;
+    }
+    for (const [row, h] of rows) for (const i of row) { tiles[i].style.width = Math.floor(shapes[i] * h * 10) / 10 - .1 + 'px'; tiles[i].style.height = h + 'px'; }
+    g.style.gap = gap + 'px'; const fits = tall <= most + 1; g.classList.toggle('long', !fits); g.style.width = w + (fits ? 0 : 12) + 'px'; g.style.height = fits ? 'auto' : most + 'px'; return Math.min(tall, most);
   }
   function lay() {
-    if (here < 0 || !spot.firstChild) return; const reel = spot.querySelector('.reel'); if (!reel) return; const w = wide() ? W * .47 : W - 32; spot.style.width = w + 'px';
-    const [bw, bh] = room(+reel.dataset.shape); reel.style.width = bw + 'px'; reel.style.height = bh + 'px';
-    const all = spot.firstChild.offsetHeight + 18 + bh + (spot.querySelector('.bars') ? 38 : 0); spot.style.left = (wide() ? W * .475 : 16) + 'px'; spot.style.top = (wide() ? Math.max(96, (H - all) / 2 - 8) : Math.max(290, H * .39)) + 'px';
+    if (here < 0 || !spot.firstChild) return; const w = width(), body = spot.querySelector('.media'), g = body?.querySelector('.wall'), reel = body?.querySelector('.reel'); if (!g && !reel) return; spot.style.width = w + 'px'; let tall;
+    if (g) tall = wall(g, w, space()); else { const a = +reel.dataset.shape, most = Math.min(space() - (many() ? 52 : 0), wide() ? H * .6 : 1e4), bw = Math.max(120, Math.min(w, most * a)); reel.style.width = bw + 'px'; reel.style.height = bw / a + 'px'; body.style.setProperty('--bw', bw + 'px'); tall = bw / a + (many() ? 52 : 0); }
+    const all = spot.firstChild.offsetHeight + 18 + tall; spot.style.left = (wide() ? W * .475 : 16) + 'px'; spot.style.top = (wide() ? Math.max(96, (H - all) / 2 - 8) : Math.max(290, H * .39)) + 'px';
   }
-  function show(p, n) {
-    const first = !spot.classList.contains('up'), c = p.clips[n];
-    if (first) {
-      const head = el('header'), t = el('div'), x = iconBtn('round', 'x', 'Back to the globe'), reel = el('div', 'reel'); t.append(el('h2', '', p.name)); if (p.when) t.append(el('p', '', p.when)); x.onclick = leave; head.append(t, x); spot.replaceChildren(head, reel);
-      if (p.clips.length > 1) { const bars = el('div', 'bars'); p.clips.forEach((_, k) => { const b = el('button'); b.type = 'button'; b.setAttribute('aria-label', `${p.clips[k].photo ? 'Photo' : 'Clip'} ${k + 1} of ${p.clips.length}`); b.onclick = () => { quiet(); show(p, k); }; bars.append(b); }); spot.append(bars); }
-      spot.setAttribute('aria-label', p.name);
+  function show(p) {
+    const head = el('header'), t = el('div'), x = iconBtn('round', 'x', 'Back to the globe'), body = el('div', 'media'); t.append(el('h2', '', p.name)); const many1 = p.clips.length > 1, n = p.clips.filter(c => c.photo).length, v1 = p.clips.length - n, count = [n && `${n} photo${n === 1 ? '' : 's'}`, v1 && `${v1} clip${v1 === 1 ? '' : 's'}`].filter(Boolean).join(', '), sub = [p.when, many1 && count].filter(Boolean).join(' / '); if (sub) t.append(el('p', '', sub));
+    x.onclick = () => shown >= 0 && many() ? grid(p, shown) : leave(); head.append(t, x); spot.replaceChildren(head, body); spot.setAttribute('aria-label', p.name); many1 ? grid(p) : view(p, 0); spot.classList.add('up');
+  }
+  function grid(p, from) {
+    quiet(); shown = -1; const g = el('div', 'wall'); spot.querySelector('header .round')?.setAttribute('aria-label', 'Back to the globe');
+    p.clips.forEach((c, k) => { const b = el('button'), i = el('img'); b.type = 'button'; b.dataset.shape = c.ratio || 16 / 9; b.setAttribute('aria-label', `${c.photo ? 'Photo' : 'Clip'} ${k + 1} of ${p.clips.length}`); if (c.poster) { i.src = small(c.poster, 640); i.alt = ''; i.loading = 'lazy'; i.decoding = 'async'; i.onload = () => { i.classList.add('in'); if (!c.ratio) { c.ratio = i.naturalWidth / i.naturalHeight; b.dataset.shape = c.ratio; lay(); } }; b.append(i); } if (!c.photo) b.append(icon('play')); b.onclick = () => view(p, k, b); g.append(b); });
+    spot.querySelector('.media').replaceChildren(g); lay(); if (from != null) { const b = g.children[from]; g.scrollTop = b.offsetTop - g.clientHeight / 2 + b.offsetHeight / 2; b.focus({ preventScroll: true }); }
+  }
+  function view(p, n, from) {
+    quiet(); shown = n; const c = p.clips[n], body = spot.querySelector('.media'), was1 = from?.getBoundingClientRect(), reel = el('div', 'reel'), big = el('div', 'big'), total = p.clips.length, step = d => view(p, (n + d + total) % total); reel.dataset.shape = c.ratio || 16 / 9; big.append(icon('play'));
+    if (c.poster) { const a = el('img'), b = el('img'); a.src = small(c.poster, 640); a.alt = c.photo ? `Photo from ${p.name}` : ''; reel.append(a); if (c.photo) { b.src = small(c.src, 2000); b.alt = ''; reel.append(b); } }
+    let me = null; if (!c.photo) {
+      const snd = iconBtn('round hear2', loud ? 'sound' : 'hush', loud ? 'Mute' : 'Sound on'); me = video = el('video');
+      me.playsInline = true; me.muted = !loud; me.loop = true; me.src = c.src; me.preload = 'auto'; me.setAttribute('aria-label', `Clip from ${p.name}`);
+      me.onplaying = () => { me.classList.add('go'); reel.classList.remove('halt'); }; me.onpause = () => { if (me === video && !me.ended) reel.classList.add('halt'); };
+      me.onloadedmetadata = () => { if (me === video && me.videoWidth && !c.ratio) { reel.dataset.shape = c.ratio = me.videoWidth / me.videoHeight; lay(); } }; me.onerror = () => { if (me === video) reel.classList.add('halt'); };
+      const sound = () => { snd.replaceChildren(icon(loud ? 'sound' : 'hush')); snd.title = loud ? 'Mute' : 'Sound on'; snd.setAttribute('aria-label', snd.title); };
+      const play = () => me.play().catch(() => { if (me !== video) return; if (!me.muted) { me.muted = true; loud = false; sound(); me.play().catch(() => reel.classList.add('halt')); } else reel.classList.add('halt'); });
+      snd.onclick = e => { e.stopPropagation(); loud = me.muted; me.muted = !loud; sound(); if (loud) play(); }; reel.onclick = () => { if (!swiped) me.paused ? play() : me.pause(); }; reel.append(me, big, snd); calm ? reel.classList.add('halt') : play();
     }
-    const reel = spot.querySelector('.reel'), big = el('div', 'big'), snd = iconBtn('round hear2', loud ? 'sound' : 'hush', loud ? 'Mute' : 'Sound on'), me = video = c.photo ? null : el('video'); reel.dataset.shape = c.ratio || 16 / 9; reel.classList.remove('halt'); big.append(icon('play')); reel.replaceChildren();
-    if (c.poster) { const i = el('img'); i.src = c.poster; i.alt = c.photo ? `Photo from ${p.name}` : ''; reel.append(i); }
-    if (c.photo) { reel.onclick = null; if (p.clips.length > 1) showing = setTimeout(() => show(p, (n + 1) % p.clips.length), 5200); spot.querySelectorAll('.bars button').forEach((b, k) => k === n ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current')); lay(); spot.classList.add('up'); return; }
-    me.playsInline = true; me.muted = !loud; me.loop = p.clips.length < 2; me.src = c.src; me.preload = 'auto'; me.setAttribute('aria-label', `Clip from ${p.name}`);
-    me.onplaying = () => { me.classList.add('go'); reel.classList.remove('halt'); }; me.onpause = () => { if (me === video && !me.ended) reel.classList.add('halt'); }; me.onended = () => { if (me === video) { quiet(); show(p, (n + 1) % p.clips.length); } };
-    me.onloadedmetadata = () => { if (me === video && me.videoWidth && !c.ratio) { reel.dataset.shape = c.ratio = me.videoWidth / me.videoHeight; lay(); } }; me.onerror = () => { if (me === video) reel.classList.add('halt'); };
-    const play = () => me.play().catch(() => { if (me !== video) return; if (!me.muted) { me.muted = true; loud = false; sound(); me.play().catch(() => reel.classList.add('halt')); } else reel.classList.add('halt'); });
-    const sound = () => { snd.replaceChildren(icon(loud ? 'sound' : 'hush')); snd.title = loud ? 'Mute' : 'Sound on'; snd.setAttribute('aria-label', snd.title); };
-    snd.onclick = e => { e.stopPropagation(); loud = me.muted; me.muted = !loud; sound(); if (loud) play(); }; reel.onclick = () => me.paused ? play() : me.pause();
-    reel.append(me, big, snd); spot.querySelectorAll('.bars button').forEach((b, k) => k === n ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current'));
-    lay(); spot.classList.add('up'); calm ? reel.classList.add('halt') : play();
+    // a swipe goes to the next one
+    let sx = 0, sy = 0, swiped = false; reel.onpointerdown = e => { sx = e.clientX; sy = e.clientY; swiped = false; }; reel.onpointerup = e => { const dx = e.clientX - sx; if (total > 1 && Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(e.clientY - sy) * 1.3) { swiped = true; step(dx < 0 ? 1 : -1); } }; reel.ondragstart = e => e.preventDefault();
+    body.replaceChildren(reel); if (total > 1) { const nav = el('div', 'turn'), a = iconBtn('round', 'back', 'Previous'), b = iconBtn('round', 'back', 'Next'), all = el('button', '', `${n + 1} of ${total}`); all.type = 'button'; all.title = 'See all'; all.onclick = () => grid(p, n); a.onclick = () => step(-1); b.onclick = () => step(1); b.classList.add('flip1'); nav.append(a, all, b); body.append(nav); spot.querySelector('header .round')?.setAttribute('aria-label', 'See all'); for (const d of [1, -1]) { const q = p.clips[(n + d + total) % total]; if (q.photo) new Image().src = small(q.src, 2000); } }
+    lay(); if (was1 && !calm) { const r = reel.getBoundingClientRect(); reel.animate([{ transformOrigin: '0 0', transform: `translate(${was1.left - r.left}px,${was1.top - r.top}px) scale(${was1.width / r.width},${was1.height / r.height})` }, { transformOrigin: '0 0', transform: 'none' }], { duration: 620, easing: 'cubic-bezier(.16,.84,.3,1)' }); }
   }
 
   // scrolling zooms toward the mouse. All the way out, it goes back to scrolling the page
@@ -149,7 +165,7 @@ window.placesPage = list => {
     if (here < 0) spin = 0; aim = to; spotX = x; spotY = y; dirty = true;
   }
   box.addEventListener('wheel', e => {
-    if (stops.contains(e.target)) return; const out = e.deltaY > 0, t = e.timeStamp, resting = here < 0 && (aim || v.r) <= rest().r * 1.01;
+    if (stops.contains(e.target) || e.target.closest?.('.wall.long')) return; const out = e.deltaY > 0, t = e.timeStamp, resting = here < 0 && (aim || v.r) <= rest().r * 1.01;
     if (!e.ctrlKey && ((!out && scrollY > 2) || (out && resting && t - rolled > 350))) return;
     e.preventDefault(); rolled = t; if (fly || !e.deltaY || (out && resting)) return;
     const b = box.getBoundingClientRect(); zoom(Math.exp(-clamp(e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode ? 400 : 1) * (e.ctrlKey ? .012 : .0022), -.4, .4)), e.clientX - b.left, e.clientY - b.top);
@@ -199,7 +215,7 @@ window.placesPage = list => {
   cv.onpointerdown = e => { if (e.button) return; if (e.pointerType === 'touch') { fingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (fingers.size > 1) { drag = null; spin = 0; return; } } drag = { id: e.pointerId, x: e.clientX, y: e.clientY, at: e.timeStamp, far: 0 }; spin = 0; if (here < 0) aim = 0; };
   cv.onpointermove = e => { if (fingers.has(e.pointerId)) { const two = fingers.size === 2, a = two && gap(); fingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (two) { if (fly) return; const b = gap(), o = box.getBoundingClientRect(); zoom(b.d / a.d, b.x - o.left, b.y - o.top); return; } } if (!drag || e.pointerId !== drag.id) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y, ms = Math.max(8, e.timeStamp - drag.at); drag.far += Math.hypot(dx, dy); if (drag.far > 5 && !drag.held) { drag.held = true; try { cv.setPointerCapture(e.pointerId); } catch {} } drag.x = e.clientX; drag.y = e.clientY; drag.at = e.timeStamp; if (here >= 0) return; const k = 57.3 / v.r; turn(-dx * k / Math.max(.35, Math.cos(v.lat * RAD)), dy * k); spin = mix(spin, -dx * k / ms * 1000, .5); dirty = true; };
   cv.onpointerup = cv.onpointercancel = e => { fingers.delete(e.pointerId); if (!drag) return; const tap = drag.far < 6 && e.type === 'pointerup', slow = e.timeStamp - drag.at > 90; drag = null; if (slow) spin = 0; spin = clamp(spin, -260, 260); if (tap && here >= 0) leave(); else if (tap) fold(); };
-  const key = e => { if (document.body.classList.contains('open') || document.querySelector('dialog[open]') || e.ctrlKey || e.metaKey || e.altKey) return; if (e.key === 'Escape') { if (fan) fold(); else if (here < 0 && !fly) { spotX = v.x; spotY = v.y; aim = rest().r; } else leave(); } else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); const n = list.length, d = e.key === 'ArrowRight' ? 1 : -1; open(here < 0 ? (d > 0 ? 0 : n - 1) : (here + d + n) % n); } };
+  const key = e => { if (document.body.classList.contains('open') || document.querySelector('dialog[open]') || e.ctrlKey || e.metaKey || e.altKey) return; if (e.key === 'Escape') { if (shown >= 0 && many()) grid(list[here], shown); else if (fan) fold(); else if (here < 0 && !fly) { spotX = v.x; spotY = v.y; aim = rest().r; } else leave(); } else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); const n = list.length, d = e.key === 'ArrowRight' ? 1 : -1; if (shown >= 0 && many()) { const c = list[here].clips.length; return view(list[here], (shown + d + c) % c); } open(here < 0 ? (d > 0 ? 0 : n - 1) : (here + d + n) % n); } };
   addEventListener('keydown', key);
 
   load().then(w => { paint?.add(w); dirty = true; }).catch(() => {}).then(() => box.classList.add('on'));

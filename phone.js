@@ -173,7 +173,7 @@ self.addEventListener('notificationclick',e=>{e.notification.close();const go=e.
       naming.add(x.id); try { const n = await s.spotName(x.lat, x.lng); if (!x.name) x.name = n; } catch (e) { console.error('Naming a spot:', e.message); } x.tries = (x.tries || 0) + 1; naming.delete(x.id); keepSpots();
     }
   }
-  api.get('/spots', async (req, res) => { await Promise.race([nameSpots(), new Promise(r => setTimeout(r, 2500))]); res.json({ spots: [...spots].sort((a, b) => b.at - a.at), places: s.places().map(p => ({ id: p.id, name: p.name, when: p.when, lat: p.lat, lng: p.lng, clips: p.clips.length })) }); });
+  api.get('/spots', async (req, res) => { await Promise.race([nameSpots(), new Promise(r => setTimeout(r, 2500))]); res.json({ spots: [...spots].sort((a, b) => b.at - a.at), places: s.places().map(p => ({ id: p.id, name: p.name, when: p.when, lat: p.lat, lng: p.lng, clips: p.clips.length, pic: p.clips.find(c => c.poster)?.poster || '' })) }); });
   api.post('/spots', async (req, res) => {
     const b = req.body || {}; if (!okSpot(b)) return res.status(400).json({ error: 'The location did not come through. Try again.' });
     // the same spot sent twice, after a bad connection, is saved once
