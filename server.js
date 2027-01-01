@@ -74,7 +74,7 @@ process.on('SIGTERM', () => { if (saving) saveStats(); process.exit(0); });
 const dayOf = t => new Date(t).toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
 // who has been on the store in the last while, for the phone app. Only in memory, and with nothing that says who they are
 const people = new Map(); let feed = [];
-const live = () => { const now = Date.now(); for (const [k, x] of people) if (x < now - 3e5) people.delete(k); feed = feed.filter(x => x.at > now - 36e5).slice(-60); return { now: people.size, feed: [...feed].reverse().slice(0, 40) }; };
+const live = () => { const now = Date.now(); for (const [k, x] of people) if (x.at < now - 3e5) people.delete(k); feed = feed.filter(x => x.at > now - 36e5).slice(-60); const lands = {}; for (const x of people.values()) if (x.land) lands[x.land] = (lands[x.land] || 0) + 1; return { now: people.size, lands, feed: [...feed].reverse().slice(0, 40) }; };
 const kindOf = ua => /iphone|ipod/i.test(ua) ? 'iPhone' : /ipad|tablet/i.test(ua) ? 'Tablet' : /android/i.test(ua) ? /mobile/i.test(ua) ? 'Android' : 'Tablet' : 'Computer';
 function count(req, kind, id, from, at) {
   const ua = req.get('user-agent') || '';
@@ -88,7 +88,7 @@ function count(req, kind, id, from, at) {
   else {
     d.n++;
     const who = crypto.createHash('sha256').update(stats.salt + (req.get('cf-connecting-ip') || req.ip) + ua).digest('hex').slice(0, 14), page = id ? 'pack' : at === '/films' ? 'films' : at === '/places' ? 'places' : 'home';
-    if (people.size < 5000) people.set(who, Date.now()); if (feed.length > 200) feed = feed.slice(-60); feed.push({ at: Date.now(), do: page, what: id ? find(id)?.title : '', land, on: kindOf(ua) });
+    if (people.size < 5000) people.set(who, { at: Date.now(), land }); if (feed.length > 200) feed = feed.slice(-60); feed.push({ at: Date.now(), do: page, what: id ? find(id)?.title : '', land, on: kindOf(ua) });
     if (seen.size < 1e5) {
       if (!seen.has(who)) {
         seen.add(who); d.v++; d.u[kindOf(ua)] = (d.u[kindOf(ua)] || 0) + 1; d.h[+new Date().toLocaleString('en-US', { timeZone: 'America/New_York', hour: 'numeric', hourCycle: 'h23' })]++; if (land) d.g[land] = (d.g[land] || 0) + 1;
@@ -182,7 +182,7 @@ const gate = () => app.use('/admin', (req, res, next) => {
   res.cookie('owner', badge(Date.now() + MONTH), { ...ownerBase(req), maxAge: MONTH });
   next();
 });
-const phone = require('./phone')(app, { stripe, data, hash, PASSWORD: ADMIN_PASSWORD, BASE_URL, CONTACT_EMAIL, canMail: !!(RESEND_API_KEY && CONTACT_EMAIL), dayOf, find, save, tryLogin, letIn, gate, live, mail: x => mail(x), sales: (...a) => sales(...a), forgetSales: () => { salesCache = {}; }, priced: p => priced(p), saleOn: () => saleOn(), settings: () => settings, stats: () => stats, products: () => products, reviews: () => reviews, leads: () => leads });
+const phone = require('./phone')(app, { stripe, data, hash, PASSWORD: ADMIN_PASSWORD, BASE_URL, CONTACT_EMAIL, canMail: !!(RESEND_API_KEY && CONTACT_EMAIL), dayOf, find, save, tryLogin, letIn, gate, live, mail: x => mail(x), sales: (...a) => sales(...a), forgetSales: () => { salesCache = {}; }, priced: p => priced(p), saleOn: () => saleOn(), settings: () => settings, stats: () => stats, products: () => products, reviews: () => reviews, leads: () => leads, films: () => films, places: () => places, globe: () => GLOBE, saw: x => feed.push({ at: Date.now(), on: '', ...x }), spotName: (...a) => spotName(...a) });
 const loginPage = say => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#000000"><title>Log in, ${esc(settings.brand)}</title><link rel="icon" href="/favicon.ico?v=1"><link rel="apple-touch-icon" href="/icon.png?v=1">
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap" rel="stylesheet">
 <style>:root{color-scheme:dark}*{box-sizing:border-box}html{background:#000}body{margin:0;min-height:100dvh;display:flex;flex-direction:column;color:#f4f4f5;font:16px/1.6 Geist,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
@@ -209,6 +209,9 @@ app.get('/admin', (req, res) => res.sendFile(dir('admin.html')));
 // the description editor, loaded only by the admin page
 for (const f of ['quill/dist/quill.js', 'quill/dist/quill.snow.css', 'marked/lib/marked.umd.js'])
   app.get('/admin/lib/' + path.basename(f), (req, res) => res.sendFile(dir('node_modules/' + f)));
+// makes and converts videos on the phone, for the app
+app.get('/admin/lib/video.js', (req, res) => res.type('js').sendFile(dir('node_modules/mediabunny/dist/bundles/mediabunny.min.cjs'), { maxAge: '30d' }));
+app.get('/admin/lib/video-sound.js', (req, res) => res.type('js').sendFile(dir('node_modules/@mediabunny/aac-encoder/dist/bundles/mediabunny-aac-encoder.min.js'), { maxAge: '30d' }));
 app.post('/admin/api/image', upload, (req, res) => {
   const f = req.files?.desc_image?.[0];
   f ? res.json({ url: '/uploads/' + f.filename }) : res.status(400).json({ error: 'Use a JPG, PNG, WebP or GIF.' });
@@ -503,9 +506,18 @@ app.get('/api/places', (req, res) => res.json(places));
 app.get('/admin/api/places', (req, res) => res.json(places));
 // finds a spot by name on OpenStreetMap. Their rules ask for a name to reach us by and at most one search a second
 let asking1 = Promise.resolve();
+const myTurn = async () => { const turn = asking1; let done; asking1 = new Promise(r => done = r); await turn; setTimeout(done, 1100); };
+// the other way around: what a spot saved in the app is called
+async function spotName(lat, lng) {
+  await myTurn();
+  const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=14&accept-language=en&lat=${lat}&lon=${lng}`, { signal: AbortSignal.timeout(9000), headers: { 'User-Agent': `${settings.brand} store (${BASE_URL})` } });
+  if (!r.ok) throw new Error('status ' + r.status);
+  const x = await r.json(), a = x.address || {}, near = a.city || a.town || a.village || a.hamlet || a.municipality || a.suburb || a.county || '', far = a.country_code === 'us' ? a.state : a.country;
+  return ([...new Set([near, far].filter(Boolean))].join(', ') || String(x.display_name || '')).slice(0, 60);
+}
 app.get('/admin/api/where', async (req, res) => {
   const q = String(req.query.q || '').trim().slice(0, 120); if (!q) return res.json([]);
-  const turn = asking1; let done; asking1 = new Promise(r => done = r); await turn; setTimeout(done, 1100);
+  await myTurn();
   try {
     const r = await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&accept-language=en&q=' + encodeURIComponent(q), { signal: AbortSignal.timeout(9000), headers: { 'User-Agent': `${settings.brand} store (${BASE_URL})` } });
     if (!r.ok) throw new Error('status ' + r.status);
@@ -529,7 +541,7 @@ function savePlace(req, res) {
   if (!clips.length) return no('Add at least one clip.');
   const before = inUse(), p = { id: old?.id || crypto.randomUUID(), name, when, lat, lng, clips };
   places = old ? places.map(x => x.id === p.id ? p : x) : [...places, p];
-  savePlaces(); tidy(before); res.json({ ok: true });
+  savePlaces(); tidy(before); res.json({ ok: true, id: p.id });
 }
 app.post('/admin/api/places', upload, savePlace);
 app.put('/admin/api/places/order', express.json(), (req, res) => {
@@ -917,7 +929,7 @@ app.get('/success', async (req, res) => {
 main{width:min(440px,100% - 32px);text-align:center;padding:40px 0}i{display:inline-grid;place-items:center;width:64px;height:64px;border-radius:50%;background:#fff;color:#000}
 h2{font-size:15px;font-weight:500;margin:32px 0 12px}a{display:flex;justify-content:space-between;gap:12px;align-items:center;text-align:left;overflow-wrap:anywhere;color:inherit;text-decoration:none;border:1px solid #ffffff24;border-radius:14px;padding:16px 18px;margin-top:10px}
 a:hover{background:#fff;color:#000}.help{display:inline-block;border:0;padding:10px 14px;margin-top:4px;text-decoration:underline;text-underline-offset:4px}.help:hover{background:none;color:#fff}.yes{display:block;margin:18px auto 0;font:inherit;font-weight:500;color:inherit;background:none;border:1px solid #ffffff30;border-radius:99px;padding:12px 22px;cursor:pointer;transition:background .4s,color .4s}.yes:not(:disabled):hover{background:#fff;color:#000}.yes:disabled{cursor:default;color:#94949c}svg{flex:none}p{color:#94949c;margin-top:32px}main>*{animation:in 1.3s cubic-bezier(.16,.84,.3,1) backwards}main>:nth-child(2){animation-delay:.25s}main>:nth-child(n+3){animation-delay:.45s}@keyframes in{from{opacity:0;translate:0 24px}}@media(prefers-reduced-motion:reduce){@keyframes in{from{opacity:0}}}</style>
-<main><i>${icon(why ? 'M6 11h12v9H6zM9 11V8a3 3 0 0 1 6 0v3' : 'M5 12l5 5 9-10')}</i>${why ? `<h2>${why}</h2><a href="/${hasContact ? '?contact=1" data-contact><span>Message me for help' : '"><span>Back to the store'}</span>${icon('M9 5l7 7-7 7')}</a>` : `${links}<p>${o.free ? 'You can come back to this page from the email.' : RESEND_API_KEY ? 'This page is on its way to your email too. Check spam if you don\'t see it.' : 'Bookmark this page to download again.'}${Number(settings.link_days) ? ` The link works for ${settings.link_days} day${+settings.link_days === 1 ? '' : 's'}.` : ''}</p>${hasContact ? '<a class="help" href="/?contact=1" data-contact>Need help? Message me</a>' : ''}${RESEND_API_KEY && o.s.customer_details?.email && !newsList().has(o.s.customer_details.email.trim().toLowerCase()) ? `<button id="yes" class="yes">Email me about new drops</button>` : ''}`}</main>${contactPop(/^(cs|free)_\w{1,200}$/.test(id) ? id : '')}${why ? '' : "<script>localStorage.removeItem('cart');const y=document.getElementById('yes');if(y)y.onclick=async()=>{y.disabled=true;try{const r=await fetch('/api/news',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({session_id:new URLSearchParams(location.search).get('session_id')})});if(!r.ok)throw 0;y.textContent=\"Done. You'll hear from me when something drops.\"}catch{y.disabled=false;y.textContent='That did not work. Try again'}}</script>"}`);
+<main><i>${icon(why ? 'M6 11h12v9H6zM9 11V8a3 3 0 0 1 6 0v3' : 'M5 12l5 5 9-10')}</i>${why ? `<h2>${why}</h2><a href="/${hasContact ? '?contact=1" data-contact><span>Message me for help' : '"><span>Back to the store'}</span>${icon('M9 5l7 7-7 7')}</a>` : `${links}<p>${o.free ? 'You can come back to this page from the email.' : RESEND_API_KEY ? 'This page is on its way to your email too. Check spam if you don\'t see it.' : 'Bookmark this page to download again.'}${Number(settings.link_days) ? ` The link works for ${settings.link_days} day${+settings.link_days === 1 ? '' : 's'}.` : ''}</p>${hasPanel ? '<a class="help" href="/panel">Use it right inside After Effects</a><br>' : ''}${hasContact ? '<a class="help" href="/?contact=1" data-contact>Need help? Message me</a>' : ''}${RESEND_API_KEY && o.s.customer_details?.email && !newsList().has(o.s.customer_details.email.trim().toLowerCase()) ? `<button id="yes" class="yes">Email me about new drops</button>` : ''}`}</main>${contactPop(/^(cs|free)_\w{1,200}$/.test(id) ? id : '')}${why ? '' : "<script>localStorage.removeItem('cart');const y=document.getElementById('yes');if(y)y.onclick=async()=>{y.disabled=true;try{const r=await fetch('/api/news',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({session_id:new URLSearchParams(location.search).get('session_id')})});if(!r.ok)throw 0;y.textContent=\"Done. You'll hear from me when something drops.\"}catch{y.disabled=false;y.textContent='That did not work. Try again'}}</script>"}`);
 });
 const STAR = '<svg viewBox="0 0 24 24"><path d="M12 2.6l2.9 6 6.5.9-4.7 4.6 1.1 6.5L12 17.5l-5.8 3.1 1.1-6.5L2.6 9.5l6.5-.9z"/></svg>';
 app.get('/review', async (req, res) => {
@@ -978,7 +990,7 @@ async function sales(days, anew) {
     if (!ids.length || s.payment_status === 'unpaid') continue;
     const pi = s.payment_intent, items = ids.map(id => products.find(p => p.id === id));
     out.push({
-      id: s.id, at: s.created * 1000, email: s.customer_details?.email || '', name: s.customer_details?.name || '', currency: s.currency || 'usd',
+      id: s.id, at: s.created * 1000, email: s.customer_details?.email || '', name: s.customer_details?.name || '', land: s.customer_details?.address?.country || '', currency: s.currency || 'usd',
       total: s.amount_total || 0, refunded: pi?.latest_charge?.amount_refunded || 0, test: !s.livemode,
       items: items.map((p, i) => ({ id: ids[i], title: p?.title || 'Deleted product' })),
       created: s.created, amount_total: s.amount_total || 0, payment_intent: pi?.latest_charge ? { latest_charge: { amount_refunded: pi.latest_charge.amount_refunded } } : null,
@@ -1086,7 +1098,7 @@ app.get('/films', (req, res) => playable().length ? page(req, res) : res.redirec
 // ---- backup: everything on the volume as one zip, and the way back.
 // Files go in as they are (photos, videos and presets don't get smaller), one at a time, so the size never matters for memory
 const zlib = require('zlib'), { pipeline } = require('stream/promises');
-const shelf = () => ({ products, settings, films, places, orders, leads, subs, reviews, news, messages: phone.messages(), stats: { ...stats, seen: [] } });
+const shelf = () => ({ products, settings, films, places, orders, leads, subs, reviews, news, messages: phone.messages(), spots: phone.spots(), stats: { ...stats, seen: [] } });
 const mediaNow = () => [...new Set([...inUse(), ...settings.stills])].map(x => x.slice(1)).filter(n => { try { return fs.statSync(data(n)).isFile(); } catch {} }).map(n => ({ name: n, size: fs.statSync(data(n)).size }));
 function zipOf(list) {
   const t = new Date(), time = t.getHours() << 11 | t.getMinutes() << 5 | t.getSeconds() >> 1, date = t.getFullYear() - 1980 << 9 | t.getMonth() + 1 << 5 | t.getDate(), BIG = 0xffffffff;
@@ -1156,10 +1168,25 @@ app.post('/admin/api/restore', express.json({ limit: '80mb' }), (req, res) => {
   // news that was halfway out when the backup was made must not start sending again
   news = plus(news, list(b.news).map(n => ({ ...n, left: [].concat(n.left || []), stopped: n.stopped || !!n.left?.length })), 'id');
   stats.days = { ...obj(b.stats?.days), ...stats.days };
-  salesCache = {}; phone.restore(list(b.messages));
+  salesCache = {}; phone.restore(list(b.messages)); phone.restoreSpots(list(b.spots));
   save(); saveFilms(); savePlaces(); saveLeads(); saveSubs(); saveReviews(); saveNews(); saveStats(); saveOrders();
   fs.writeFileSync(SET, JSON.stringify(settings, null, 2));
   res.json({ ok: true });
+});
+// ---- the After Effects panel. Its page, and the links to it, show up once panel/Michaelfilms.zxp has been made
+const ZXP = dir('panel/Michaelfilms.zxp'), hasPanel = fs.existsSync(ZXP), PANEL = (() => { try { return /ExtensionBundleVersion="([\d.]+)"/.exec(fs.readFileSync(dir('panel/Michaelfilms/CSXS/manifest.xml'), 'utf8'))[1]; } catch { return ''; } })();
+require('./panel')(app, { stripe, data, PASSWORD: ADMIN_PASSWORD, BASE_URL, CONTACT_EMAIL, canMail: !!RESEND_API_KEY, LOOKS_OK, mail, mailsLeft: () => EMAILS_A_DAY - mailedToday(), sales, orders: () => orders, leads: () => leads, products: () => products, settings: () => settings, priced, released, version: () => hasPanel ? PANEL : '' });
+app.get('/panel/Michaelfilms.zxp', (req, res) => hasPanel ? res.set('Cache-Control', 'no-cache').download(ZXP) : res.redirect('/'));
+app.get('/panel', (req, res) => {
+  if (!hasPanel) return res.redirect('/');
+  res.set('Cache-Control', 'no-cache').send(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>After Effects panel, ${esc(settings.brand)}</title><link rel="icon" href="/favicon.ico?v=1"><link rel="apple-touch-icon" href="/icon.png?v=1">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap" rel="stylesheet">
+<style>:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:#000;color:#c9c9cf;font:17px/1.6 Geist,system-ui,sans-serif;-webkit-font-smoothing:antialiased}body::before{content:"";position:fixed;inset:-20%;z-index:-1;opacity:.42;filter:blur(100px) saturate(1.5);background:radial-gradient(circle at 18% 25%,${settings.color1},#0000 58%),radial-gradient(circle at 85% 35%,${settings.color2},#0000 58%),radial-gradient(circle at 50% 95%,${settings.color3},#0000 62%)}
+header{padding:22px max(4vw,20px)}header a{color:#f4f4f5;font-weight:600;font-size:18px;letter-spacing:-.03em;text-decoration:none}main{max-width:720px;margin:auto;padding:9vh 20px 110px;animation:in 1.2s cubic-bezier(.16,.84,.3,1)}
+h1{color:#f4f4f5;font-size:clamp(46px,10vw,96px);line-height:.96;letter-spacing:-.06em;margin:0 0 22px;text-wrap:balance}h1+p{font-size:20px;max-width:30em;margin:0 0 34px}.get{display:inline-flex;gap:12px;align-items:center;background:#fff;color:#000;font-weight:500;text-decoration:none;border-radius:99px;padding:17px 30px;font-size:18px}.get svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+h2{color:#f4f4f5;font-size:28px;letter-spacing:-.04em;margin:84px 0 6px}ol{list-style:none;margin:0;padding:0;counter-reset:a}li{counter-increment:a;display:flex;gap:20px;padding:20px 0;border-top:1px solid #ffffff1f}li:first-child{border:0}li::before{content:counter(a);color:#f4f4f5;font-weight:600;font-size:21px;line-height:1.35;width:16px;flex:none}main li a,.foot a{color:#fff;text-underline-offset:4px}.foot{margin-top:46px;color:#9a9aa3;font-size:15px}@keyframes in{from{opacity:0;translate:0 20px}}@media(prefers-reduced-motion:reduce){main{animation:none}}</style></head>
+<body><header><a href="/">${esc(settings.brand)}</a></header><main><h1>Your packs, inside After Effects.</h1><p>Browse everything you bought and add it to your edit with one click. It's free with any pack.</p><a class="get" href="/panel/Michaelfilms.zxp" download><svg viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>Download the panel</a>
+<h2>Setting it up</h2><ol><li><span>Get the free <a href="https://aescripts.com/learn/zxp-installer/" target="_blank" rel="noopener">ZXP installer from aescripts</a> and open it.</span></li><li><span>Drag the panel file you downloaded onto it.</span></li><li><span>Restart After Effects, then open Window, Extensions, Michaelfilms.</span></li><li><span>Log in with the email you bought with. You get a code, no password.</span></li></ol><p class="foot">Works in After Effects 2022 and newer, on Windows and Mac. ${hasContact ? '<a href="/?contact=1" data-contact>Message me</a> if anything gets stuck.' : ''}</p></main>${contactPop()}</body></html>`);
 });
 app.use((err, req, res, next) => { console.error(err); res.status(500).json({ error: 'Something went wrong. Try again.' }); });
 app.listen(PORT, () => console.log('http://localhost:' + PORT));

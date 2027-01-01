@@ -58,6 +58,7 @@ vec3 c=vec3(.012,.015,.022)+vec3(.05,.06,.08)*lit+ice*rim*.42;float halo=exp(-ma
   };
 }
 
+window.MFGlobe = { painter, load }; // the app's live world draws with the same globe
 window.placesPage = list => {
   const box = el('section'), cv = el('canvas'), h1 = el('h1', '', 'Places'), stops = el('div'), spot = el('div'); box.id = 'places'; stops.id = 'stops'; spot.id = 'spot'; cv.setAttribute('aria-hidden', 'true'); spot.setAttribute('role', 'group');
   let paint = null; try { paint = painter(cv); } catch (e) { console.error(e); }

@@ -4,11 +4,11 @@ const push = require('web-push'), fido = require('@simplewebauthn/server');
 
 module.exports = (app, s) => {
   // phone.json: the notification keys, the phones that get them, Face ID keys, and your goal. Kept out of backups because the keys are private
-  const FILE = s.data('phone.json'), INBOX = s.data('messages.json');
+  const FILE = s.data('phone.json'), INBOX = s.data('messages.json'), SPOTS = s.data('spots.json');
   const put = (file, x) => { fs.writeFileSync(file + '.tmp', JSON.stringify(x), { mode: 0o600 }); fs.renameSync(file + '.tmp', file); };
   const read = (file, or) => { try { return JSON.parse(fs.readFileSync(file)); } catch { return or; } };
-  let me = { phones: [], faces: [], told: null, goal: 0, seen: 0, recap: '', ...read(FILE, {}) }, inbox = read(INBOX, []);
-  const keep = () => put(FILE, me), keepInbox = () => put(INBOX, inbox);
+  let me = { phones: [], faces: [], told: null, goal: 0, seen: 0, recap: '', ...read(FILE, {}) }, inbox = read(INBOX, []), spots = read(SPOTS, []);
+  const keep = () => put(FILE, me), keepInbox = () => put(INBOX, inbox), keepSpots = () => put(SPOTS, spots);
   if (!me.vapid) { me.vapid = push.generateVAPIDKeys(); keep(); }
   const home = new URL(s.BASE_URL), site = home.hostname.replace(/^www\./, ''), origins = home.hostname === 'localhost' ? [home.origin] : [`https://${site}`, `https://www.${site}`];
   // Apple turns away senders without a real contact address
@@ -34,13 +34,13 @@ module.exports = (app, s) => {
   // each order is announced once. The first time, everything already there counts as announced
   async function sold(x) {
     if (!me.told || me.told[x.id]) return;
-    me.told[x.id] = Date.now(); me.fresh = (me.fresh || 0) + 1; keep(); s.forgetSales();
+    me.told[x.id] = Date.now(); me.fresh = (me.fresh || 0) + 1; keep(); s.forgetSales(); s.saw({ do: 'sale', what: names(x.items.map(i => i.title)), land: x.land || '', money: x.total, currency: x.currency });
     let today = ''; try { const list = (await s.sales(2)).filter(o => s.dayOf(o.at) === s.dayOf(Date.now())); if (list.length > 1) today = ` ${cash(list.reduce((n, o) => n + o.total - o.refunded, 0), x.currency)} from ${list.length} sales today.`; } catch {}
     await tell('sale', 'You sold ' + names(x.items.map(i => i.title)), cash(x.total, x.currency) + '.' + today, 'sales/' + x.id);
   }
-  let looking = false;
+  let looking = false, watched = 0;
   async function lookForSales() {
-    if (!s.stripe || looking || !(me.phones.length || me.told)) return; looking = true;
+    if (!s.stripe || looking || !(me.phones.length || me.told || watched)) return; looking = true;
     try {
       const list = await s.sales(2, true);
       if (!me.told) { me.told = Object.fromEntries(list.map(o => [o.id, Date.now()])); keep(); }
@@ -98,7 +98,7 @@ self.addEventListener('notificationclick',e=>{e.notification.close();const go=e.
   // ---- everything below is behind the admin login
   s.gate();
   const api = express.Router(); app.use('/admin/app/api', api); api.use(json);
-  api.get('/me', (req, res) => { const x = s.settings(); res.json({ brand: x.brand, colors: [x.color1, x.color2, x.color3], key: me.vapid.publicKey, kinds: KINDS, goal: me.goal, phones: me.phones.map(({ id, name, at, want, fails, sub }) => ({ id, name, at, want: { ...KINDS, ...want }, fails, end: s.hash(sub.endpoint).toString('hex') })), faces: faces().map(({ id, name, at, used }) => ({ id, name, at, used })), canMail: s.canMail, stripe: !!s.stripe }); });
+  api.get('/me', (req, res) => { const x = s.settings(); res.json({ globe: s.globe(), studio: mark, brand: x.brand, colors: [x.color1, x.color2, x.color3], key: me.vapid.publicKey, kinds: KINDS, goal: me.goal, phones: me.phones.map(({ id, name, at, want, fails, sub }) => ({ id, name, at, want: { ...KINDS, ...want }, fails, end: s.hash(sub.endpoint).toString('hex') })), faces: faces().map(({ id, name, at, used }) => ({ id, name, at, used })), canMail: s.canMail, stripe: !!s.stripe }); });
   const nameOf = req => { const u = req.get('user-agent') || ''; return /iphone/i.test(u) ? 'iPhone' : /ipad/i.test(u) ? 'iPad' : /android/i.test(u) ? 'Android' : /windows/i.test(u) ? 'Windows' : /mac/i.test(u) ? 'Mac' : 'Device'; };
   // only the big browsers' own notification services, so this can't be pointed at anything else
   const PUSH = /^https:\/\/([a-z0-9-]+\.)*(push\.apple\.com|googleapis\.com|push\.services\.mozilla\.com|notify\.windows\.com)\//;
@@ -155,6 +155,42 @@ self.addEventListener('notificationclick',e=>{e.notification.close();const go=e.
     });
   });
   api.get('/live', (req, res) => res.json(s.live()));
+  // the live world: how many are here now and from where, everyone from today, and today's money
+  api.get('/world', async (req, res) => {
+    if (!watched) { watched = Date.now(); lookForSales(); }
+    const day = s.dayOf(Date.now()), d = s.stats().days[day] || {}; let list = [];
+    try { list = (await orders(2)).filter(o => s.dayOf(o.at) === day); } catch {}
+    const sold = {}; for (const o of list) if (o.land) sold[o.land] = (sold[o.land] || 0) + 1;
+    res.json({ at: Date.now(), ...s.live(), today: d.g || {}, visitors: d.v || 0, sold, orders: list.length, money: sum(list, net) });
+  });
+
+  // ---- shoot mode: spots saved while filming. They stay private until one is put on the Places page
+  const okSpot = b => Math.abs(b?.lat) <= 90 && Math.abs(b?.lng) <= 180 && typeof b.lat === 'number' && typeof b.lng === 'number';
+  const naming = new Set();
+  // spots saved without signal get their name later
+  async function nameSpots() {
+    for (const x of spots.filter(x => !x.name && (x.tries || 0) < 5 && !naming.has(x.id)).slice(0, 5)) {
+      naming.add(x.id); try { const n = await s.spotName(x.lat, x.lng); if (!x.name) x.name = n; } catch (e) { console.error('Naming a spot:', e.message); } x.tries = (x.tries || 0) + 1; naming.delete(x.id); keepSpots();
+    }
+  }
+  api.get('/spots', async (req, res) => { await Promise.race([nameSpots(), new Promise(r => setTimeout(r, 2500))]); res.json({ spots: [...spots].sort((a, b) => b.at - a.at), places: s.places().map(p => ({ id: p.id, name: p.name, when: p.when, lat: p.lat, lng: p.lng, clips: p.clips.length })) }); });
+  api.post('/spots', async (req, res) => {
+    const b = req.body || {}; if (!okSpot(b)) return res.status(400).json({ error: 'The location did not come through. Try again.' });
+    // the same spot sent twice, after a bad connection, is saved once
+    const id = /^[0-9a-f-]{36}$/.test(b.id) ? b.id : crypto.randomUUID(); let x = spots.find(x => x.id === id);
+    if (!x) { if (spots.length >= 1000) return res.status(400).json({ error: '1000 spots is the most. Delete some first.' }); const at = Number(b.at); spots.push(x = { id, lat: b.lat, lng: b.lng, far: Math.round(Number(b.far)) || 0, at: at > 0 && at <= Date.now() + 6e4 ? at : Date.now(), name: '', note: String(b.note || '').trim().slice(0, 300) }); keepSpots(); }
+    await Promise.race([nameSpots(), new Promise(r => setTimeout(r, 4000))]); res.json({ spot: x });
+  });
+  api.put('/spots/:id', (req, res) => { const x = spots.find(x => x.id === req.params.id), b = req.body || {}; if (!x) return res.status(404).json({ error: 'That spot is gone.' }); if (typeof b.name === 'string') x.name = b.name.trim().slice(0, 60); if (typeof b.note === 'string') x.note = b.note.trim().slice(0, 300); if (typeof b.place === 'string') x.place = b.place.slice(0, 40); keepSpots(); res.json({ spot: x }); });
+  api.delete('/spots/:id', (req, res) => { spots = spots.filter(x => x.id !== req.params.id); keepSpots(); res.json({ ok: true }); });
+
+  // ---- promo maker: everything about one pack that can go in the video
+  api.get('/promo/:id', (req, res) => {
+    const p = s.find(req.params.id), x = s.settings(); if (!p) return res.status(404).json({ error: 'That product was not found.' }); const now = s.priced(p);
+    res.json({ title: p.title, free: !!p.free, price: now.price, was: now.was || '', covers: p.covers, before: p.before || '', after: p.after || '', sounds: (p.sounds || []).map(({ src, name, d, w }) => ({ src, name, d, w })), films: s.films().filter(f => f.clip && f.products.includes(p.id)).map(f => ({ title: f.title, clip: f.clip, ratio: f.ratio, at: f.at?.[p.id]?.[0] || 0 })), brand: x.brand, site, colors: [x.color1, x.color2, x.color3] });
+  });
+  const STUDIO = path.join(__dirname, 'studio.js'), mark = s.hash(fs.readFileSync(STUDIO)).toString('hex').slice(0, 10);
+  api.get('/studio.js', (req, res) => res.type('js').set('Cache-Control', 'private, max-age=31536000').sendFile(STUDIO, { cacheControl: false }));
   let bank = null;
   api.get('/bank', async (req, res) => {
     if (!s.stripe) return res.json({});
@@ -217,10 +253,11 @@ self.addEventListener('notificationclick',e=>{e.notification.close();const go=e.
   api.use((req, res) => res.status(404).json({ error: 'Not found.' }));
 
   return {
-    sold: o => sold({ id: o.s.id, total: o.s.amount_total || 0, currency: o.s.currency || 'usd', items: o.items }).catch(e => console.error('App, sale:', e.message)),
+    sold: o => sold({ id: o.s.id, total: o.s.amount_total || 0, currency: o.s.currency || 'usd', items: o.items, land: o.s.customer_details?.address?.country }).catch(e => console.error('App, sale:', e.message)),
     message: m => { inbox.push({ id: crypto.randomUUID(), at: Date.now(), read: false, ...m }); inbox = inbox.slice(-500); keepInbox(); tell('message', 'Message from ' + m.name, m.text.replace(/\s+/g, ' ').slice(0, 140), 'inbox/' + inbox.at(-1).id).catch(() => {}); },
     review: (r, p) => tell('review', `${r.stars} star${r.stars === 1 ? '' : 's'} for ${p.title}`, (r.text || 'No text, just stars.').replace(/\s+/g, ' ').slice(0, 140), 'inbox/reviews').catch(() => {}),
     signup: p => tell('signup', 'New email', 'Someone got ' + p.title + ' for free.', 'today').catch(() => {}),
+    spots: () => spots, restoreSpots: l => { const ids = new Set(spots.map(x => x.id)); spots = [...spots, ...l.filter(x => x && typeof x.id === 'string' && okSpot(x) && !ids.has(x.id)).map(x => ({ id: x.id, lat: x.lat, lng: x.lng, far: Number(x.far) || 0, at: Number(x.at) || 0, name: String(x.name || ''), note: String(x.note || ''), ...(x.place && { place: String(x.place) }) }))].slice(-1000); keepSpots(); },
     messages: () => inbox, restore: l => { const ids = new Set(inbox.map(m => m.id)); inbox = [...inbox, ...l.filter(m => m && typeof m.id === 'string' && typeof m.text === 'string' && typeof m.email === 'string' && !ids.has(m.id))].slice(-500); keepInbox(); }
   };
 };
