@@ -14,8 +14,10 @@ svg{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:
 #glow i{position:absolute;inset:0;background:center/cover;filter:blur(100px) saturate(1.7);opacity:0;transition:opacity 1.6s}#glow i.on{opacity:.38}
 body::before{content:"";position:fixed;inset:-120px;animation:grain .8s steps(1) infinite;pointer-events:none;opacity:.11;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.9'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E")}
 
-header nav{display:flex;gap:clamp(20px,2.6vw,38px)}header nav a{padding:12px 0;font-size:16px;font-weight:500;letter-spacing:-.015em;color:#ffffffa3;text-shadow:0 0 16px #0009;transition:color .35s}header nav a:is(:hover,[aria-current]){color:#fff}header .tools{justify-self:end}
-@media(max-width:760px){#brand{display:none}header{grid-template-columns:1fr auto!important;padding-inline:5vw!important}header nav{gap:clamp(11px,4.2vw,20px)}header nav a{font-size:15px}}
+header nav{position:relative;display:flex;padding:4px;border:1px solid var(--line);border-radius:99px;background:#0006;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}header nav a{position:relative;padding:0 19px;line-height:38px;border-radius:99px;font-size:15px;font-weight:500;letter-spacing:-.01em;color:#ffffffb8;transition:color .35s}header nav a.lit{color:#000}header .tools{justify-self:end}
+/* the pill behind the page you are on. It slides to the link under the mouse, and back */
+header nav i{position:absolute;top:4px;bottom:4px;left:0;width:var(--w,0);translate:var(--x,0) 0;border-radius:99px;background:#fff;opacity:0;transition:translate .55s var(--slow),width .55s var(--slow),opacity .3s}header nav i.on{opacity:1}header nav i.still{transition:opacity .3s}
+@media(max-width:760px){#brand{display:none}header{grid-template-columns:1fr auto!important;padding-inline:4vw!important}header nav{justify-self:start}header nav a{font-size:14px;padding:0 clamp(5px,2.3vw,14px)}}@media(max-width:345px){header nav a{font-size:13px}.tools{gap:6px!important}.tools .round{width:38px!important;height:38px!important}}
 header{position:sticky;top:0;z-index:5;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:16px 4vw;background:linear-gradient(#000d,#0000)}
 #brand{font-weight:600;font-size:18px;letter-spacing:-.03em}
 .round{position:relative;width:48px;height:48px;flex:none;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center;background:#0006;backdrop-filter:blur(12px);transition:background .4s,color .4s}
@@ -220,7 +222,7 @@ main{transition:opacity .4s}.quick .rv{transition-duration:.6s,.75s,.4s,.4s}.out
 @media(prefers-reduced-motion:reduce){.film.rv{transition:opacity 1.2s}#glow,body::before{animation:none}.rv{translate:none!important}#cart{transition:none}.pop{translate:none!important}#name span,#name.window span{animation:fade 2s backwards}#down{animation:none}}
 </style></head><body>
 <div id="glow"><i></i><i></i></div>
-<header><a href="/" id="brand">Michaelfilms</a><nav aria-label="Pages"><a href="/" id="start">Home</a><a href="/films" id="watch" hidden>Films</a><a href="/places" id="roam" hidden>Places</a><a href="/panel" id="dockit" hidden>Panel</a></nav><div class="tools"><button class="round" id="mail" aria-label="Contact" title="Contact" hidden></button><button class="round" id="open" aria-label="Cart" title="Cart"><span id="count"></span></button></div></header>
+<header><a href="/" id="brand">Michaelfilms</a><nav aria-label="Pages"><i class="still"></i><a href="/" id="start">Home</a><a href="/films" id="watch" hidden>Films</a><a href="/places" id="roam" hidden>Places</a><a href="/panel" id="dockit" hidden>Panel</a></nav><div class="tools"><button class="round" id="mail" aria-label="Contact" title="Contact" hidden></button><button class="round" id="open" aria-label="Cart" title="Cart"><span id="count"></span></button></div></header>
 <main>
 <div id="home" hidden>
 <section id="hero"><div class="shade"></div><h1 id="name" aria-label="Michaelfilms"><span></span></h1><button class="round" id="down" aria-label="Scroll down" title="Scroll down"></button></section>
@@ -588,7 +590,7 @@ async function render(first){
  $('home').hidden=!!id||reel||world||dock;$('about').hidden=!!id||reel||world||dock||(!look.about&&!look.photo);$('page').replaceChildren();$('drops').replaceChildren();scrollTo({top:0,behavior:'instant'});
  document.querySelectorAll('.rv').forEach(e=>{seen.unobserve(e);e.classList.remove('in')});
  let main;
- $('manage').href=p?'/admin#edit/'+id:reel?'/admin#films':world?'/admin#places':'/admin';for(const [k,on] of [['watch',reel],['roam',world],['dockit',dock],['start',!id&&!reel&&!world&&!dock]])on?$(k).setAttribute('aria-current','page'):$(k).removeAttribute('aria-current');
+ $('manage').href=p?'/admin#edit/'+id:reel?'/admin#films':world?'/admin#places':'/admin';for(const [k,on] of [['watch',reel],['roam',world],['dockit',dock],['start',!id&&!reel&&!world&&!dock]])on?$(k).setAttribute('aria-current','page'):$(k).removeAttribute('aria-current');settle();
  if(id){last=id;$('page').append(p?product(p):el('p','muted','That product is not available.'));$('page').append(made(id),reviews(p),like(id));glow(look.product_glow==='home'?homeGlow(p?.covers[0]):pic(p?.covers[0]));main=$('page').querySelector('.cover')}
  else if(world){try{await globe();if(me!==turn)return;$('page').append(spots.length?placesPage(spots):el('p','muted','No places yet.'));glow(pic(spots.flatMap(p=>p.clips).find(c=>c.poster)?.poster))}catch{$('page').append(el('p','muted','This page did not load. Try again.'))}}
  else if(dock){try{await docking();if(me!==turn)return;$('page').append(panelPage(all));glow(homeGlow(all.find(p=>look.panel.ids.includes(p.id))?.covers[0]))}catch{$('page').append(el('p','muted','This page did not load. Try again.'))}}
@@ -610,6 +612,12 @@ async function render(first){
 /* the globe is its own file, fetched the first time someone opens Places */
 let spots=[],globing;
 const globe=()=>globing??=new Promise((ok,no)=>{const s=el('script');s.src='/places.js?v='+(look.globe||'');s.onload=ok;s.onerror=()=>{globing=null;no()};document.head.append(s)});
+/* the pill in the header: on the page you are on, or the link under the mouse or keyboard */
+const bar=document.querySelector('header nav'),pill=bar.querySelector('i');let heading;
+function slide(a,still){for(const x of bar.querySelectorAll('a'))x.classList.toggle('lit',x===a);if(!a||!a.offsetWidth){pill.classList.remove('on');return}pill.classList.toggle('still',!!still||!pill.classList.contains('on'));pill.style.setProperty('--x',a.offsetLeft+'px');pill.style.setProperty('--w',a.offsetWidth+'px');pill.offsetWidth;pill.classList.add('on')}
+const here=()=>heading||bar.querySelector('[aria-current]'),settle=()=>{heading=null;slide(bar.querySelector('a:hover')||here())};
+for(const a of bar.querySelectorAll('a')){a.onpointerenter=e=>{if(e.pointerType==='mouse')slide(a)};a.onfocus=()=>{if(a.matches(':focus-visible'))slide(a)};a.onblur=()=>slide(here());a.addEventListener('click',e=>{if(!(e.ctrlKey||e.metaKey||e.shiftKey)&&!a.hasAttribute('aria-current')){heading=a;slide(a)}})}
+bar.onpointerleave=()=>slide(here());new ResizeObserver(()=>slide(bar.querySelector('a:hover')||here(),true)).observe(bar);
 let dockIn;const docking=()=>dockIn??=new Promise((ok,no)=>{const s=el('script');s.src='/panel-page.js?v='+(look.panel?.v||'');s.onload=ok;s.onerror=()=>{dockIn=null;no()};document.head.append(s)});
 $('dockit').onclick=e=>{if(e.ctrlKey||e.metaKey||e.shiftKey)return;e.preventDefault();if(location.pathname==='/panel')scrollTo({top:0,behavior:calm?'instant':'smooth'});else go('/panel')};
 for(const k of ['roam'])$(k).onclick=e=>{if(e.ctrlKey||e.metaKey||e.shiftKey)return;e.preventDefault();if(location.pathname!=='/places')go('/places')};
